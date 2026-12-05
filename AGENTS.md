@@ -1,0 +1,92 @@
+# AGENTS.md
+
+Guidance for anyone (human or AI agent) working on chk.
+
+## What chk is
+
+chk is a small C89 frontend, built as a **learning project**. It has two parts:
+
+- `scanner.c`: turns source text into tokens.
+- `parser.c`: a recursive-descent parser with one token of lookahead.
+
+`chk file.c` exits 0 if it accepts the file. Otherwise it prints `file:line:col: error: ...` and exits 1.
+
+Scope decisions:
+
+- chk is written in **C99**, built with `-std=c99 -Wall -Wextra -pedantic`. It *parses* **C89**.
+- The input is assumed to be already preprocessed. There is no `#include` and no macro handling.
+- For now the parser only accepts or rejects; it does not build a tree. An AST and `--dump-ast` will come later.
+- The parser checks grammar only. Questions of meaning are left for a later semantic phase:
+  - undeclared names
+  - `void x;`
+  - `break` outside a loop
+  - type checking
+
+## The baby-step workflow
+
+Every change is small enough to read in one sitting.
+
+1. **One step, one commit.** A step adds one feature: a token, a grammar rule, an operator level. If a step turns out to have two separate ideas, split it (`step 17a`, `step 17b`). A refactor or a tooling change gets its own commit, with no step number.
+2. **Every step adds a corpus test.** Add at least one `tests/ok/*.c`, and a `tests/err/*.c` when there is a natural error to show.
+3. **Build and test before showing anything:** `make && make test`. The build must have no warnings and every earlier test must still pass.
+4. **Make sure a new test can actually fail.** When a test guards a subtle case, check that it fails without the fix. For example, the `int in;` test was checked against a scanner without the keyword-length check.
+5. **Show the full diff and explain it.** The explanation covers what changed, the grammar rule it implements, and what is worth noticing (precedence, associativity, why a check is needed).
+6. **Wait for review.** Commit only after the change is approved. Never batch several steps into one commit.
+7. **Commit messages:**
+   - Planned steps: `step N: <what it adds>`, e.g. `step 14: relational and equality operators`.
+   - Anything else: a short imperative line, e.g. `add chk.h for shared helpers, move ARRAY_SIZE there`.
+
+The roadmap is: expressions, then statements, then functions, then (later) an AST, more types, pointers, arrays and structs, and semantic checks.
+
+## Code style
+
+The style is also recorded in `.editorconfig`.
+
+- **K&R braces.** A function's opening brace goes on its own line. For `if`, `while`, `switch` and the like, the opening brace stays on the same line.
+- **4-space indent.** `case` labels line up with their `switch`. Use tabs only in the Makefile.
+- **Lines are at most 120 columns.** If an expression or condition fits in 120 columns, keep it on one line; don't wrap at 80.
+- Declare locals at the top of a block, separated from the code by a blank line.
+- Use `size_t` for lengths and sizes.
+- Shared helpers live in `chk.h`, e.g. `ARRAY_SIZE(a)`. Don't write `sizeof(a) / sizeof(a[0])` by hand.
+- Compare a keyword with `strncmp(name, start, len) == 0 && name[len] == '\0'`, not `strlen` + `memcmp`.
+- Pass `(unsigned char)` to `<ctype.h>` functions. The `is_digit` and `is_ident_*` helpers do this.
+
+## Scanner conventions
+
+- `next_char()` is the only place that moves the scanner forward, and it keeps line and column up to date.
+- `next_token()` records the token's start, line and column **before** consuming it. The length is computed once at the end, as `s->cur - t.start`.
+- Comments count as whitespace and are skipped in `skip_whitespace()`.
+- Keywords are looked up in the `keywords[]` table after an identifier has been scanned. A new keyword needs entries in three places, each kept in alphabetical order:
+  - the `enum token_kind` in `scanner.h`
+  - `keywords[]`
+  - `token_name()`
+- Two-character punctuators work like this: consume the first character, then call `match(s, c)` to take the second one if it's there. The longest token always wins.
+
+## Parser conventions
+
+- Every `parse_*` function has the grammar rule it implements in a comment above it:
+  - `x?` means optional.
+  - `x*` means zero or more.
+  - Quoted text such as `'return'` is a literal token.
+
+  Change the comment and the code together.
+- Helpers:
+  - `accept(p, kind)` consumes the token if it matches and returns 1, otherwise 0.
+  - `expect(p, kind)` must match, or it reports an error.
+  - `expected(p, "what")` reports `expected <what>, found '<token>'`.
+  - `error(p, fmt, ...)` reports at the current token and exits. It never returns.
+- Optional parts:
+  - When the part is a single token, use a bare `accept()` (e.g. an optional name).
+  - When the part can start with many different tokens, check that the current token is not the one that would follow it instead (e.g. `if (p->tok.kind != TOK_SEMI) parse_expression(p);`).
+- **Binary operators:** one function per precedence level, as `lower (op lower)*` with a `while` loop. The loop gives left associativity. A level only calls the level directly below it.
+- **Prefix operators and assignment:** these use right recursion, and so associate to the right.
+- **The lvalue flag:** every `parse_*_expression` returns 1 if the expression can be assigned to (a name, possibly in parentheses), else 0. Any operator, call or assignment resets it to 0.
+- **`parse_statement`:** a `switch` on the first token. A case that recognizes its keyword calls `advance()` itself. Expression statements are the `default:`.
+- **Error messages:** prefer a clear one when the parser knows what the user meant, e.g. `declarations must come before statements in C89`.
+
+## Tests
+
+- `tests/ok/*.c` must be accepted and `tests/err/*.c` must be rejected. Run them with `make test`, which uses `tests/run.sh`.
+- Corpus files are test input. Keep them exactly as they are, byte for byte. `.editorconfig` turns off whitespace trimming for them.
+- An `ok` test should only use features that already exist. If a construct is grammatically valid C but not supported yet, leave it out until its step. Don't put it in an `err` test.
+- Prefer tests whose comments say *why* a case is interesting, e.g. "the else belongs to the inner if".
