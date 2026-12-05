@@ -7,7 +7,7 @@ chk: $(OBJS)
 	$(CC) $(CFLAGS) -o $@ $(OBJS)
 
 main.o: parser.h
-scanner.o: scanner.h
+scanner.o: chk.h scanner.h
 parser.o: parser.h scanner.h
 
 test: chk
