@@ -392,11 +392,22 @@ static struct node *parse_assignment_expression(struct parser *p)
 
 /*
  * expression:
- *     assignment-expression
+ *     assignment-expression (',' assignment-expression)*
+ *
+ * Where a comma already means something else (between arguments, and later
+ * between declarators), the grammar asks for an assignment-expression instead.
  */
 static struct node *parse_expression(struct parser *p)
 {
-    return parse_assignment_expression(p);
+    struct node *n;
+    struct token op;
+
+    n = parse_assignment_expression(p);
+    while (accept(p, TOK_COMMA)) {
+        op = p->prev;
+        n = new_op(NODE_BINARY, op, n, parse_assignment_expression(p));
+    }
+    return n;
 }
 
 static struct node *parse_compound_statement(struct parser *p);
@@ -513,7 +524,7 @@ static struct node *parse_statement(struct parser *p)
 
 /*
  * declaration:
- *     type-specifier identifier ('=' expression)? ';'
+ *     type-specifier identifier ('=' assignment-expression)? ';'
  */
 static struct node *parse_declaration(struct parser *p)
 {
@@ -524,7 +535,7 @@ static struct node *parse_declaration(struct parser *p)
     var->tok = p->tok;
     expect(p, TOK_IDENT);
     if (accept(p, TOK_ASSIGN))
-        var->lhs = parse_expression(p);
+        var->lhs = parse_assignment_expression(p);
     expect(p, TOK_SEMI);
     return var;
 }

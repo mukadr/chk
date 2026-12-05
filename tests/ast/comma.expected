@@ -1,0 +1,78 @@
+unit
+  func int f
+    param int a
+    param int b
+  func int g
+    param int a
+  func int main
+    param void
+    block
+      var int a
+      var int b
+      var int c
+      var int x
+        binary ,
+          ident a
+          ident b
+      expr
+        binary ,
+          binary ,
+            ident a
+            ident b
+          ident c
+      expr
+        binary ,
+          assign =
+            ident a
+            number 1
+          assign =
+            ident b
+            number 2
+      expr
+        call
+          ident f
+          ident a
+          ident b
+      expr
+        call
+          ident g
+          binary ,
+            ident a
+            ident b
+      expr
+        cond
+          ident a
+          binary ,
+            ident b
+            ident c
+          ident x
+      for
+        expr
+          binary ,
+            assign =
+              ident a
+              number 0
+            assign =
+              ident b
+              number 10
+        expr
+          binary <
+            ident a
+            ident b
+        expr
+          binary ,
+            assign =
+              ident a
+              binary +
+                ident a
+                number 1
+            assign =
+              ident b
+              binary -
+                ident b
+                number 1
+        empty
+      return
+        binary ,
+          ident a
+          ident b
