@@ -236,6 +236,7 @@ static void parse_compound_statement(struct parser *p);
  *     'if' '(' expression ')' statement ('else' statement)?
  *     'while' '(' expression ')' statement
  *     'do' statement 'while' '(' expression ')' ';'
+ *     'for' '(' expression? ';' expression? ';' expression? ')' statement
  *     'return' expression? ';'
  *     expression ';'
  */
@@ -272,6 +273,20 @@ static void parse_statement(struct parser *p)
         parse_expression(p);
         expect(p, TOK_RPAREN);
         expect(p, TOK_SEMI);
+        break;
+    case TOK_FOR:
+        advance(p);
+        expect(p, TOK_LPAREN);
+        if (p->tok.kind != TOK_SEMI)
+            parse_expression(p);
+        expect(p, TOK_SEMI);
+        if (p->tok.kind != TOK_SEMI)
+            parse_expression(p);
+        expect(p, TOK_SEMI);
+        if (p->tok.kind != TOK_RPAREN)
+            parse_expression(p);
+        expect(p, TOK_RPAREN);
+        parse_statement(p);
         break;
     case TOK_RETURN:
         advance(p);

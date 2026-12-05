@@ -11,6 +11,7 @@ static const struct {
 } keywords[] = {
     { "do", TOK_DO },
     { "else", TOK_ELSE },
+    { "for", TOK_FOR },
     { "if", TOK_IF },
     { "int", TOK_INT },
     { "return", TOK_RETURN },
@@ -218,6 +219,8 @@ const char *token_name(enum token_kind kind)
         return "'do'";
     case TOK_ELSE:
         return "'else'";
+    case TOK_FOR:
+        return "'for'";
     case TOK_IF:
         return "'if'";
     case TOK_INT:
