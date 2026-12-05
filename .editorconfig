@@ -1,0 +1,24 @@
+# Coding style for chk: K&R brace style, 4-space indent, 120-column lines.
+# See https://editorconfig.org
+
+root = true
+
+[*]
+charset = utf-8
+end_of_line = lf
+insert_final_newline = true
+trim_trailing_whitespace = true
+indent_style = space
+indent_size = 4
+max_line_length = 120
+
+# make requires recipe lines to start with a tab.
+[Makefile]
+indent_style = tab
+
+# Corpus files are test input: editors must keep them byte-for-byte
+# (e.g. tests/ok/whitespace.c has trailing blanks and a CRLF on purpose).
+[tests/{ok,err}/*.c]
+end_of_line = unset
+insert_final_newline = unset
+trim_trailing_whitespace = unset
