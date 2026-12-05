@@ -22,6 +22,8 @@ enum token_kind {
     TOK_STAR,
     TOK_SLASH,
     TOK_PERCENT,
+    TOK_BANG,
+    TOK_TILDE,
 };
 
 struct token {

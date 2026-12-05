@@ -66,14 +66,28 @@ static void parse_primary_expression(struct parser *p)
 }
 
 /*
+ * unary-expression:
+ *     primary-expression
+ *     ('-' | '+' | '!' | '~') unary-expression
+ */
+static void parse_unary_expression(struct parser *p)
+{
+    if (accept(p, TOK_MINUS) || accept(p, TOK_PLUS) || accept(p, TOK_BANG) || accept(p, TOK_TILDE)) {
+        parse_unary_expression(p);
+        return;
+    }
+    parse_primary_expression(p);
+}
+
+/*
  * multiplicative-expression:
- *     primary-expression (('*' | '/' | '%') primary-expression)*
+ *     unary-expression (('*' | '/' | '%') unary-expression)*
  */
 static void parse_multiplicative_expression(struct parser *p)
 {
-    parse_primary_expression(p);
+    parse_unary_expression(p);
     while (accept(p, TOK_STAR) || accept(p, TOK_SLASH) || accept(p, TOK_PERCENT))
-        parse_primary_expression(p);
+        parse_unary_expression(p);
 }
 
 /*

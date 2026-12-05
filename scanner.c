@@ -160,6 +160,12 @@ struct token next_token(struct scanner *s)
         case '%':
             t.kind = TOK_PERCENT;
             break;
+        case '!':
+            t.kind = TOK_BANG;
+            break;
+        case '~':
+            t.kind = TOK_TILDE;
+            break;
         default:
             fprintf(stderr, "%s:%d:%d: error: unexpected character '%c'\n", s->filename, s->line, s->col, c);
             exit(1);
@@ -206,6 +212,10 @@ const char *token_name(enum token_kind kind)
         return "'/'";
     case TOK_PERCENT:
         return "'%'";
+    case TOK_BANG:
+        return "'!'";
+    case TOK_TILDE:
+        return "'~'";
     }
     return "?";
 }
