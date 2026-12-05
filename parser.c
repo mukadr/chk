@@ -227,20 +227,35 @@ static int parse_expression(struct parser *p)
     return parse_assignment_expression(p);
 }
 
+static void parse_compound_statement(struct parser *p);
+
 /*
  * statement:
+ *     compound-statement
  *     ';'
  *     'return' expression? ';'
+ *     expression ';'
  */
 static void parse_statement(struct parser *p)
 {
-    if (accept(p, TOK_SEMI))
-        return;
-
-    expect(p, TOK_RETURN);
-    if (p->tok.kind != TOK_SEMI)
+    switch (p->tok.kind) {
+    case TOK_LBRACE:
+        parse_compound_statement(p);
+        break;
+    case TOK_SEMI:
+        advance(p);
+        break;
+    case TOK_RETURN:
+        advance(p);
+        if (p->tok.kind != TOK_SEMI)
+            parse_expression(p);
+        expect(p, TOK_SEMI);
+        break;
+    default:
         parse_expression(p);
-    expect(p, TOK_SEMI);
+        expect(p, TOK_SEMI);
+        break;
+    }
 }
 
 /*
