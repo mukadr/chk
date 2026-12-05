@@ -42,7 +42,7 @@ enum token_kind {
     TOK_AMP,
     TOK_PIPE,
     TOK_ANDAND,
-    TOK_OROR,
+    TOK_OROR
 };
 
 struct token {

@@ -1,5 +1,5 @@
 CC = cc
-CFLAGS = -std=c99 -Wall -Wextra -pedantic -g
+CFLAGS = -std=c89 -Wall -Wextra -pedantic -g
 
 OBJS = main.o scanner.o parser.o
 

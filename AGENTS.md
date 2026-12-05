@@ -13,7 +13,7 @@ chk is a small C89 frontend, built as a **learning project**. It has two parts:
 
 Scope decisions:
 
-- chk is written in **C99**, built with `-std=c99 -Wall -Wextra -pedantic`. It *parses* **C89**.
+- chk is written in **C89** and *parses* C89. It is built with `-std=c89 -Wall -Wextra -pedantic`.
 - The input is assumed to be already preprocessed. There is no `#include` and no macro handling.
 - For now the parser only accepts or rejects; it does not build a tree. An AST and `--dump-ast` will come later.
 - The parser checks grammar only. Questions of meaning are left for a later semantic phase:
@@ -45,7 +45,10 @@ The style is also recorded in `.editorconfig`.
 - **K&R braces.** A function's opening brace goes on its own line. For `if`, `while`, `switch` and the like, the opening brace stays on the same line.
 - **4-space indent.** `case` labels line up with their `switch`. Use tabs only in the Makefile.
 - **Lines are at most 120 columns.** If an expression or condition fits in 120 columns, keep it on one line; don't wrap at 80.
-- Declare locals at the top of a block, separated from the code by a blank line.
+- Write C89:
+  - Use only `/* */` comments.
+  - Declare locals at the top of a block, separated from the code by a blank line. No declarations inside `for (...)`.
+  - No trailing comma after the last enumerator. Use no C99 features such as `stdbool.h`, `inline`, designated initializers, or `//` comments.
 - Use `size_t` for lengths and sizes.
 - Shared helpers live in `chk.h`, e.g. `ARRAY_SIZE(a)`. Don't write `sizeof(a) / sizeof(a[0])` by hand.
 - Compare a keyword with `strncmp(name, start, len) == 0 && name[len] == '\0'`, not `strlen` + `memcmp`.
