@@ -201,6 +201,9 @@ struct token next_token(struct scanner *s)
         case '|':
             t.kind = match(s, '|') ? TOK_OROR : TOK_PIPE;
             break;
+        case '^':
+            t.kind = TOK_CARET;
+            break;
         default:
             fprintf(stderr, "%s:%d:%d: error: unexpected character '%c'\n", s->filename, t.line, t.col, c);
             exit(1);
@@ -284,6 +287,8 @@ const char *token_name(enum token_kind kind)
         return "'&'";
     case TOK_PIPE:
         return "'|'";
+    case TOK_CARET:
+        return "'^'";
     case TOK_ANDAND:
         return "'&&'";
     case TOK_OROR:

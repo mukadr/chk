@@ -41,6 +41,7 @@ enum token_kind {
     TOK_ASSIGN,
     TOK_AMP,
     TOK_PIPE,
+    TOK_CARET,
     TOK_ANDAND,
     TOK_OROR
 };

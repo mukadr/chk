@@ -247,18 +247,69 @@ static struct node *parse_equality_expression(struct parser *p)
 }
 
 /*
+ * and-expression:
+ *     equality-expression ('&' equality-expression)*
+ */
+static struct node *parse_and_expression(struct parser *p)
+{
+    struct node *n;
+    struct token op;
+
+    n = parse_equality_expression(p);
+    while (accept(p, TOK_AMP)) {
+        op = p->prev;
+        n = new_op(NODE_BINARY, op, n, parse_equality_expression(p));
+    }
+    return n;
+}
+
+/*
+ * exclusive-or-expression:
+ *     and-expression ('^' and-expression)*
+ */
+static struct node *parse_exclusive_or_expression(struct parser *p)
+{
+    struct node *n;
+    struct token op;
+
+    n = parse_and_expression(p);
+    while (accept(p, TOK_CARET)) {
+        op = p->prev;
+        n = new_op(NODE_BINARY, op, n, parse_and_expression(p));
+    }
+    return n;
+}
+
+/*
+ * inclusive-or-expression:
+ *     exclusive-or-expression ('|' exclusive-or-expression)*
+ */
+static struct node *parse_inclusive_or_expression(struct parser *p)
+{
+    struct node *n;
+    struct token op;
+
+    n = parse_exclusive_or_expression(p);
+    while (accept(p, TOK_PIPE)) {
+        op = p->prev;
+        n = new_op(NODE_BINARY, op, n, parse_exclusive_or_expression(p));
+    }
+    return n;
+}
+
+/*
  * logical-and-expression:
- *     equality-expression ('&&' equality-expression)*
+ *     inclusive-or-expression ('&&' inclusive-or-expression)*
  */
 static struct node *parse_logical_and_expression(struct parser *p)
 {
     struct node *n;
     struct token op;
 
-    n = parse_equality_expression(p);
+    n = parse_inclusive_or_expression(p);
     while (accept(p, TOK_ANDAND)) {
         op = p->prev;
-        n = new_op(NODE_BINARY, op, n, parse_equality_expression(p));
+        n = new_op(NODE_BINARY, op, n, parse_inclusive_or_expression(p));
     }
     return n;
 }
