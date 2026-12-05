@@ -19,6 +19,10 @@
  *     expr    lhs: the expression (an expression statement)
  *     return  lhs: the value, or NULL
  *     break, continue
+ *     if      lhs: the condition; rhs: the then branch; els: the else branch, or NULL
+ *     while   lhs: the condition; rhs: the body
+ *     do      lhs: the body; rhs: the condition (source order)
+ *     for     lhs: init, condition, step, each an expr or empty node; rhs: the body
  *
  *     ident   tok: the name
  *     number  tok: the number
@@ -35,16 +39,20 @@ enum node_kind {
     NODE_BREAK,
     NODE_CALL,
     NODE_CONTINUE,
+    NODE_DO,
     NODE_EMPTY,
     NODE_EXPR,
+    NODE_FOR,
     NODE_FUNC,
     NODE_IDENT,
+    NODE_IF,
     NODE_NUMBER,
     NODE_PARAM,
     NODE_RETURN,
     NODE_UNARY,
     NODE_UNIT,
-    NODE_VAR
+    NODE_VAR,
+    NODE_WHILE
 };
 
 struct node {
@@ -53,6 +61,7 @@ struct node {
     struct token tok;   /* name, number or operator */
     struct node *lhs;
     struct node *rhs;
+    struct node *els;
     struct node *next;  /* next node in the same list */
 };
 

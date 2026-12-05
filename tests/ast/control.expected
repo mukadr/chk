@@ -1,0 +1,81 @@
+unit
+  func int main
+    param void
+    block
+      var int i
+      var int n
+      if
+        ident i
+        expr
+          assign =
+            ident n
+            number 1
+      if
+        binary <
+          ident i
+          number 2
+        expr
+          assign =
+            ident n
+            number 2
+        expr
+          assign =
+            ident n
+            number 3
+      while
+        binary <
+          ident i
+          number 10
+        expr
+          assign =
+            ident i
+            binary +
+              ident i
+              number 1
+      do
+        block
+          expr
+            assign =
+              ident i
+              binary -
+                ident i
+                number 1
+        ident i
+      for
+        expr
+          assign =
+            ident i
+            number 0
+        expr
+          binary <
+            ident i
+            number 10
+        expr
+          assign =
+            ident i
+            binary +
+              ident i
+              number 1
+        block
+          if
+            binary ==
+              ident i
+              number 5
+            break
+          continue
+      for
+        expr
+          assign =
+            ident i
+            number 0
+        empty
+        empty
+        empty
+      for
+        empty
+        expr
+          ident i
+        empty
+        empty
+      return
+        ident n

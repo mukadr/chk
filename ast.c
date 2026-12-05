@@ -31,14 +31,20 @@ static const char *node_name(enum node_kind kind)
         return "call";
     case NODE_CONTINUE:
         return "continue";
+    case NODE_DO:
+        return "do";
     case NODE_EMPTY:
         return "empty";
     case NODE_EXPR:
         return "expr";
+    case NODE_FOR:
+        return "for";
     case NODE_FUNC:
         return "func";
     case NODE_IDENT:
         return "ident";
+    case NODE_IF:
+        return "if";
     case NODE_NUMBER:
         return "number";
     case NODE_PARAM:
@@ -51,6 +57,8 @@ static const char *node_name(enum node_kind kind)
         return "unit";
     case NODE_VAR:
         return "var";
+    case NODE_WHILE:
+        return "while";
     }
     return "?";
 }
@@ -78,6 +86,7 @@ static void dump_node(const struct node *n, int depth)
     printf("\n");
     dump_list(n->lhs, depth + 1);
     dump_list(n->rhs, depth + 1);
+    dump_list(n->els, depth + 1);
 }
 
 void dump_ast(const struct node *n)

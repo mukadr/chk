@@ -25,33 +25,22 @@ steps once we start it; the steps sketched below are a starting point, not a con
 - **Phase 5, steps 22–25: functions.**
   - parameters, calls, prototypes
   - err tests check the expected message
+- **Phase 6, steps 26a–28b: AST.** `chk --dump-ast` prints the tree; golden tests in `tests/ast`.
+  - plumbing: `ast.h`, `ast.c`, the `unit` node, and the runner
+  - external declarations: `var`, `func`, `param`, with the type specifier in each node
+  - expression functions return nodes; `is_lvalue(node)` replaced the lvalue flag
+  - statements, local declarations and the expression dump, then `if`, `while`, `do` and `for`
 
-## Planned
-
-The order of the phases below is still open, except for one rule:
-**pointers must come before typedef, and typedef before casts.**
-
-### Remaining expression operators
-
-These are quick additions that use only the existing patterns (one function per precedence level).
-
-- bitwise `&`, `^`, `|`, which sit between equality and `&&`
-- shifts `<<`, `>>`
-- conditional `?:`, which is right associative
-- the comma operator; arguments stay `assignment-expression`
-- `++` and `--`, both prefix and postfix
-- compound assignment: `+=`, `-=`, `*=`, …
-
-### AST (next)
-
-Design:
+## AST design
 
 - **One generic node struct:** `kind`, `type` (the type specifier), `tok` (the name, number or
   operator), child pointers, and `next` for lists. The struct gets a new field only when a step
   needs it. `type` is a single token for now; it becomes a real type when pointers arrive.
   - Lists hang off the first child and are chained through `next`.
   - Fields are reused per kind. For example, `if` uses `lhs` for the condition, `rhs` for the
-    "then" branch and `els` for the "else" branch.
+    "then" branch and `els` for the "else" branch. The table in `ast.h` lists every kind.
+  - A part that may be missing but whose position matters, such as the three parts of a `for`
+    header, is an `empty` node rather than NULL, so the dump shows which part is missing.
 - **Nodes are never freed:** chk parses one file and exits. `new_node()` exits if it runs out of memory.
 - **`chk --dump-ast file.c` prints an indented tree**, one node per line: the kind, then the type
   and the name if the node has them. Children are indented by 2 spaces:
@@ -70,20 +59,21 @@ Design:
 - **Golden tests:** `tests/ast/NAME.c` and `tests/ast/NAME.expected`. The runner compares the dump
   with the expected file using `diff`.
 
-Steps. The tree grows top-down, so the dump works from the first step:
+## Planned
 
-- **26a: plumbing.** Add `ast.h` and `ast.c`, a `unit` node, the `--dump-ast` option, and support
-  for `tests/ast` in the runner. Test: `ast/empty`.
-- **26b: external declarations.** `var`, `func` and `param` nodes. A definition's body is a
-  `block` node, still empty; a prototype has none. Test: `ast/decls`.
-- **27 (refactor): expression functions return nodes.** This replaces the `int lvalue` flag with
-  `is_lvalue(node)`. The trees are built, but no statement holds them yet, so the dump doesn't
-  change. The existing lvalue err tests show the behaviour is the same.
-- **28a: function bodies.** The statements of a `block`: `;`, `return`, expression statements,
-  local declarations with initializers, and `break`/`continue`, plus the dump for expression nodes. Tests: `ast/stmts`,
-  `ast/precedence`, `ast/assoc`. This is where precedence and associativity become visible.
-- **28b: control flow.** `if`/`else`, `while`, `do`, `for`. Tests: `ast/control`, and
-  `ast/dangling_else`, which shows that the `else` attaches to the inner `if`.
+The order of the phases below is still open, except for one rule:
+**pointers must come before typedef, and typedef before casts.**
+
+### Remaining expression operators
+
+These are quick additions that use only the existing patterns (one function per precedence level).
+
+- bitwise `&`, `^`, `|`, which sit between equality and `&&`
+- shifts `<<`, `>>`
+- conditional `?:`, which is right associative
+- the comma operator; arguments stay `assignment-expression`
+- `++` and `--`, both prefix and postfix
+- compound assignment: `+=`, `-=`, `*=`, …
 
 ### More types and literals
 

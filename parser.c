@@ -312,13 +312,34 @@ static struct node *parse_expression(struct parser *p)
 static struct node *parse_compound_statement(struct parser *p);
 
 /*
+ * for-part:
+ *     expression? end
+ *
+ * One part of a for header, up to and including end (';' or ')').
+ * A missing part becomes an empty node, so the dump shows which one it was.
+ */
+static struct node *parse_for_part(struct parser *p, enum token_kind end)
+{
+    struct node *n;
+
+    if (p->tok.kind == end) {
+        n = new_node(NODE_EMPTY);
+    } else {
+        n = new_node(NODE_EXPR);
+        n->lhs = parse_expression(p);
+    }
+    expect(p, end);
+    return n;
+}
+
+/*
  * statement:
  *     compound-statement
  *     ';'
  *     'if' '(' expression ')' statement ('else' statement)?
  *     'while' '(' expression ')' statement
  *     'do' statement 'while' '(' expression ')' ';'
- *     'for' '(' expression? ';' expression? ';' expression? ')' statement
+ *     'for' '(' for-part for-part for-part ')' statement
  *     'break' ';'
  *     'continue' ';'
  *     'return' expression? ';'
@@ -326,7 +347,7 @@ static struct node *parse_compound_statement(struct parser *p);
  */
 static struct node *parse_statement(struct parser *p)
 {
-    struct node *n = NULL;  /* stays NULL for if, while, do and for until step 28b */
+    struct node *n;
 
     switch (p->tok.kind) {
     case TOK_LBRACE:
@@ -338,42 +359,41 @@ static struct node *parse_statement(struct parser *p)
         break;
     case TOK_IF:
         advance(p);
+        n = new_node(NODE_IF);
         expect(p, TOK_LPAREN);
-        parse_expression(p);
+        n->lhs = parse_expression(p);
         expect(p, TOK_RPAREN);
-        parse_statement(p);
+        n->rhs = parse_statement(p);
+        /* the innermost if that is still open takes the else */
         if (accept(p, TOK_ELSE))
-            parse_statement(p);
+            n->els = parse_statement(p);
         break;
     case TOK_WHILE:
         advance(p);
+        n = new_node(NODE_WHILE);
         expect(p, TOK_LPAREN);
-        parse_expression(p);
+        n->lhs = parse_expression(p);
         expect(p, TOK_RPAREN);
-        parse_statement(p);
+        n->rhs = parse_statement(p);
         break;
     case TOK_DO:
         advance(p);
-        parse_statement(p);
+        n = new_node(NODE_DO);
+        n->lhs = parse_statement(p);
         expect(p, TOK_WHILE);
         expect(p, TOK_LPAREN);
-        parse_expression(p);
+        n->rhs = parse_expression(p);
         expect(p, TOK_RPAREN);
         expect(p, TOK_SEMI);
         break;
     case TOK_FOR:
         advance(p);
+        n = new_node(NODE_FOR);
         expect(p, TOK_LPAREN);
-        if (p->tok.kind != TOK_SEMI)
-            parse_expression(p);
-        expect(p, TOK_SEMI);
-        if (p->tok.kind != TOK_SEMI)
-            parse_expression(p);
-        expect(p, TOK_SEMI);
-        if (p->tok.kind != TOK_RPAREN)
-            parse_expression(p);
-        expect(p, TOK_RPAREN);
-        parse_statement(p);
+        n->lhs = parse_for_part(p, TOK_SEMI);
+        n->lhs->next = parse_for_part(p, TOK_SEMI);
+        n->lhs->next->next = parse_for_part(p, TOK_RPAREN);
+        n->rhs = parse_statement(p);
         break;
     case TOK_BREAK:
         advance(p);
@@ -440,10 +460,8 @@ static struct node *parse_compound_statement(struct parser *p)
         if (is_type_specifier(p))
             error(p, "declarations must come before statements in C89");
         n = parse_statement(p);
-        if (n != NULL) {
-            *tail = n;
-            tail = &n->next;
-        }
+        *tail = n;
+        tail = &n->next;
     }
     expect(p, TOK_RBRACE);
     return block;
