@@ -12,6 +12,7 @@ enum token_kind {
     TOK_INT,
     TOK_RETURN,
     TOK_VOID,
+    TOK_WHILE,
 
     /* punctuators */
     TOK_LPAREN,

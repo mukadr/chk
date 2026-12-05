@@ -14,6 +14,7 @@ static const struct {
     { "int", TOK_INT },
     { "return", TOK_RETURN },
     { "void", TOK_VOID },
+    { "while", TOK_WHILE },
 };
 
 void scanner_init(struct scanner *s, const char *filename, const char *src)
@@ -222,6 +223,8 @@ const char *token_name(enum token_kind kind)
         return "'return'";
     case TOK_VOID:
         return "'void'";
+    case TOK_WHILE:
+        return "'while'";
     case TOK_LPAREN:
         return "'('";
     case TOK_RPAREN:
