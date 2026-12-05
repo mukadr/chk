@@ -1,6 +1,17 @@
+#include <ctype.h>
 #include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
 #include "scanner.h"
+
+#define ARRAY_SIZE(a) (sizeof(a) / sizeof((a)[0]))
+
+static const struct {
+    const char *name;
+    enum token_kind kind;
+} keywords[] = {
+    { "int", TOK_INT },
+};
 
 void scanner_init(struct scanner *s, const char *filename, const char *src)
 {
@@ -66,29 +77,57 @@ static void skip_whitespace(struct scanner *s)
     }
 }
 
-static struct token make_token(struct scanner *s, enum token_kind kind,
-                               const char *start, int len)
+static int is_ident_start(char c)
 {
-    struct token t;
+    return isalpha((unsigned char)c) || c == '_';
+}
 
-    t.kind = kind;
-    t.start = start;
-    t.len = len;
-    t.line = s->line;
-    t.col = s->col;
-    return t;
+static int is_ident_char(char c)
+{
+    return isalnum((unsigned char)c) || c == '_';
+}
+
+/* An identifier spelled like a keyword is that keyword. */
+static enum token_kind keyword_or_ident(const char *start, size_t len)
+{
+    size_t i;
+
+    for (i = 0; i < ARRAY_SIZE(keywords); i++) {
+        if (strncmp(keywords[i].name, start, len) == 0 && keywords[i].name[len] == '\0')
+            return keywords[i].kind;
+    }
+    return TOK_IDENT;
 }
 
 struct token next_token(struct scanner *s)
 {
+    struct token t;
+    char c;
+
     skip_whitespace(s);
 
-    if (*s->cur == '\0')
-        return make_token(s, TOK_EOF, s->cur, 0);
+    /* Remember where the token starts before consuming it. */
+    t.start = s->cur;
+    t.line = s->line;
+    t.col = s->col;
 
-    fprintf(stderr, "%s:%d:%d: error: unexpected character '%c'\n",
-            s->filename, s->line, s->col, *s->cur);
-    exit(1);
+    c = *s->cur;
+    if (c == '\0') {
+        t.kind = TOK_EOF;
+    } else if (is_ident_start(c)) {
+        while (is_ident_char(*s->cur))
+            next_char(s);
+        t.kind = keyword_or_ident(t.start, s->cur - t.start);
+    } else if (c == ';') {
+        next_char(s);
+        t.kind = TOK_SEMI;
+    } else {
+        fprintf(stderr, "%s:%d:%d: error: unexpected character '%c'\n", s->filename, s->line, s->col, c);
+        exit(1);
+    }
+
+    t.len = s->cur - t.start;
+    return t;
 }
 
 const char *token_name(enum token_kind kind)
@@ -96,6 +135,12 @@ const char *token_name(enum token_kind kind)
     switch (kind) {
     case TOK_EOF:
         return "end of file";
+    case TOK_IDENT:
+        return "identifier";
+    case TOK_INT:
+        return "'int'";
+    case TOK_SEMI:
+        return "';'";
     }
     return "?";
 }

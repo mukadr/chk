@@ -16,17 +16,36 @@ static void advance(struct parser *p)
 static void expect(struct parser *p, enum token_kind kind)
 {
     if (p->tok.kind != kind) {
-        fprintf(stderr, "%s:%d:%d: error: expected %s\n",
+        fprintf(stderr, "%s:%d:%d: error: expected %s, found ",
                 p->sc.filename, p->tok.line, p->tok.col, token_name(kind));
+        if (p->tok.kind == TOK_EOF)
+            fprintf(stderr, "end of file\n");
+        else
+            fprintf(stderr, "'%.*s'\n", p->tok.len, p->tok.start);
         exit(1);
     }
     advance(p);
 }
 
-/* translation-unit: (nothing yet) EOF */
+/*
+ * declaration:
+ *     'int' identifier ';'
+ */
+static void parse_declaration(struct parser *p)
+{
+    expect(p, TOK_INT);
+    expect(p, TOK_IDENT);
+    expect(p, TOK_SEMI);
+}
+
+/*
+ * translation-unit:
+ *     declaration* EOF
+ */
 static void parse_translation_unit(struct parser *p)
 {
-    expect(p, TOK_EOF);
+    while (p->tok.kind != TOK_EOF)
+        parse_declaration(p);
 }
 
 void parse(const char *filename, const char *src)

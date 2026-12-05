@@ -3,6 +3,13 @@
 
 enum token_kind {
     TOK_EOF,
+    TOK_IDENT,
+
+    /* keywords */
+    TOK_INT,
+
+    /* punctuators */
+    TOK_SEMI,
 };
 
 struct token {
