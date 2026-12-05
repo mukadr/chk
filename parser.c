@@ -392,6 +392,7 @@ static void parse_parameter_list(struct parser *p)
 /*
  * external-declaration:
  *     type-specifier identifier ';'
+ *     type-specifier identifier '(' parameter-list? ')' ';'
  *     type-specifier identifier '(' parameter-list? ')' compound-statement
  */
 static void parse_external_declaration(struct parser *p)
@@ -402,7 +403,8 @@ static void parse_external_declaration(struct parser *p)
         if (p->tok.kind != TOK_RPAREN)
             parse_parameter_list(p);
         expect(p, TOK_RPAREN);
-        parse_compound_statement(p);
+        if (!accept(p, TOK_SEMI))
+            parse_compound_statement(p);
     } else {
         expect(p, TOK_SEMI);
     }
