@@ -11,6 +11,7 @@ static const struct {
     enum token_kind kind;
 } keywords[] = {
     { "int", TOK_INT },
+    { "void", TOK_VOID },
 };
 
 void scanner_init(struct scanner *s, const char *filename, const char *src)
@@ -155,6 +156,8 @@ const char *token_name(enum token_kind kind)
         return "identifier";
     case TOK_INT:
         return "'int'";
+    case TOK_VOID:
+        return "'void'";
     case TOK_LPAREN:
         return "'('";
     case TOK_RPAREN:

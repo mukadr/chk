@@ -7,6 +7,7 @@ enum token_kind {
 
     /* keywords */
     TOK_INT,
+    TOK_VOID,
 
     /* punctuators */
     TOK_LPAREN,

@@ -37,6 +37,18 @@ static void expect(struct parser *p, enum token_kind kind)
 }
 
 /*
+ * type-specifier:
+ *     'void'
+ *     'int'
+ */
+static void parse_type_specifier(struct parser *p)
+{
+    if (accept(p, TOK_VOID))
+        return;
+    expect(p, TOK_INT);
+}
+
+/*
  * compound-statement:
  *     '{' '}'
  */
@@ -48,14 +60,15 @@ static void parse_compound_statement(struct parser *p)
 
 /*
  * external-declaration:
- *     'int' identifier ';'
- *     'int' identifier '(' ')' compound-statement
+ *     type-specifier identifier ';'
+ *     type-specifier identifier '(' 'void'? ')' compound-statement
  */
 static void parse_external_declaration(struct parser *p)
 {
-    expect(p, TOK_INT);
+    parse_type_specifier(p);
     expect(p, TOK_IDENT);
     if (accept(p, TOK_LPAREN)) {
+        accept(p, TOK_VOID);
         expect(p, TOK_RPAREN);
         parse_compound_statement(p);
     } else {
