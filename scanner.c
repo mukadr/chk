@@ -9,6 +9,8 @@ static const struct {
     const char *name;
     enum token_kind kind;
 } keywords[] = {
+    { "break", TOK_BREAK },
+    { "continue", TOK_CONTINUE },
     { "do", TOK_DO },
     { "else", TOK_ELSE },
     { "for", TOK_FOR },
@@ -215,6 +217,10 @@ const char *token_name(enum token_kind kind)
         return "identifier";
     case TOK_NUMBER:
         return "number";
+    case TOK_BREAK:
+        return "'break'";
+    case TOK_CONTINUE:
+        return "'continue'";
     case TOK_DO:
         return "'do'";
     case TOK_ELSE:

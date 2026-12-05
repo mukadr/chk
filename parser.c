@@ -237,6 +237,8 @@ static void parse_compound_statement(struct parser *p);
  *     'while' '(' expression ')' statement
  *     'do' statement 'while' '(' expression ')' ';'
  *     'for' '(' expression? ';' expression? ';' expression? ')' statement
+ *     'break' ';'
+ *     'continue' ';'
  *     'return' expression? ';'
  *     expression ';'
  */
@@ -287,6 +289,11 @@ static void parse_statement(struct parser *p)
             parse_expression(p);
         expect(p, TOK_RPAREN);
         parse_statement(p);
+        break;
+    case TOK_BREAK:
+    case TOK_CONTINUE:
+        advance(p);
+        expect(p, TOK_SEMI);
         break;
     case TOK_RETURN:
         advance(p);
