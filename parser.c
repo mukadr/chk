@@ -49,12 +49,35 @@ static void parse_type_specifier(struct parser *p)
 }
 
 /*
+ * expression:
+ *     number
+ */
+static void parse_expression(struct parser *p)
+{
+    expect(p, TOK_NUMBER);
+}
+
+/*
+ * statement:
+ *     'return' expression? ';'
+ */
+static void parse_statement(struct parser *p)
+{
+    expect(p, TOK_RETURN);
+    if (p->tok.kind != TOK_SEMI)
+        parse_expression(p);
+    expect(p, TOK_SEMI);
+}
+
+/*
  * compound-statement:
- *     '{' '}'
+ *     '{' statement? '}'
  */
 static void parse_compound_statement(struct parser *p)
 {
     expect(p, TOK_LBRACE);
+    if (p->tok.kind != TOK_RBRACE)
+        parse_statement(p);
     expect(p, TOK_RBRACE);
 }
 

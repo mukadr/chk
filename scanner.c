@@ -10,6 +10,7 @@ static const struct {
     enum token_kind kind;
 } keywords[] = {
     { "int", TOK_INT },
+    { "return", TOK_RETURN },
     { "void", TOK_VOID },
 };
 
@@ -77,6 +78,11 @@ static void skip_whitespace(struct scanner *s)
     }
 }
 
+static int is_digit(char c)
+{
+    return isdigit((unsigned char)c);
+}
+
 static int is_ident_start(char c)
 {
     return isalpha((unsigned char)c) || c == '_';
@@ -118,6 +124,10 @@ struct token next_token(struct scanner *s)
         while (is_ident_char(*s->cur))
             next_char(s);
         t.kind = keyword_or_ident(t.start, s->cur - t.start);
+    } else if (is_digit(c)) {
+        while (is_digit(*s->cur))
+            next_char(s);
+        t.kind = TOK_NUMBER;
     } else {
         switch (c) {
         case '(':
@@ -153,8 +163,12 @@ const char *token_name(enum token_kind kind)
         return "end of file";
     case TOK_IDENT:
         return "identifier";
+    case TOK_NUMBER:
+        return "number";
     case TOK_INT:
         return "'int'";
+    case TOK_RETURN:
+        return "'return'";
     case TOK_VOID:
         return "'void'";
     case TOK_LPAREN:

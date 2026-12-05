@@ -4,9 +4,11 @@
 enum token_kind {
     TOK_EOF,
     TOK_IDENT,
+    TOK_NUMBER,
 
     /* keywords */
     TOK_INT,
+    TOK_RETURN,
     TOK_VOID,
 
     /* punctuators */
