@@ -13,39 +13,64 @@ static void advance(struct parser *p)
     p->tok = next_token(&p->sc);
 }
 
+/* If the current token is of the given kind, consume it and return 1. */
+static int accept(struct parser *p, enum token_kind kind)
+{
+    if (p->tok.kind != kind)
+        return 0;
+    advance(p);
+    return 1;
+}
+
+/* The current token must be of the given kind: consume it or fail. */
 static void expect(struct parser *p, enum token_kind kind)
 {
-    if (p->tok.kind != kind) {
-        fprintf(stderr, "%s:%d:%d: error: expected %s, found ",
-                p->sc.filename, p->tok.line, p->tok.col, token_name(kind));
-        if (p->tok.kind == TOK_EOF)
-            fprintf(stderr, "end of file\n");
-        else
-            fprintf(stderr, "'%.*s'\n", p->tok.len, p->tok.start);
-        exit(1);
-    }
-    advance(p);
+    if (accept(p, kind))
+        return;
+
+    fprintf(stderr, "%s:%d:%d: error: expected %s, found ", p->sc.filename, p->tok.line, p->tok.col, token_name(kind));
+    if (p->tok.kind == TOK_EOF)
+        fprintf(stderr, "end of file\n");
+    else
+        fprintf(stderr, "'%.*s'\n", p->tok.len, p->tok.start);
+    exit(1);
 }
 
 /*
- * declaration:
- *     'int' identifier ';'
+ * compound-statement:
+ *     '{' '}'
  */
-static void parse_declaration(struct parser *p)
+static void parse_compound_statement(struct parser *p)
+{
+    expect(p, TOK_LBRACE);
+    expect(p, TOK_RBRACE);
+}
+
+/*
+ * external-declaration:
+ *     'int' identifier ';'
+ *     'int' identifier '(' ')' compound-statement
+ */
+static void parse_external_declaration(struct parser *p)
 {
     expect(p, TOK_INT);
     expect(p, TOK_IDENT);
-    expect(p, TOK_SEMI);
+    if (accept(p, TOK_LPAREN)) {
+        expect(p, TOK_RPAREN);
+        parse_compound_statement(p);
+    } else {
+        expect(p, TOK_SEMI);
+    }
 }
 
 /*
  * translation-unit:
- *     declaration* EOF
+ *     external-declaration* EOF
  */
 static void parse_translation_unit(struct parser *p)
 {
     while (p->tok.kind != TOK_EOF)
-        parse_declaration(p);
+        parse_external_declaration(p);
 }
 
 void parse(const char *filename, const char *src)

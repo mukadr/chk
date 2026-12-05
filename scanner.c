@@ -118,12 +118,28 @@ struct token next_token(struct scanner *s)
         while (is_ident_char(*s->cur))
             next_char(s);
         t.kind = keyword_or_ident(t.start, s->cur - t.start);
-    } else if (c == ';') {
-        next_char(s);
-        t.kind = TOK_SEMI;
     } else {
-        fprintf(stderr, "%s:%d:%d: error: unexpected character '%c'\n", s->filename, s->line, s->col, c);
-        exit(1);
+        switch (c) {
+        case '(':
+            t.kind = TOK_LPAREN;
+            break;
+        case ')':
+            t.kind = TOK_RPAREN;
+            break;
+        case '{':
+            t.kind = TOK_LBRACE;
+            break;
+        case '}':
+            t.kind = TOK_RBRACE;
+            break;
+        case ';':
+            t.kind = TOK_SEMI;
+            break;
+        default:
+            fprintf(stderr, "%s:%d:%d: error: unexpected character '%c'\n", s->filename, s->line, s->col, c);
+            exit(1);
+        }
+        next_char(s);
     }
 
     t.len = s->cur - t.start;
@@ -139,6 +155,14 @@ const char *token_name(enum token_kind kind)
         return "identifier";
     case TOK_INT:
         return "'int'";
+    case TOK_LPAREN:
+        return "'('";
+    case TOK_RPAREN:
+        return "')'";
+    case TOK_LBRACE:
+        return "'{'";
+    case TOK_RBRACE:
+        return "'}'";
     case TOK_SEMI:
         return "';'";
     }

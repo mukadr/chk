@@ -9,6 +9,10 @@ enum token_kind {
     TOK_INT,
 
     /* punctuators */
+    TOK_LPAREN,
+    TOK_RPAREN,
+    TOK_LBRACE,
+    TOK_RBRACE,
     TOK_SEMI,
 };
 
