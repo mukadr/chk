@@ -24,6 +24,7 @@ enum token_kind {
     TOK_LBRACE,
     TOK_RBRACE,
     TOK_SEMI,
+    TOK_COMMA,
     TOK_PLUS,
     TOK_MINUS,
     TOK_STAR,

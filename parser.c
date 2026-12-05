@@ -63,9 +63,8 @@ static int is_type_specifier(struct parser *p)
  */
 static void parse_type_specifier(struct parser *p)
 {
-    if (accept(p, TOK_VOID))
-        return;
-    expect(p, TOK_INT);
+    if (!accept(p, TOK_VOID) && !accept(p, TOK_INT))
+        expected(p, "type");
 }
 
 /*
@@ -339,16 +338,40 @@ static void parse_compound_statement(struct parser *p)
 }
 
 /*
+ * parameter-declaration:
+ *     type-specifier identifier?
+ */
+static void parse_parameter_declaration(struct parser *p)
+{
+    parse_type_specifier(p);
+    accept(p, TOK_IDENT);
+}
+
+/*
+ * parameter-list:
+ *     parameter-declaration (',' parameter-declaration)*
+ *
+ * "(void)" is a list with one unnamed parameter of type void.
+ */
+static void parse_parameter_list(struct parser *p)
+{
+    parse_parameter_declaration(p);
+    while (accept(p, TOK_COMMA))
+        parse_parameter_declaration(p);
+}
+
+/*
  * external-declaration:
  *     type-specifier identifier ';'
- *     type-specifier identifier '(' 'void'? ')' compound-statement
+ *     type-specifier identifier '(' parameter-list? ')' compound-statement
  */
 static void parse_external_declaration(struct parser *p)
 {
     parse_type_specifier(p);
     expect(p, TOK_IDENT);
     if (accept(p, TOK_LPAREN)) {
-        accept(p, TOK_VOID);
+        if (p->tok.kind != TOK_RPAREN)
+            parse_parameter_list(p);
         expect(p, TOK_RPAREN);
         parse_compound_statement(p);
     } else {
