@@ -7,6 +7,8 @@ enum token_kind {
     TOK_NUMBER,
 
     /* keywords */
+    TOK_ELSE,
+    TOK_IF,
     TOK_INT,
     TOK_RETURN,
     TOK_VOID,
