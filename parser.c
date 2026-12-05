@@ -48,12 +48,20 @@ static void parse_type_specifier(struct parser *p)
     expect(p, TOK_INT);
 }
 
+static void parse_expression(struct parser *p);
+
 /*
  * primary-expression:
  *     number
+ *     '(' expression ')'
  */
 static void parse_primary_expression(struct parser *p)
 {
+    if (accept(p, TOK_LPAREN)) {
+        parse_expression(p);
+        expect(p, TOK_RPAREN);
+        return;
+    }
     expect(p, TOK_NUMBER);
 }
 
