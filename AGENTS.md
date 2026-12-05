@@ -36,7 +36,7 @@ Every change is small enough to read in one sitting.
    - Planned steps: `step N: <what it adds>`, e.g. `step 14: relational and equality operators`.
    - Anything else: a short imperative line, e.g. `add chk.h for shared helpers, move ARRAY_SIZE there`.
 
-The roadmap is: expressions, then statements, then functions, then (later) an AST, more types, pointers, arrays and structs, and semantic checks.
+ROADMAP.md lists the finished and planned phases, along with the design decisions behind them (e.g. typedef names are resolved by the parser, not the scanner). Update it when a phase is finished or a plan changes.
 
 ## Code style
 
