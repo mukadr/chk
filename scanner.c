@@ -187,10 +187,16 @@ struct token next_token(struct scanner *s)
             t.kind = TOK_TILDE;
             break;
         case '<':
-            t.kind = match(s, '=') ? TOK_LE : TOK_LT;
+            if (match(s, '<'))
+                t.kind = TOK_SHL;
+            else
+                t.kind = match(s, '=') ? TOK_LE : TOK_LT;
             break;
         case '>':
-            t.kind = match(s, '=') ? TOK_GE : TOK_GT;
+            if (match(s, '>'))
+                t.kind = TOK_SHR;
+            else
+                t.kind = match(s, '=') ? TOK_GE : TOK_GT;
             break;
         case '=':
             t.kind = match(s, '=') ? TOK_EQ : TOK_ASSIGN;
@@ -277,6 +283,10 @@ const char *token_name(enum token_kind kind)
         return "'<='";
     case TOK_GE:
         return "'>='";
+    case TOK_SHL:
+        return "'<<'";
+    case TOK_SHR:
+        return "'>>'";
     case TOK_EQ:
         return "'=='";
     case TOK_NE:

@@ -36,6 +36,8 @@ enum token_kind {
     TOK_GT,
     TOK_LE,
     TOK_GE,
+    TOK_SHL,
+    TOK_SHR,
     TOK_EQ,
     TOK_NE,
     TOK_ASSIGN,

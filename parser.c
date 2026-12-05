@@ -213,18 +213,35 @@ static struct node *parse_additive_expression(struct parser *p)
 }
 
 /*
+ * shift-expression:
+ *     additive-expression (('<<' | '>>') additive-expression)*
+ */
+static struct node *parse_shift_expression(struct parser *p)
+{
+    struct node *n;
+    struct token op;
+
+    n = parse_additive_expression(p);
+    while (accept(p, TOK_SHL) || accept(p, TOK_SHR)) {
+        op = p->prev;
+        n = new_op(NODE_BINARY, op, n, parse_additive_expression(p));
+    }
+    return n;
+}
+
+/*
  * relational-expression:
- *     additive-expression (('<' | '>' | '<=' | '>=') additive-expression)*
+ *     shift-expression (('<' | '>' | '<=' | '>=') shift-expression)*
  */
 static struct node *parse_relational_expression(struct parser *p)
 {
     struct node *n;
     struct token op;
 
-    n = parse_additive_expression(p);
+    n = parse_shift_expression(p);
     while (accept(p, TOK_LT) || accept(p, TOK_GT) || accept(p, TOK_LE) || accept(p, TOK_GE)) {
         op = p->prev;
-        n = new_op(NODE_BINARY, op, n, parse_additive_expression(p));
+        n = new_op(NODE_BINARY, op, n, parse_shift_expression(p));
     }
     return n;
 }
