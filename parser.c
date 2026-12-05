@@ -68,7 +68,11 @@ static void parse_type_specifier(struct parser *p)
     expect(p, TOK_INT);
 }
 
-static void parse_expression(struct parser *p);
+/*
+ * Every parse_*_expression function returns 1 if the expression it parsed
+ * can be assigned to (an lvalue: a name, possibly in parentheses), else 0.
+ */
+static int parse_expression(struct parser *p);
 
 /*
  * primary-expression:
@@ -76,17 +80,20 @@ static void parse_expression(struct parser *p);
  *     number
  *     '(' expression ')'
  */
-static void parse_primary_expression(struct parser *p)
+static int parse_primary_expression(struct parser *p)
 {
+    int lvalue;
+
     if (accept(p, TOK_IDENT))
-        return;
+        return 1;
     if (accept(p, TOK_LPAREN)) {
-        parse_expression(p);
+        lvalue = parse_expression(p);
         expect(p, TOK_RPAREN);
-        return;
+        return lvalue;
     }
     if (!accept(p, TOK_NUMBER))
         expected(p, "expression");
+    return 0;
 }
 
 /*
@@ -94,88 +101,130 @@ static void parse_primary_expression(struct parser *p)
  *     primary-expression
  *     ('-' | '+' | '!' | '~') unary-expression
  */
-static void parse_unary_expression(struct parser *p)
+static int parse_unary_expression(struct parser *p)
 {
     if (accept(p, TOK_MINUS) || accept(p, TOK_PLUS) || accept(p, TOK_BANG) || accept(p, TOK_TILDE)) {
         parse_unary_expression(p);
-        return;
+        return 0;
     }
-    parse_primary_expression(p);
+    return parse_primary_expression(p);
 }
 
 /*
  * multiplicative-expression:
  *     unary-expression (('*' | '/' | '%') unary-expression)*
  */
-static void parse_multiplicative_expression(struct parser *p)
+static int parse_multiplicative_expression(struct parser *p)
 {
-    parse_unary_expression(p);
-    while (accept(p, TOK_STAR) || accept(p, TOK_SLASH) || accept(p, TOK_PERCENT))
+    int lvalue = parse_unary_expression(p);
+
+    while (accept(p, TOK_STAR) || accept(p, TOK_SLASH) || accept(p, TOK_PERCENT)) {
         parse_unary_expression(p);
+        lvalue = 0;
+    }
+    return lvalue;
 }
 
 /*
  * additive-expression:
  *     multiplicative-expression (('+' | '-') multiplicative-expression)*
  */
-static void parse_additive_expression(struct parser *p)
+static int parse_additive_expression(struct parser *p)
 {
-    parse_multiplicative_expression(p);
-    while (accept(p, TOK_PLUS) || accept(p, TOK_MINUS))
+    int lvalue = parse_multiplicative_expression(p);
+
+    while (accept(p, TOK_PLUS) || accept(p, TOK_MINUS)) {
         parse_multiplicative_expression(p);
+        lvalue = 0;
+    }
+    return lvalue;
 }
 
 /*
  * relational-expression:
  *     additive-expression (('<' | '>' | '<=' | '>=') additive-expression)*
  */
-static void parse_relational_expression(struct parser *p)
+static int parse_relational_expression(struct parser *p)
 {
-    parse_additive_expression(p);
-    while (accept(p, TOK_LT) || accept(p, TOK_GT) || accept(p, TOK_LE) || accept(p, TOK_GE))
+    int lvalue = parse_additive_expression(p);
+
+    while (accept(p, TOK_LT) || accept(p, TOK_GT) || accept(p, TOK_LE) || accept(p, TOK_GE)) {
         parse_additive_expression(p);
+        lvalue = 0;
+    }
+    return lvalue;
 }
 
 /*
  * equality-expression:
  *     relational-expression (('==' | '!=') relational-expression)*
  */
-static void parse_equality_expression(struct parser *p)
+static int parse_equality_expression(struct parser *p)
 {
-    parse_relational_expression(p);
-    while (accept(p, TOK_EQ) || accept(p, TOK_NE))
+    int lvalue = parse_relational_expression(p);
+
+    while (accept(p, TOK_EQ) || accept(p, TOK_NE)) {
         parse_relational_expression(p);
+        lvalue = 0;
+    }
+    return lvalue;
 }
 
 /*
  * logical-and-expression:
  *     equality-expression ('&&' equality-expression)*
  */
-static void parse_logical_and_expression(struct parser *p)
+static int parse_logical_and_expression(struct parser *p)
 {
-    parse_equality_expression(p);
-    while (accept(p, TOK_ANDAND))
+    int lvalue = parse_equality_expression(p);
+
+    while (accept(p, TOK_ANDAND)) {
         parse_equality_expression(p);
+        lvalue = 0;
+    }
+    return lvalue;
 }
 
 /*
  * logical-or-expression:
  *     logical-and-expression ('||' logical-and-expression)*
  */
-static void parse_logical_or_expression(struct parser *p)
+static int parse_logical_or_expression(struct parser *p)
 {
-    parse_logical_and_expression(p);
-    while (accept(p, TOK_OROR))
+    int lvalue = parse_logical_and_expression(p);
+
+    while (accept(p, TOK_OROR)) {
         parse_logical_and_expression(p);
+        lvalue = 0;
+    }
+    return lvalue;
+}
+
+/*
+ * assignment-expression:
+ *     logical-or-expression
+ *     lvalue '=' assignment-expression
+ */
+static int parse_assignment_expression(struct parser *p)
+{
+    int lvalue = parse_logical_or_expression(p);
+
+    if (p->tok.kind != TOK_ASSIGN)
+        return lvalue;
+    if (!lvalue)
+        error(p, "lvalue required as left operand of assignment");
+    advance(p);
+    parse_assignment_expression(p);
+    return 0;
 }
 
 /*
  * expression:
- *     logical-or-expression
+ *     assignment-expression
  */
-static void parse_expression(struct parser *p)
+static int parse_expression(struct parser *p)
 {
-    parse_logical_or_expression(p);
+    return parse_assignment_expression(p);
 }
 
 /*
