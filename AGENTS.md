@@ -27,15 +27,15 @@ Scope decisions:
 
 Every change is small enough to read in one sitting.
 
-1. **One step, one commit.** A step adds one feature: a token, a grammar rule, an operator level. If a step turns out to have two separate ideas, split it (`step 17a`, `step 17b`). A refactor or a tooling change gets its own commit, with no step number.
-2. **Every step adds a corpus test.** Add at least one `tests/ok/*.c`, and a `tests/err/*.c` when there is a natural error to show.
+1. **One step, one commit.** A step adds one feature: a token, a grammar rule, an operator level. If a step turns out to have two separate ideas, split it (`step 17a`, `step 17b`). A refactor or a tooling change gets its own commit, and a step number like any other step.
+2. **Every step adds a corpus test.** Add at least one `tests/ok/*.c` or `tests/ast/*.c`, and a `tests/err/*.c` when there is a natural error to show. An `ast` test is also accepted input, so it needs no `ok` twin; prefer it when the tree shows something worth checking, such as precedence.
 3. **Build and test before showing anything:** `make && make test`. The build must have no warnings and every earlier test must still pass.
 4. **Make sure a new test can actually fail.** When a test guards a subtle case, check that it fails without the fix. For example, the `int in;` test was checked against a scanner without the keyword-length check.
 5. **Show the full diff and explain it.** The explanation covers what changed, the grammar rule it implements, and what is worth noticing (precedence, associativity, why a check is needed).
 6. **Wait for review.** Commit only after the change is approved. Never batch several steps into one commit.
 7. **Commit messages:**
-   - Planned steps: `step N: <what it adds>`, e.g. `step 14: relational and equality operators`.
-   - Anything else: a short imperative line, e.g. `add chk.h for shared helpers, move ARRAY_SIZE there`.
+   - Steps, refactors and tooling changes included: `step N: <what it does>`, e.g. `step 14: relational and equality operators` or `step 27: expression functions return AST nodes`.
+   - Changes to the docs only (ROADMAP.md, AGENTS.md): a short imperative line, e.g. `ROADMAP.md: plan the AST phase`.
 
 ROADMAP.md lists the finished and planned phases, along with the design decisions behind them (e.g. typedef names are resolved by the parser, not the scanner). Update it when a phase is finished or a plan changes.
 
