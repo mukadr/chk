@@ -46,18 +46,19 @@ These are quick additions that use only the existing patterns (one function per 
 
 Design:
 
-- **One generic node struct:** `kind`, `tok` (the name, number or operator), child pointers, and
-  `next` for lists. The struct gets a new field only when a step needs it.
+- **One generic node struct:** `kind`, `type` (the type specifier), `tok` (the name, number or
+  operator), child pointers, and `next` for lists. The struct gets a new field only when a step
+  needs it. `type` is a single token for now; it becomes a real type when pointers arrive.
   - Lists hang off the first child and are chained through `next`.
   - Fields are reused per kind. For example, `if` uses `lhs` for the condition, `rhs` for the
     "then" branch and `els` for the "else" branch.
 - **Nodes are never freed:** chk parses one file and exits. `new_node()` exits if it runs out of memory.
-- **`chk --dump-ast file.c` prints an indented tree**, one node per line, with children indented
-  by 2 spaces:
+- **`chk --dump-ast file.c` prints an indented tree**, one node per line: the kind, then the type
+  and the name if the node has them. Children are indented by 2 spaces:
 
   ```
   unit
-    func main
+    func int main
       block
         return
           binary +
@@ -73,13 +74,13 @@ Steps. The tree grows top-down, so the dump works from the first step:
 
 - **26a: plumbing.** Add `ast.h` and `ast.c`, a `unit` node, the `--dump-ast` option, and support
   for `tests/ast` in the runner. Test: `ast/empty`.
-- **26b: external declarations.** `var` and `func` nodes with their parameters, and prototypes.
-  Test: `ast/decls`.
+- **26b: external declarations.** `var`, `func` and `param` nodes. A definition's body is a
+  `block` node, still empty; a prototype has none. Test: `ast/decls`.
 - **27 (refactor): expression functions return nodes.** This replaces the `int lvalue` flag with
   `is_lvalue(node)`. The trees are built, but no statement holds them yet, so the dump doesn't
   change. The existing lvalue err tests show the behaviour is the same.
-- **28a: function bodies.** `block`, `;`, `return`, expression statements, local declarations with
-  initializers, and `break`/`continue`, plus the dump for expression nodes. Tests: `ast/stmts`,
+- **28a: function bodies.** The statements of a `block`: `;`, `return`, expression statements,
+  local declarations with initializers, and `break`/`continue`, plus the dump for expression nodes. Tests: `ast/stmts`,
   `ast/precedence`, `ast/assoc`. This is where precedence and associativity become visible.
 - **28b: control flow.** `if`/`else`, `while`, `do`, `for`. Tests: `ast/control`, and
   `ast/dangling_else`, which shows that the `else` attaches to the inner `if`.

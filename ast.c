@@ -19,16 +19,43 @@ struct node *new_node(enum node_kind kind)
 static const char *node_name(enum node_kind kind)
 {
     switch (kind) {
+    case NODE_BLOCK:
+        return "block";
+    case NODE_FUNC:
+        return "func";
+    case NODE_PARAM:
+        return "param";
     case NODE_UNIT:
         return "unit";
+    case NODE_VAR:
+        return "var";
     }
     return "?";
 }
 
-/* Print one node per line, its children indented by 2 more spaces than itself. */
+static void dump_node(const struct node *n, int depth);
+
+/* Dump every node of a list chained through next, all at the same depth. */
+static void dump_list(const struct node *n, int depth)
+{
+    for (; n != NULL; n = n->next)
+        dump_node(n, depth);
+}
+
+/*
+ * Print one node per line: its kind, then its type and name if it has them.
+ * Its children follow, indented by 2 more spaces than itself.
+ */
 static void dump_node(const struct node *n, int depth)
 {
-    printf("%*s%s\n", depth * 2, "", node_name(n->kind));
+    printf("%*s%s", depth * 2, "", node_name(n->kind));
+    if (n->type.len > 0)
+        printf(" %.*s", n->type.len, n->type.start);
+    if (n->tok.len > 0)
+        printf(" %.*s", n->tok.len, n->tok.start);
+    printf("\n");
+    dump_list(n->lhs, depth + 1);
+    dump_list(n->rhs, depth + 1);
 }
 
 void dump_ast(const struct node *n)

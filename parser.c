@@ -62,10 +62,14 @@ static int is_type_specifier(struct parser *p)
  *     'void'
  *     'int'
  */
-static void parse_type_specifier(struct parser *p)
+static struct token parse_type_specifier(struct parser *p)
 {
+    struct token t;
+
+    t = p->tok;
     if (!accept(p, TOK_VOID) && !accept(p, TOK_INT))
         expected(p, "type");
+    return t;
 }
 
 /*
@@ -256,7 +260,7 @@ static int parse_expression(struct parser *p)
     return parse_assignment_expression(p);
 }
 
-static void parse_compound_statement(struct parser *p);
+static struct node *parse_compound_statement(struct parser *p);
 
 /*
  * statement:
@@ -354,8 +358,11 @@ static void parse_declaration(struct parser *p)
  * compound-statement:
  *     '{' declaration* statement* '}'
  */
-static void parse_compound_statement(struct parser *p)
+static struct node *parse_compound_statement(struct parser *p)
 {
+    struct node *block;
+
+    block = new_node(NODE_BLOCK);
     expect(p, TOK_LBRACE);
     while (is_type_specifier(p))
         parse_declaration(p);
@@ -365,16 +372,24 @@ static void parse_compound_statement(struct parser *p)
         parse_statement(p);
     }
     expect(p, TOK_RBRACE);
+    return block;
 }
 
 /*
  * parameter-declaration:
  *     type-specifier identifier?
  */
-static void parse_parameter_declaration(struct parser *p)
+static struct node *parse_parameter_declaration(struct parser *p)
 {
-    parse_type_specifier(p);
-    accept(p, TOK_IDENT);
+    struct node *param;
+
+    param = new_node(NODE_PARAM);
+    param->type = parse_type_specifier(p);
+    if (p->tok.kind == TOK_IDENT) {
+        param->tok = p->tok;
+        advance(p);
+    }
+    return param;
 }
 
 /*
@@ -383,11 +398,14 @@ static void parse_parameter_declaration(struct parser *p)
  *
  * "(void)" is a list with one unnamed parameter of type void.
  */
-static void parse_parameter_list(struct parser *p)
+static struct node *parse_parameter_list(struct parser *p)
 {
-    parse_parameter_declaration(p);
+    struct node *first, *last;
+
+    first = last = parse_parameter_declaration(p);
     while (accept(p, TOK_COMMA))
-        parse_parameter_declaration(p);
+        last = last->next = parse_parameter_declaration(p);
+    return first;
 }
 
 /*
@@ -396,19 +414,28 @@ static void parse_parameter_list(struct parser *p)
  *     type-specifier identifier '(' parameter-list? ')' ';'
  *     type-specifier identifier '(' parameter-list? ')' compound-statement
  */
-static void parse_external_declaration(struct parser *p)
+static struct node *parse_external_declaration(struct parser *p)
 {
-    parse_type_specifier(p);
+    struct node *decl;
+    struct token type, name;
+
+    type = parse_type_specifier(p);
+    name = p->tok;
     expect(p, TOK_IDENT);
     if (accept(p, TOK_LPAREN)) {
+        decl = new_node(NODE_FUNC);
         if (p->tok.kind != TOK_RPAREN)
-            parse_parameter_list(p);
+            decl->lhs = parse_parameter_list(p);
         expect(p, TOK_RPAREN);
         if (!accept(p, TOK_SEMI))
-            parse_compound_statement(p);
+            decl->rhs = parse_compound_statement(p);
     } else {
+        decl = new_node(NODE_VAR);
         expect(p, TOK_SEMI);
     }
+    decl->type = type;
+    decl->tok = name;
+    return decl;
 }
 
 /*
@@ -417,11 +444,16 @@ static void parse_external_declaration(struct parser *p)
  */
 static struct node *parse_translation_unit(struct parser *p)
 {
-    struct node *unit;
+    struct node *unit, *last;
 
     unit = new_node(NODE_UNIT);
-    while (p->tok.kind != TOK_EOF)
-        parse_external_declaration(p);
+    last = NULL;
+    while (p->tok.kind != TOK_EOF) {
+        if (last == NULL)
+            last = unit->lhs = parse_external_declaration(p);
+        else
+            last = last->next = parse_external_declaration(p);
+    }
     return unit;
 }
 

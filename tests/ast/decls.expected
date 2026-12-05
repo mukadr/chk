@@ -1,0 +1,16 @@
+unit
+  var int x
+  func int add
+    param int
+    param int
+  func int sub
+    param int a
+    param int b
+  func int sub
+    param int a
+    param int b
+    block
+  func void none
+    param void
+  func int old
+  var int y
