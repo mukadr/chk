@@ -59,10 +59,14 @@ static void parse_expression(struct parser *p)
 
 /*
  * statement:
+ *     ';'
  *     'return' expression? ';'
  */
 static void parse_statement(struct parser *p)
 {
+    if (accept(p, TOK_SEMI))
+        return;
+
     expect(p, TOK_RETURN);
     if (p->tok.kind != TOK_SEMI)
         parse_expression(p);
@@ -71,12 +75,12 @@ static void parse_statement(struct parser *p)
 
 /*
  * compound-statement:
- *     '{' statement? '}'
+ *     '{' statement* '}'
  */
 static void parse_compound_statement(struct parser *p)
 {
     expect(p, TOK_LBRACE);
-    if (p->tok.kind != TOK_RBRACE)
+    while (p->tok.kind != TOK_RBRACE && p->tok.kind != TOK_EOF)
         parse_statement(p);
     expect(p, TOK_RBRACE);
 }
