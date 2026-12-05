@@ -9,11 +9,15 @@ struct token {
     enum token_kind kind;
     const char *start;
     int len;
+    int line;
+    int col;
 };
 
 struct scanner {
     const char *filename;
     const char *cur;
+    int line;
+    int col;
 };
 
 void scanner_init(struct scanner *s, const char *filename, const char *src);

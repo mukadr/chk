@@ -16,8 +16,8 @@ static void advance(struct parser *p)
 static void expect(struct parser *p, enum token_kind kind)
 {
     if (p->tok.kind != kind) {
-        fprintf(stderr, "%s: error: expected %s\n",
-                p->sc.filename, token_name(kind));
+        fprintf(stderr, "%s:%d:%d: error: expected %s\n",
+                p->sc.filename, p->tok.line, p->tok.col, token_name(kind));
         exit(1);
     }
     advance(p);
