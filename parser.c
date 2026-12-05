@@ -8,10 +8,12 @@
 struct parser {
     struct scanner sc;
     struct token tok;   /* current (lookahead) token */
+    struct token prev;  /* the token consumed last */
 };
 
 static void advance(struct parser *p)
 {
+    p->prev = p->tok;
     p->tok = next_token(&p->sc);
 }
 
@@ -72,12 +74,26 @@ static struct token parse_type_specifier(struct parser *p)
     return t;
 }
 
-/*
- * Every parse_*_expression function returns 1 if the expression it parsed
- * can be assigned to (an lvalue: a name, possibly in parentheses), else 0.
- */
-static int parse_expression(struct parser *p);
-static int parse_assignment_expression(struct parser *p);
+/* Make a node for an operator: op is the operator token, lhs and rhs its operands. */
+static struct node *new_op(enum node_kind kind, struct token op, struct node *lhs, struct node *rhs)
+{
+    struct node *n;
+
+    n = new_node(kind);
+    n->tok = op;
+    n->lhs = lhs;
+    n->rhs = rhs;
+    return n;
+}
+
+/* Only a name can be assigned to for now; parentheses don't make a node, so (x) is still a name. */
+static int is_lvalue(const struct node *n)
+{
+    return n->kind == NODE_IDENT;
+}
+
+static struct node *parse_expression(struct parser *p);
+static struct node *parse_assignment_expression(struct parser *p);
 
 /*
  * primary-expression:
@@ -85,48 +101,59 @@ static int parse_assignment_expression(struct parser *p);
  *     number
  *     '(' expression ')'
  */
-static int parse_primary_expression(struct parser *p)
+static struct node *parse_primary_expression(struct parser *p)
 {
-    int lvalue;
+    struct node *n;
 
-    if (accept(p, TOK_IDENT))
-        return 1;
+    if (accept(p, TOK_IDENT)) {
+        n = new_node(NODE_IDENT);
+        n->tok = p->prev;
+        return n;
+    }
     if (accept(p, TOK_LPAREN)) {
-        lvalue = parse_expression(p);
+        n = parse_expression(p);
         expect(p, TOK_RPAREN);
-        return lvalue;
+        return n;
     }
     if (!accept(p, TOK_NUMBER))
         expected(p, "expression");
-    return 0;
+    n = new_node(NODE_NUMBER);
+    n->tok = p->prev;
+    return n;
 }
 
 /*
  * argument-list:
  *     assignment-expression (',' assignment-expression)*
  */
-static void parse_argument_list(struct parser *p)
+static struct node *parse_argument_list(struct parser *p)
 {
-    parse_assignment_expression(p);
+    struct node *first, *last;
+
+    first = last = parse_assignment_expression(p);
     while (accept(p, TOK_COMMA))
-        parse_assignment_expression(p);
+        last = last->next = parse_assignment_expression(p);
+    return first;
 }
 
 /*
  * postfix-expression:
  *     primary-expression ('(' argument-list? ')')*
  */
-static int parse_postfix_expression(struct parser *p)
+static struct node *parse_postfix_expression(struct parser *p)
 {
-    int lvalue = parse_primary_expression(p);
+    struct node *n, *call;
 
+    n = parse_primary_expression(p);
     while (accept(p, TOK_LPAREN)) {
+        call = new_node(NODE_CALL);
+        call->lhs = n;
         if (p->tok.kind != TOK_RPAREN)
-            parse_argument_list(p);
+            call->rhs = parse_argument_list(p);
         expect(p, TOK_RPAREN);
-        lvalue = 0;
+        n = call;
     }
-    return lvalue;
+    return n;
 }
 
 /*
@@ -134,103 +161,123 @@ static int parse_postfix_expression(struct parser *p)
  *     postfix-expression
  *     ('-' | '+' | '!' | '~') unary-expression
  */
-static int parse_unary_expression(struct parser *p)
+static struct node *parse_unary_expression(struct parser *p)
 {
+    struct token op;
+
     if (accept(p, TOK_MINUS) || accept(p, TOK_PLUS) || accept(p, TOK_BANG) || accept(p, TOK_TILDE)) {
-        parse_unary_expression(p);
-        return 0;
+        op = p->prev;
+        return new_op(NODE_UNARY, op, parse_unary_expression(p), NULL);
     }
     return parse_postfix_expression(p);
 }
 
 /*
+ * The binary levels below all share one shape. The operator is saved in op
+ * first: in new_op(..., p->prev, n, parse_x(p)) C may evaluate parse_x(p)
+ * before reading p->prev, which by then is some later token.
+ */
+
+/*
  * multiplicative-expression:
  *     unary-expression (('*' | '/' | '%') unary-expression)*
  */
-static int parse_multiplicative_expression(struct parser *p)
+static struct node *parse_multiplicative_expression(struct parser *p)
 {
-    int lvalue = parse_unary_expression(p);
+    struct node *n;
+    struct token op;
 
+    n = parse_unary_expression(p);
     while (accept(p, TOK_STAR) || accept(p, TOK_SLASH) || accept(p, TOK_PERCENT)) {
-        parse_unary_expression(p);
-        lvalue = 0;
+        op = p->prev;
+        n = new_op(NODE_BINARY, op, n, parse_unary_expression(p));
     }
-    return lvalue;
+    return n;
 }
 
 /*
  * additive-expression:
  *     multiplicative-expression (('+' | '-') multiplicative-expression)*
  */
-static int parse_additive_expression(struct parser *p)
+static struct node *parse_additive_expression(struct parser *p)
 {
-    int lvalue = parse_multiplicative_expression(p);
+    struct node *n;
+    struct token op;
 
+    n = parse_multiplicative_expression(p);
     while (accept(p, TOK_PLUS) || accept(p, TOK_MINUS)) {
-        parse_multiplicative_expression(p);
-        lvalue = 0;
+        op = p->prev;
+        n = new_op(NODE_BINARY, op, n, parse_multiplicative_expression(p));
     }
-    return lvalue;
+    return n;
 }
 
 /*
  * relational-expression:
  *     additive-expression (('<' | '>' | '<=' | '>=') additive-expression)*
  */
-static int parse_relational_expression(struct parser *p)
+static struct node *parse_relational_expression(struct parser *p)
 {
-    int lvalue = parse_additive_expression(p);
+    struct node *n;
+    struct token op;
 
+    n = parse_additive_expression(p);
     while (accept(p, TOK_LT) || accept(p, TOK_GT) || accept(p, TOK_LE) || accept(p, TOK_GE)) {
-        parse_additive_expression(p);
-        lvalue = 0;
+        op = p->prev;
+        n = new_op(NODE_BINARY, op, n, parse_additive_expression(p));
     }
-    return lvalue;
+    return n;
 }
 
 /*
  * equality-expression:
  *     relational-expression (('==' | '!=') relational-expression)*
  */
-static int parse_equality_expression(struct parser *p)
+static struct node *parse_equality_expression(struct parser *p)
 {
-    int lvalue = parse_relational_expression(p);
+    struct node *n;
+    struct token op;
 
+    n = parse_relational_expression(p);
     while (accept(p, TOK_EQ) || accept(p, TOK_NE)) {
-        parse_relational_expression(p);
-        lvalue = 0;
+        op = p->prev;
+        n = new_op(NODE_BINARY, op, n, parse_relational_expression(p));
     }
-    return lvalue;
+    return n;
 }
 
 /*
  * logical-and-expression:
  *     equality-expression ('&&' equality-expression)*
  */
-static int parse_logical_and_expression(struct parser *p)
+static struct node *parse_logical_and_expression(struct parser *p)
 {
-    int lvalue = parse_equality_expression(p);
+    struct node *n;
+    struct token op;
 
+    n = parse_equality_expression(p);
     while (accept(p, TOK_ANDAND)) {
-        parse_equality_expression(p);
-        lvalue = 0;
+        op = p->prev;
+        n = new_op(NODE_BINARY, op, n, parse_equality_expression(p));
     }
-    return lvalue;
+    return n;
 }
 
 /*
  * logical-or-expression:
  *     logical-and-expression ('||' logical-and-expression)*
  */
-static int parse_logical_or_expression(struct parser *p)
+static struct node *parse_logical_or_expression(struct parser *p)
 {
-    int lvalue = parse_logical_and_expression(p);
+    struct node *n;
+    struct token op;
 
+    n = parse_logical_and_expression(p);
     while (accept(p, TOK_OROR)) {
-        parse_logical_and_expression(p);
-        lvalue = 0;
+        op = p->prev;
+        n = new_op(NODE_BINARY, op, n, parse_logical_and_expression(p));
     }
-    return lvalue;
+    return n;
 }
 
 /*
@@ -238,24 +285,26 @@ static int parse_logical_or_expression(struct parser *p)
  *     logical-or-expression
  *     lvalue '=' assignment-expression
  */
-static int parse_assignment_expression(struct parser *p)
+static struct node *parse_assignment_expression(struct parser *p)
 {
-    int lvalue = parse_logical_or_expression(p);
+    struct node *n;
+    struct token op;
 
+    n = parse_logical_or_expression(p);
     if (p->tok.kind != TOK_ASSIGN)
-        return lvalue;
-    if (!lvalue)
+        return n;
+    if (!is_lvalue(n))
         error(p, "lvalue required as left operand of assignment");
     advance(p);
-    parse_assignment_expression(p);
-    return 0;
+    op = p->prev;
+    return new_op(NODE_ASSIGN, op, n, parse_assignment_expression(p));
 }
 
 /*
  * expression:
  *     assignment-expression
  */
-static int parse_expression(struct parser *p)
+static struct node *parse_expression(struct parser *p)
 {
     return parse_assignment_expression(p);
 }

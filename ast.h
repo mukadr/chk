@@ -15,12 +15,25 @@
  *     func    type, tok: the name; lhs: parameters; rhs: block, or NULL for a prototype
  *     param   type, tok: the name, or len 0 if unnamed
  *     block   (its statements come in a later step)
+ *
+ *     ident   tok: the name
+ *     number  tok: the number
+ *     unary   tok: the operator; lhs: the operand
+ *     binary  tok: the operator; lhs, rhs: the operands
+ *     assign  tok: '='; lhs: the target; rhs: the value
+ *     call    lhs: the function; rhs: arguments
  */
 
 enum node_kind {
+    NODE_ASSIGN,
+    NODE_BINARY,
     NODE_BLOCK,
+    NODE_CALL,
     NODE_FUNC,
+    NODE_IDENT,
+    NODE_NUMBER,
     NODE_PARAM,
+    NODE_UNARY,
     NODE_UNIT,
     NODE_VAR
 };
@@ -28,7 +41,7 @@ enum node_kind {
 struct node {
     enum node_kind kind;
     struct token type;  /* type specifier */
-    struct token tok;   /* name */
+    struct token tok;   /* name, number or operator */
     struct node *lhs;
     struct node *rhs;
     struct node *next;  /* next node in the same list */

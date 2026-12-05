@@ -19,12 +19,24 @@ struct node *new_node(enum node_kind kind)
 static const char *node_name(enum node_kind kind)
 {
     switch (kind) {
+    case NODE_ASSIGN:
+        return "assign";
+    case NODE_BINARY:
+        return "binary";
     case NODE_BLOCK:
         return "block";
+    case NODE_CALL:
+        return "call";
     case NODE_FUNC:
         return "func";
+    case NODE_IDENT:
+        return "ident";
+    case NODE_NUMBER:
+        return "number";
     case NODE_PARAM:
         return "param";
+    case NODE_UNARY:
+        return "unary";
     case NODE_UNIT:
         return "unit";
     case NODE_VAR:

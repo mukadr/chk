@@ -79,12 +79,14 @@ The style is also recorded in `.editorconfig`.
   - `expect(p, kind)` must match, or it reports an error.
   - `expected(p, "what")` reports `expected <what>, found '<token>'`.
   - `error(p, fmt, ...)` reports at the current token and exits. It never returns.
+  - `p->prev` is the token consumed last, e.g. the operator right after an `accept()`.
 - Optional parts:
   - When the part is a single token, use a bare `accept()` (e.g. an optional name).
   - When the part can start with many different tokens, check that the current token is not the one that would follow it instead (e.g. `if (p->tok.kind != TOK_SEMI) parse_expression(p);`).
 - **Binary operators:** one function per precedence level, as `lower (op lower)*` with a `while` loop. The loop gives left associativity. A level only calls the level directly below it.
+  Save the operator (`op = p->prev`) in its own statement: C doesn't fix the order in which a call's arguments are evaluated, so `new_op(..., p->prev, n, parse_x(p))` may read `p->prev` after `parse_x` has moved it on.
 - **Prefix operators and assignment:** these use right recursion, and so associate to the right.
-- **The lvalue flag:** every `parse_*_expression` returns 1 if the expression can be assigned to (a name, possibly in parentheses), else 0. Any operator, call or assignment resets it to 0.
+- **Expression nodes:** every `parse_*_expression` returns the node it built. Parentheses make no node of their own. `is_lvalue(node)` decides whether a node can be assigned to: for now only an `ident` can.
 - **`parse_statement`:** a `switch` on the first token. A case that recognizes its keyword calls `advance()` itself. Expression statements are the `default:`.
 - **Error messages:** prefer a clear one when the parser knows what the user meant, e.g. `declarations must come before statements in C89`.
 
