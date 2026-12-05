@@ -72,6 +72,7 @@ static void parse_type_specifier(struct parser *p)
  * can be assigned to (an lvalue: a name, possibly in parentheses), else 0.
  */
 static int parse_expression(struct parser *p);
+static int parse_assignment_expression(struct parser *p);
 
 /*
  * primary-expression:
@@ -96,8 +97,36 @@ static int parse_primary_expression(struct parser *p)
 }
 
 /*
+ * argument-list:
+ *     assignment-expression (',' assignment-expression)*
+ */
+static void parse_argument_list(struct parser *p)
+{
+    parse_assignment_expression(p);
+    while (accept(p, TOK_COMMA))
+        parse_assignment_expression(p);
+}
+
+/*
+ * postfix-expression:
+ *     primary-expression ('(' argument-list? ')')*
+ */
+static int parse_postfix_expression(struct parser *p)
+{
+    int lvalue = parse_primary_expression(p);
+
+    while (accept(p, TOK_LPAREN)) {
+        if (p->tok.kind != TOK_RPAREN)
+            parse_argument_list(p);
+        expect(p, TOK_RPAREN);
+        lvalue = 0;
+    }
+    return lvalue;
+}
+
+/*
  * unary-expression:
- *     primary-expression
+ *     postfix-expression
  *     ('-' | '+' | '!' | '~') unary-expression
  */
 static int parse_unary_expression(struct parser *p)
@@ -106,7 +135,7 @@ static int parse_unary_expression(struct parser *p)
         parse_unary_expression(p);
         return 0;
     }
-    return parse_primary_expression(p);
+    return parse_postfix_expression(p);
 }
 
 /*
