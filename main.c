@@ -1,5 +1,7 @@
 #include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
+#include "ast.h"
 #include "parser.h"
 
 /* Read the whole file into a NUL-terminated buffer. */
@@ -34,15 +36,25 @@ static char *read_file(const char *path)
 
 int main(int argc, char **argv)
 {
+    const char *path;
+    int dump = 0;
     char *src;
+    struct node *unit;
 
-    if (argc != 2) {
-        fprintf(stderr, "usage: chk <file>\n");
+    if (argc == 3 && strcmp(argv[1], "--dump-ast") == 0) {
+        dump = 1;
+        path = argv[2];
+    } else if (argc == 2) {
+        path = argv[1];
+    } else {
+        fprintf(stderr, "usage: chk [--dump-ast] <file>\n");
         return 1;
     }
 
-    src = read_file(argv[1]);
-    parse(argv[1], src);
+    src = read_file(path);
+    unit = parse(path, src);
+    if (dump)
+        dump_ast(unit);
     free(src);
 
     return 0;

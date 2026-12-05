@@ -1,6 +1,7 @@
 #include <stdarg.h>
 #include <stdio.h>
 #include <stdlib.h>
+#include "ast.h"
 #include "scanner.h"
 #include "parser.h"
 
@@ -414,17 +415,21 @@ static void parse_external_declaration(struct parser *p)
  * translation-unit:
  *     external-declaration* EOF
  */
-static void parse_translation_unit(struct parser *p)
+static struct node *parse_translation_unit(struct parser *p)
 {
+    struct node *unit;
+
+    unit = new_node(NODE_UNIT);
     while (p->tok.kind != TOK_EOF)
         parse_external_declaration(p);
+    return unit;
 }
 
-void parse(const char *filename, const char *src)
+struct node *parse(const char *filename, const char *src)
 {
     struct parser p;
 
     scanner_init(&p.sc, filename, src);
     advance(&p);
-    parse_translation_unit(&p);
+    return parse_translation_unit(&p);
 }

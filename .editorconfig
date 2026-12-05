@@ -18,7 +18,7 @@ indent_style = tab
 
 # Corpus files are test input: editors must keep them byte-for-byte
 # (e.g. tests/ok/whitespace.c has trailing blanks and a CRLF on purpose).
-[tests/{ok,err}/*.c]
+[tests/{ok,err,ast}/*.c]
 end_of_line = unset
 insert_final_newline = unset
 trim_trailing_whitespace = unset

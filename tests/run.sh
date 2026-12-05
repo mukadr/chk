@@ -1,5 +1,6 @@
 #!/bin/sh
-# Corpus runner: tests/ok/*.c must be accepted, tests/err/*.c rejected.
+# Corpus runner: tests/ok/*.c must be accepted, tests/err/*.c rejected,
+# and `chk --dump-ast tests/ast/NAME.c` must print exactly tests/ast/NAME.expected.
 #
 # Every err test names the error it expects in a comment:
 #     /* expect: expected ';', found '}' */
@@ -31,6 +32,25 @@ for f in tests/err/*.c; do
         echo "FAIL (wrong error): $f"
         echo "    expected: $expect"
         echo "    got:      $out"
+        fail=$((fail + 1))
+    else
+        pass=$((pass + 1))
+    fi
+done
+
+for f in tests/ast/*.c; do
+    [ -e "$f" ] || continue
+    expected="${f%.c}.expected"
+    if [ ! -e "$expected" ]; then
+        echo "FAIL (no .expected file): $f"
+        fail=$((fail + 1))
+    elif ! out=$(./chk --dump-ast "$f" 2>&1); then
+        echo "FAIL (rejected): $f"
+        echo "    $out"
+        fail=$((fail + 1))
+    elif ! printf '%s\n' "$out" | diff -u "$expected" - >/dev/null; then
+        echo "FAIL (wrong tree): $f"
+        printf '%s\n' "$out" | diff -u "$expected" - | sed 's/^/    /'
         fail=$((fail + 1))
     else
         pass=$((pass + 1))

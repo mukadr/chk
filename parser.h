@@ -1,6 +1,9 @@
 #ifndef PARSER_H
 #define PARSER_H
 
-void parse(const char *filename, const char *src);
+struct node;
+
+/* Parse a whole file and return its tree. Reports the first error and exits. */
+struct node *parse(const char *filename, const char *src);
 
 #endif

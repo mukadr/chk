@@ -10,12 +10,13 @@ chk is a small C89 frontend, built as a **learning project**. It has two parts:
 - `parser.c`: a recursive-descent parser with one token of lookahead.
 
 `chk file.c` exits 0 if it accepts the file. Otherwise it prints `file:line:col: error: ...` and exits 1.
+`chk --dump-ast file.c` also prints the syntax tree (`ast.h`, `ast.c`).
 
 Scope decisions:
 
 - chk is written in **C89** and *parses* C89. It is built with `-std=c89 -Wall -Wextra -pedantic`.
 - The input is assumed to be already preprocessed. There is no `#include` and no macro handling.
-- For now the parser only accepts or rejects; it does not build a tree. An AST and `--dump-ast` will come later.
+- The parser is building up a tree (AST) step by step. See ROADMAP.md for the node design and which parts are covered so far.
 - The parser checks grammar only. Questions of meaning are left for a later semantic phase:
   - undeclared names
   - `void x;`
@@ -90,10 +91,11 @@ The style is also recorded in `.editorconfig`.
 ## Tests
 
 - `tests/ok/*.c` must be accepted and `tests/err/*.c` must be rejected. Run them with `make test`, which uses `tests/run.sh`.
+- `tests/ast/NAME.c` are golden tests: the output of `chk --dump-ast` must match `tests/ast/NAME.expected` exactly.
 - Every `tests/err/*.c` starts with a comment naming the error it expects, e.g. `/* expect: expected ';', found '}' */`.
   - chk's output must contain that text, so the test fails if the file is rejected for the wrong reason.
   - Give the message only, without the line and column.
   - An err test with no `expect` comment counts as a failure.
-- Corpus files are test input. Keep them exactly as they are, byte for byte. `.editorconfig` turns off whitespace trimming for them.
+- Corpus files (`tests/*/*.c`) are test input. Keep them exactly as they are, byte for byte. `.editorconfig` turns off whitespace trimming for them.
 - An `ok` test should only use features that already exist. If a construct is grammatically valid C but not supported yet, leave it out until its step. Don't put it in an `err` test.
 - Prefer tests whose comments say *why* a case is interesting, e.g. "the else belongs to the inner if".
