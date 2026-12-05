@@ -1,3 +1,4 @@
+#include <stdarg.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include "scanner.h"
@@ -11,6 +12,19 @@ struct parser {
 static void advance(struct parser *p)
 {
     p->tok = next_token(&p->sc);
+}
+
+/* Report an error at the current token and stop. */
+static void error(struct parser *p, const char *fmt, ...)
+{
+    va_list ap;
+
+    fprintf(stderr, "%s:%d:%d: error: ", p->sc.filename, p->tok.line, p->tok.col);
+    va_start(ap, fmt);
+    vfprintf(stderr, fmt, ap);
+    va_end(ap);
+    fprintf(stderr, "\n");
+    exit(1);
 }
 
 /* If the current token is of the given kind, consume it and return 1. */
@@ -28,12 +42,14 @@ static void expect(struct parser *p, enum token_kind kind)
     if (accept(p, kind))
         return;
 
-    fprintf(stderr, "%s:%d:%d: error: expected %s, found ", p->sc.filename, p->tok.line, p->tok.col, token_name(kind));
     if (p->tok.kind == TOK_EOF)
-        fprintf(stderr, "end of file\n");
-    else
-        fprintf(stderr, "'%.*s'\n", p->tok.len, p->tok.start);
-    exit(1);
+        error(p, "expected %s, found end of file", token_name(kind));
+    error(p, "expected %s, found '%.*s'", token_name(kind), p->tok.len, p->tok.start);
+}
+
+static int is_type_specifier(struct parser *p)
+{
+    return p->tok.kind == TOK_VOID || p->tok.kind == TOK_INT;
 }
 
 /*
@@ -171,14 +187,32 @@ static void parse_statement(struct parser *p)
 }
 
 /*
+ * declaration:
+ *     type-specifier identifier ('=' expression)? ';'
+ */
+static void parse_declaration(struct parser *p)
+{
+    parse_type_specifier(p);
+    expect(p, TOK_IDENT);
+    if (accept(p, TOK_ASSIGN))
+        parse_expression(p);
+    expect(p, TOK_SEMI);
+}
+
+/*
  * compound-statement:
- *     '{' statement* '}'
+ *     '{' declaration* statement* '}'
  */
 static void parse_compound_statement(struct parser *p)
 {
     expect(p, TOK_LBRACE);
-    while (p->tok.kind != TOK_RBRACE && p->tok.kind != TOK_EOF)
+    while (is_type_specifier(p))
+        parse_declaration(p);
+    while (p->tok.kind != TOK_RBRACE && p->tok.kind != TOK_EOF) {
+        if (is_type_specifier(p))
+            error(p, "declarations must come before statements in C89");
         parse_statement(p);
+    }
     expect(p, TOK_RBRACE);
 }
 
