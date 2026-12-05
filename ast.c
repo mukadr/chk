@@ -25,8 +25,16 @@ static const char *node_name(enum node_kind kind)
         return "binary";
     case NODE_BLOCK:
         return "block";
+    case NODE_BREAK:
+        return "break";
     case NODE_CALL:
         return "call";
+    case NODE_CONTINUE:
+        return "continue";
+    case NODE_EMPTY:
+        return "empty";
+    case NODE_EXPR:
+        return "expr";
     case NODE_FUNC:
         return "func";
     case NODE_IDENT:
@@ -35,6 +43,8 @@ static const char *node_name(enum node_kind kind)
         return "number";
     case NODE_PARAM:
         return "param";
+    case NODE_RETURN:
+        return "return";
     case NODE_UNARY:
         return "unary";
     case NODE_UNIT:

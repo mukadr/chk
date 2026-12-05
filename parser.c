@@ -324,14 +324,17 @@ static struct node *parse_compound_statement(struct parser *p);
  *     'return' expression? ';'
  *     expression ';'
  */
-static void parse_statement(struct parser *p)
+static struct node *parse_statement(struct parser *p)
 {
+    struct node *n = NULL;  /* stays NULL for if, while, do and for until step 28b */
+
     switch (p->tok.kind) {
     case TOK_LBRACE:
-        parse_compound_statement(p);
+        n = parse_compound_statement(p);
         break;
     case TOK_SEMI:
         advance(p);
+        n = new_node(NODE_EMPTY);
         break;
     case TOK_IF:
         advance(p);
@@ -373,34 +376,47 @@ static void parse_statement(struct parser *p)
         parse_statement(p);
         break;
     case TOK_BREAK:
+        advance(p);
+        n = new_node(NODE_BREAK);
+        expect(p, TOK_SEMI);
+        break;
     case TOK_CONTINUE:
         advance(p);
+        n = new_node(NODE_CONTINUE);
         expect(p, TOK_SEMI);
         break;
     case TOK_RETURN:
         advance(p);
+        n = new_node(NODE_RETURN);
         if (p->tok.kind != TOK_SEMI)
-            parse_expression(p);
+            n->lhs = parse_expression(p);
         expect(p, TOK_SEMI);
         break;
     default:
-        parse_expression(p);
+        n = new_node(NODE_EXPR);
+        n->lhs = parse_expression(p);
         expect(p, TOK_SEMI);
         break;
     }
+    return n;
 }
 
 /*
  * declaration:
  *     type-specifier identifier ('=' expression)? ';'
  */
-static void parse_declaration(struct parser *p)
+static struct node *parse_declaration(struct parser *p)
 {
-    parse_type_specifier(p);
+    struct node *var;
+
+    var = new_node(NODE_VAR);
+    var->type = parse_type_specifier(p);
+    var->tok = p->tok;
     expect(p, TOK_IDENT);
     if (accept(p, TOK_ASSIGN))
-        parse_expression(p);
+        var->lhs = parse_expression(p);
     expect(p, TOK_SEMI);
+    return var;
 }
 
 /*
@@ -409,16 +425,25 @@ static void parse_declaration(struct parser *p)
  */
 static struct node *parse_compound_statement(struct parser *p)
 {
-    struct node *block;
+    struct node *block, *n;
+    struct node **tail;     /* where the next item of the list goes */
 
     block = new_node(NODE_BLOCK);
+    tail = &block->lhs;
     expect(p, TOK_LBRACE);
-    while (is_type_specifier(p))
-        parse_declaration(p);
+    while (is_type_specifier(p)) {
+        n = parse_declaration(p);
+        *tail = n;
+        tail = &n->next;
+    }
     while (p->tok.kind != TOK_RBRACE && p->tok.kind != TOK_EOF) {
         if (is_type_specifier(p))
             error(p, "declarations must come before statements in C89");
-        parse_statement(p);
+        n = parse_statement(p);
+        if (n != NULL) {
+            *tail = n;
+            tail = &n->next;
+        }
     }
     expect(p, TOK_RBRACE);
     return block;

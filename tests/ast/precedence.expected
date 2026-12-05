@@ -1,0 +1,67 @@
+unit
+  func int f
+    param int a
+  func int main
+    param void
+    block
+      var int a
+      var int b
+      var int c
+      expr
+        binary +
+          ident a
+          binary *
+            ident b
+            ident c
+      expr
+        binary *
+          binary +
+            ident a
+            ident b
+          ident c
+      expr
+        binary *
+          unary -
+            ident a
+          ident b
+      expr
+        binary +
+          unary !
+            call
+              ident f
+              ident a
+          number 1
+      expr
+        binary ==
+          binary <
+            ident a
+            ident b
+          binary <
+            ident b
+            ident c
+      expr
+        binary &&
+          binary ==
+            ident a
+            ident b
+          binary !=
+            ident b
+            ident c
+      expr
+        binary ||
+          ident a
+          binary &&
+            ident b
+            ident c
+      expr
+        assign =
+          ident a
+          binary ||
+            ident b
+            ident c
+      return
+        binary <
+          binary +
+            ident a
+            ident b
+          ident c
