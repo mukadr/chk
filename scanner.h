@@ -24,6 +24,13 @@ enum token_kind {
     TOK_PERCENT,
     TOK_BANG,
     TOK_TILDE,
+    TOK_LT,
+    TOK_GT,
+    TOK_LE,
+    TOK_GE,
+    TOK_EQ,
+    TOK_NE,
+    TOK_ASSIGN,
 };
 
 struct token {

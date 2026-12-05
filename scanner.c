@@ -78,6 +78,15 @@ static void skip_whitespace(struct scanner *s)
     }
 }
 
+/* Consume the current character if it is c. */
+static int match(struct scanner *s, char c)
+{
+    if (*s->cur != c)
+        return 0;
+    next_char(s);
+    return 1;
+}
+
 static int is_digit(char c)
 {
     return isdigit((unsigned char)c);
@@ -129,6 +138,7 @@ struct token next_token(struct scanner *s)
             next_char(s);
         t.kind = TOK_NUMBER;
     } else {
+        next_char(s);
         switch (c) {
         case '(':
             t.kind = TOK_LPAREN;
@@ -161,16 +171,24 @@ struct token next_token(struct scanner *s)
             t.kind = TOK_PERCENT;
             break;
         case '!':
-            t.kind = TOK_BANG;
+            t.kind = match(s, '=') ? TOK_NE : TOK_BANG;
             break;
         case '~':
             t.kind = TOK_TILDE;
             break;
+        case '<':
+            t.kind = match(s, '=') ? TOK_LE : TOK_LT;
+            break;
+        case '>':
+            t.kind = match(s, '=') ? TOK_GE : TOK_GT;
+            break;
+        case '=':
+            t.kind = match(s, '=') ? TOK_EQ : TOK_ASSIGN;
+            break;
         default:
-            fprintf(stderr, "%s:%d:%d: error: unexpected character '%c'\n", s->filename, s->line, s->col, c);
+            fprintf(stderr, "%s:%d:%d: error: unexpected character '%c'\n", s->filename, t.line, t.col, c);
             exit(1);
         }
-        next_char(s);
     }
 
     t.len = s->cur - t.start;
@@ -216,6 +234,20 @@ const char *token_name(enum token_kind kind)
         return "'!'";
     case TOK_TILDE:
         return "'~'";
+    case TOK_LT:
+        return "'<'";
+    case TOK_GT:
+        return "'>'";
+    case TOK_LE:
+        return "'<='";
+    case TOK_GE:
+        return "'>='";
+    case TOK_EQ:
+        return "'=='";
+    case TOK_NE:
+        return "'!='";
+    case TOK_ASSIGN:
+        return "'='";
     }
     return "?";
 }

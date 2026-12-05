@@ -102,12 +102,34 @@ static void parse_additive_expression(struct parser *p)
 }
 
 /*
+ * relational-expression:
+ *     additive-expression (('<' | '>' | '<=' | '>=') additive-expression)*
+ */
+static void parse_relational_expression(struct parser *p)
+{
+    parse_additive_expression(p);
+    while (accept(p, TOK_LT) || accept(p, TOK_GT) || accept(p, TOK_LE) || accept(p, TOK_GE))
+        parse_additive_expression(p);
+}
+
+/*
+ * equality-expression:
+ *     relational-expression (('==' | '!=') relational-expression)*
+ */
+static void parse_equality_expression(struct parser *p)
+{
+    parse_relational_expression(p);
+    while (accept(p, TOK_EQ) || accept(p, TOK_NE))
+        parse_relational_expression(p);
+}
+
+/*
  * expression:
- *     additive-expression
+ *     equality-expression
  */
 static void parse_expression(struct parser *p)
 {
-    parse_additive_expression(p);
+    parse_equality_expression(p);
 }
 
 /*
