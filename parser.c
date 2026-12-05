@@ -349,8 +349,30 @@ static struct node *parse_logical_or_expression(struct parser *p)
 }
 
 /*
+ * conditional-expression:
+ *     logical-or-expression ('?' expression ':' conditional-expression)?
+ *
+ * The middle operand is a full expression, since '?' and ':' bracket it.
+ * The last one recurses, so a ? b : c ? d : e is a ? b : (c ? d : e).
+ */
+static struct node *parse_conditional_expression(struct parser *p)
+{
+    struct node *n, *cond;
+
+    n = parse_logical_or_expression(p);
+    if (!accept(p, TOK_QUESTION))
+        return n;
+    cond = new_node(NODE_COND);
+    cond->lhs = n;
+    cond->rhs = parse_expression(p);
+    expect(p, TOK_COLON);
+    cond->els = parse_conditional_expression(p);
+    return cond;
+}
+
+/*
  * assignment-expression:
- *     logical-or-expression
+ *     conditional-expression
  *     lvalue '=' assignment-expression
  */
 static struct node *parse_assignment_expression(struct parser *p)
@@ -358,7 +380,7 @@ static struct node *parse_assignment_expression(struct parser *p)
     struct node *n;
     struct token op;
 
-    n = parse_logical_or_expression(p);
+    n = parse_conditional_expression(p);
     if (p->tok.kind != TOK_ASSIGN)
         return n;
     if (!is_lvalue(n))

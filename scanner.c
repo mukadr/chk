@@ -165,6 +165,12 @@ struct token next_token(struct scanner *s)
         case ',':
             t.kind = TOK_COMMA;
             break;
+        case '?':
+            t.kind = TOK_QUESTION;
+            break;
+        case ':':
+            t.kind = TOK_COLON;
+            break;
         case '+':
             t.kind = TOK_PLUS;
             break;
@@ -261,6 +267,10 @@ const char *token_name(enum token_kind kind)
         return "';'";
     case TOK_COMMA:
         return "','";
+    case TOK_QUESTION:
+        return "'?'";
+    case TOK_COLON:
+        return "':'";
     case TOK_PLUS:
         return "'+'";
     case TOK_MINUS:

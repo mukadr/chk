@@ -25,6 +25,8 @@ enum token_kind {
     TOK_RBRACE,
     TOK_SEMI,
     TOK_COMMA,
+    TOK_QUESTION,
+    TOK_COLON,
     TOK_PLUS,
     TOK_MINUS,
     TOK_STAR,

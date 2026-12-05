@@ -1,0 +1,59 @@
+unit
+  func int main
+    param void
+    block
+      var int a
+      var int b
+      var int c
+      var int d
+      var int e
+      var int x
+      expr
+        cond
+          ident a
+          ident b
+          ident c
+      expr
+        cond
+          ident a
+          ident b
+          cond
+            ident c
+            ident d
+            ident e
+      expr
+        cond
+          ident a
+          cond
+            ident b
+            ident c
+            ident d
+          ident e
+      expr
+        cond
+          binary ||
+            ident a
+            ident b
+          ident c
+          ident d
+      expr
+        assign =
+          ident x
+          cond
+            ident a
+            ident b
+            ident c
+      expr
+        cond
+          ident a
+          assign =
+            ident x
+            number 1
+          ident c
+      return
+        cond
+          binary <
+            ident a
+            ident b
+          ident a
+          ident b

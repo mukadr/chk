@@ -30,6 +30,7 @@
  *     binary  tok: the operator; lhs, rhs: the operands
  *     assign  tok: '='; lhs: the target; rhs: the value
  *     call    lhs: the function; rhs: arguments
+ *     cond    lhs: the condition; rhs: the "then" value; els: the "else" value
  */
 
 enum node_kind {
@@ -38,6 +39,7 @@ enum node_kind {
     NODE_BLOCK,
     NODE_BREAK,
     NODE_CALL,
+    NODE_COND,
     NODE_CONTINUE,
     NODE_DO,
     NODE_EMPTY,
