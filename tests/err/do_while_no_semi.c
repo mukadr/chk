@@ -1,3 +1,4 @@
+/* expect: expected ';', found 'return' */
 int main(void)
 {
     int i = 0;

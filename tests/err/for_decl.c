@@ -1,3 +1,4 @@
+/* expect: expected expression, found 'int' */
 int main(void)
 {
     int sum = 0;

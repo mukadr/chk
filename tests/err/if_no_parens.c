@@ -1,3 +1,4 @@
+/* expect: expected '(', found 'a' */
 int main(void)
 {
     int a;

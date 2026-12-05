@@ -90,6 +90,10 @@ The style is also recorded in `.editorconfig`.
 ## Tests
 
 - `tests/ok/*.c` must be accepted and `tests/err/*.c` must be rejected. Run them with `make test`, which uses `tests/run.sh`.
+- Every `tests/err/*.c` starts with a comment naming the error it expects, e.g. `/* expect: expected ';', found '}' */`.
+  - chk's output must contain that text, so the test fails if the file is rejected for the wrong reason.
+  - Give the message only, without the line and column.
+  - An err test with no `expect` comment counts as a failure.
 - Corpus files are test input. Keep them exactly as they are, byte for byte. `.editorconfig` turns off whitespace trimming for them.
 - An `ok` test should only use features that already exist. If a construct is grammatically valid C but not supported yet, leave it out until its step. Don't put it in an `err` test.
 - Prefer tests whose comments say *why* a case is interesting, e.g. "the else belongs to the inner if".

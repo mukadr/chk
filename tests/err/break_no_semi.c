@@ -1,3 +1,4 @@
+/* expect: expected ';', found '}' */
 int main(void)
 {
     while (1)

@@ -1,3 +1,4 @@
+/* expect: expected expression, found 'else' */
 int main(void)
 {
     int x;
