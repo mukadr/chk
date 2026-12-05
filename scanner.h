@@ -1,0 +1,23 @@
+#ifndef SCANNER_H
+#define SCANNER_H
+
+enum token_kind {
+    TOK_EOF,
+};
+
+struct token {
+    enum token_kind kind;
+    const char *start;
+    int len;
+};
+
+struct scanner {
+    const char *filename;
+    const char *cur;
+};
+
+void scanner_init(struct scanner *s, const char *filename, const char *src);
+struct token next_token(struct scanner *s);
+const char *token_name(enum token_kind kind);
+
+#endif
