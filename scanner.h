@@ -19,6 +19,9 @@ enum token_kind {
     TOK_SEMI,
     TOK_PLUS,
     TOK_MINUS,
+    TOK_STAR,
+    TOK_SLASH,
+    TOK_PERCENT,
 };
 
 struct token {

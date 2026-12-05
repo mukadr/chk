@@ -58,14 +58,25 @@ static void parse_primary_expression(struct parser *p)
 }
 
 /*
+ * multiplicative-expression:
+ *     primary-expression (('*' | '/' | '%') primary-expression)*
+ */
+static void parse_multiplicative_expression(struct parser *p)
+{
+    parse_primary_expression(p);
+    while (accept(p, TOK_STAR) || accept(p, TOK_SLASH) || accept(p, TOK_PERCENT))
+        parse_primary_expression(p);
+}
+
+/*
  * additive-expression:
- *     primary-expression (('+' | '-') primary-expression)*
+ *     multiplicative-expression (('+' | '-') multiplicative-expression)*
  */
 static void parse_additive_expression(struct parser *p)
 {
-    parse_primary_expression(p);
+    parse_multiplicative_expression(p);
     while (accept(p, TOK_PLUS) || accept(p, TOK_MINUS))
-        parse_primary_expression(p);
+        parse_multiplicative_expression(p);
 }
 
 /*
