@@ -36,15 +36,19 @@ static int accept(struct parser *p, enum token_kind kind)
     return 1;
 }
 
+/* Report that something else was expected at the current token. */
+static void expected(struct parser *p, const char *what)
+{
+    if (p->tok.kind == TOK_EOF)
+        error(p, "expected %s, found end of file", what);
+    error(p, "expected %s, found '%.*s'", what, p->tok.len, p->tok.start);
+}
+
 /* The current token must be of the given kind: consume it or fail. */
 static void expect(struct parser *p, enum token_kind kind)
 {
-    if (accept(p, kind))
-        return;
-
-    if (p->tok.kind == TOK_EOF)
-        error(p, "expected %s, found end of file", token_name(kind));
-    error(p, "expected %s, found '%.*s'", token_name(kind), p->tok.len, p->tok.start);
+    if (!accept(p, kind))
+        expected(p, token_name(kind));
 }
 
 static int is_type_specifier(struct parser *p)
@@ -68,17 +72,21 @@ static void parse_expression(struct parser *p);
 
 /*
  * primary-expression:
+ *     identifier
  *     number
  *     '(' expression ')'
  */
 static void parse_primary_expression(struct parser *p)
 {
+    if (accept(p, TOK_IDENT))
+        return;
     if (accept(p, TOK_LPAREN)) {
         parse_expression(p);
         expect(p, TOK_RPAREN);
         return;
     }
-    expect(p, TOK_NUMBER);
+    if (!accept(p, TOK_NUMBER))
+        expected(p, "expression");
 }
 
 /*
