@@ -22,6 +22,27 @@ static void next_char(struct scanner *s)
     s->cur++;
 }
 
+/* Skip a comment. s->cur points at the opening slash. */
+static void skip_comment(struct scanner *s)
+{
+    int line = s->line;
+    int col = s->col;
+
+    next_char(s);   /* '/' */
+    next_char(s);   /* '*' */
+    while (!(s->cur[0] == '*' && s->cur[1] == '/')) {
+        if (*s->cur == '\0') {
+            fprintf(stderr, "%s:%d:%d: error: unterminated comment\n",
+                    s->filename, line, col);
+            exit(1);
+        }
+        next_char(s);
+    }
+    next_char(s);   /* '*' */
+    next_char(s);   /* '/' */
+}
+
+/* Comments are whitespace too: the standard replaces each with a space. */
 static void skip_whitespace(struct scanner *s)
 {
     for (;;) {
@@ -33,6 +54,11 @@ static void skip_whitespace(struct scanner *s)
         case '\v':
         case '\f':
             next_char(s);
+            break;
+        case '/':
+            if (s->cur[1] != '*')
+                return;
+            skip_comment(s);
             break;
         default:
             return;
