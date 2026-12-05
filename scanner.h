@@ -17,6 +17,8 @@ enum token_kind {
     TOK_LBRACE,
     TOK_RBRACE,
     TOK_SEMI,
+    TOK_PLUS,
+    TOK_MINUS,
 };
 
 struct token {

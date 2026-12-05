@@ -49,12 +49,32 @@ static void parse_type_specifier(struct parser *p)
 }
 
 /*
- * expression:
+ * primary-expression:
  *     number
+ */
+static void parse_primary_expression(struct parser *p)
+{
+    expect(p, TOK_NUMBER);
+}
+
+/*
+ * additive-expression:
+ *     primary-expression (('+' | '-') primary-expression)*
+ */
+static void parse_additive_expression(struct parser *p)
+{
+    parse_primary_expression(p);
+    while (accept(p, TOK_PLUS) || accept(p, TOK_MINUS))
+        parse_primary_expression(p);
+}
+
+/*
+ * expression:
+ *     additive-expression
  */
 static void parse_expression(struct parser *p)
 {
-    expect(p, TOK_NUMBER);
+    parse_additive_expression(p);
 }
 
 /*
