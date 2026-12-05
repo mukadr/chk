@@ -124,12 +124,34 @@ static void parse_equality_expression(struct parser *p)
 }
 
 /*
+ * logical-and-expression:
+ *     equality-expression ('&&' equality-expression)*
+ */
+static void parse_logical_and_expression(struct parser *p)
+{
+    parse_equality_expression(p);
+    while (accept(p, TOK_ANDAND))
+        parse_equality_expression(p);
+}
+
+/*
+ * logical-or-expression:
+ *     logical-and-expression ('||' logical-and-expression)*
+ */
+static void parse_logical_or_expression(struct parser *p)
+{
+    parse_logical_and_expression(p);
+    while (accept(p, TOK_OROR))
+        parse_logical_and_expression(p);
+}
+
+/*
  * expression:
- *     equality-expression
+ *     logical-or-expression
  */
 static void parse_expression(struct parser *p)
 {
-    parse_equality_expression(p);
+    parse_logical_or_expression(p);
 }
 
 /*

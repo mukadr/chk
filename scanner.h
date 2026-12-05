@@ -31,6 +31,10 @@ enum token_kind {
     TOK_EQ,
     TOK_NE,
     TOK_ASSIGN,
+    TOK_AMP,
+    TOK_PIPE,
+    TOK_ANDAND,
+    TOK_OROR,
 };
 
 struct token {
