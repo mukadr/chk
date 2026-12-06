@@ -97,7 +97,8 @@ fine. Each specifier is counted, and the counts are matched against the valid se
   an unknown escape such as `\q`. Tests: `ast/char_const`, `err/empty_char`,
   `err/unterminated_char`, `err/unknown_escape`.
 - **39b: refactor.** `new_leaf` and `new_op` move from parser.c to ast.c, next to `new_node`.
-- **39c: octal and hex escapes.** `'\0'`, `'\101'`, `'\x41'`, in a helper that string literals
+- **39c: tooling.** The test runner prints chk's output with `printf`, not `echo`, which mangles backslashes.
+- **39d: octal and hex escapes.** `'\0'`, `'\101'`, `'\x41'`, in a helper that string literals
   will share. Test: extend `ast/char_const`.
 - **40a: string literals.** `"hi"`, a new `string` node, with the same escapes. An unterminated
   string is an error. Tests: `ast/strings`, `err/unterminated_string`.

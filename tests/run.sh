@@ -30,8 +30,8 @@ for f in tests/err/*.c; do
         fail=$((fail + 1))
     elif ! printf '%s\n' "$out" | grep -qF -- "$expect"; then
         echo "FAIL (wrong error): $f"
-        echo "    expected: $expect"
-        echo "    got:      $out"
+        printf '    expected: %s\n' "$expect"
+        printf '    got:      %s\n' "$out"
         fail=$((fail + 1))
     else
         pass=$((pass + 1))
@@ -46,7 +46,7 @@ for f in tests/ast/*.c; do
         fail=$((fail + 1))
     elif ! out=$(./chk --dump-ast "$f" 2>&1); then
         echo "FAIL (rejected): $f"
-        echo "    $out"
+        printf '    %s\n' "$out"
         fail=$((fail + 1))
     elif ! printf '%s\n' "$out" | diff -u "$expected" - >/dev/null; then
         echo "FAIL (wrong tree): $f"
