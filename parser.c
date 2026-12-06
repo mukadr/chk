@@ -192,11 +192,28 @@ static int is_lvalue(const struct node *n)
     return n->kind == NODE_IDENT || (n->kind == NODE_UNARY && n->tok.kind == TOK_STAR);
 }
 
-/* ++ and -- change their operand, so it must be an lvalue. The error points at the operator. */
-static void check_incdec_operand(struct parser *p, struct token op, const struct node *operand)
+/*
+ * ++ and -- change their operand, and & takes its address, so the operand must
+ * be an lvalue. The error points at the operator.
+ */
+static void check_lvalue_operand(struct parser *p, struct token op, const struct node *operand)
 {
-    if (!is_lvalue(operand))
-        error_at(p, op, "lvalue required as %s operand", op.kind == TOK_INC ? "increment" : "decrement");
+    const char *what;
+
+    if (is_lvalue(operand))
+        return;
+    switch (op.kind) {
+    case TOK_INC:
+        what = "increment operand";
+        break;
+    case TOK_DEC:
+        what = "decrement operand";
+        break;
+    default:
+        what = "unary '&' operand";
+        break;
+    }
+    error_at(p, op, "lvalue required as %s", what);
 }
 
 /*
@@ -304,7 +321,7 @@ static struct node *parse_postfix_expression(struct parser *p)
             n = call;
         } else if (accept(p, TOK_INC) || accept(p, TOK_DEC)) {
             op = p->prev;
-            check_incdec_operand(p, op, n);
+            check_lvalue_operand(p, op, n);
             n = new_op(NODE_POSTFIX, op, n, NULL);
         } else {
             return n;
@@ -315,21 +332,21 @@ static struct node *parse_postfix_expression(struct parser *p)
 /*
  * unary-expression:
  *     postfix-expression
- *     ('++' | '--') unary-expression
+ *     ('++' | '--' | '&') unary-expression
  *     ('*' | '-' | '+' | '!' | '~') unary-expression
  *
- * A '*' here is a dereference: at the start of an operand it can't be the
- * binary '*', which needs an operand before it.
+ * A '*' here is a dereference and a '&' takes an address: at the start of an
+ * operand neither can be the binary operator, which needs an operand before it.
  */
 static struct node *parse_unary_expression(struct parser *p)
 {
     struct node *n;
     struct token op;
 
-    if (accept(p, TOK_INC) || accept(p, TOK_DEC)) {
+    if (accept(p, TOK_INC) || accept(p, TOK_DEC) || accept(p, TOK_AMP)) {
         op = p->prev;
         n = parse_unary_expression(p);
-        check_incdec_operand(p, op, n);
+        check_lvalue_operand(p, op, n);
         return new_op(NODE_UNARY, op, n, NULL);
     }
     if (accept(p, TOK_STAR) || accept(p, TOK_MINUS) || accept(p, TOK_PLUS) || accept(p, TOK_BANG) ||

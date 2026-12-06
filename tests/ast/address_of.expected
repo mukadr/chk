@@ -1,0 +1,56 @@
+unit
+  func int f
+    param int *p
+  func int main
+    param void
+    block
+      var int x
+      var int *p
+      var int **pp
+      expr
+        assign =
+          ident p
+          unary &
+            ident x
+      expr
+        assign =
+          ident pp
+          unary &
+            ident p
+      expr
+        assign =
+          ident p
+          unary &
+            ident x
+      expr
+        assign =
+          unary *
+            unary &
+              ident x
+          number 1
+      expr
+        assign =
+          ident p
+          unary &
+            unary *
+              ident p
+      expr
+        call
+          ident f
+          unary &
+            ident x
+      expr
+        assign =
+          ident x
+          binary &
+            ident x
+            unary &
+              ident x
+      expr
+        assign =
+          ident x
+          binary &&
+            ident x
+            ident x
+      return
+        number 0
