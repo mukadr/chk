@@ -1,0 +1,33 @@
+unit
+  func int puts
+  func int main
+    param void
+    block
+      expr
+        call
+          ident puts
+          string "hello, world\n"
+      expr
+        call
+          ident puts
+          string ""
+      expr
+        call
+          ident puts
+          string "it's"
+      expr
+        call
+          ident puts
+          string "say \"hi\""
+      expr
+        call
+          ident puts
+          string "\x41\102\t\\"
+      expr
+        call
+          ident puts
+          string "/* not a comment */"
+      expr
+        string "unused"
+      return
+        number 0

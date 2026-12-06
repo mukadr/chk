@@ -79,6 +79,8 @@ static const char *node_name(enum node_kind kind)
         return "postfix";
     case NODE_RETURN:
         return "return";
+    case NODE_STRING:
+        return "string";
     case NODE_UNARY:
         return "unary";
     case NODE_UNIT:

@@ -27,6 +27,7 @@
  *     ident   tok: the name
  *     number  tok: the number, as written
  *     char    tok: the character constant, as written, quotes included
+ *     string  tok: the string literal, as written, quotes included
  *     unary   tok: the operator; lhs: the operand
  *     postfix tok: '++' or '--'; lhs: the operand
  *     binary  tok: the operator; lhs, rhs: the operands
@@ -74,6 +75,7 @@ enum node_kind {
     NODE_PARAM,
     NODE_POSTFIX,
     NODE_RETURN,
+    NODE_STRING,
     NODE_UNARY,
     NODE_UNIT,
     NODE_VAR,

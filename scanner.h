@@ -6,6 +6,7 @@ enum token_kind {
     TOK_IDENT,
     TOK_NUMBER,
     TOK_CHARCONST,
+    TOK_STRING,
 
     /* keywords */
     TOK_BREAK,

@@ -250,23 +250,31 @@ static void scan_escape(struct scanner *s)
 }
 
 /*
- * Scan the rest of a character constant; the opening quote is consumed.
- * 'ab' is valid: C89 leaves the value of a multi-character constant to the
- * implementation, but not its syntax.
+ * Scan the rest of a character constant or string literal, up to and including
+ * the closing quote; the opening one is consumed. Neither may span lines.
  */
-static void scan_char_const(struct scanner *s, int line, int col)
+static void scan_quoted(struct scanner *s, char quote, int line, int col)
 {
-    if (*s->cur == '\'')
-        scan_error(s, line, col, "empty character constant");
-    while (*s->cur != '\'') {
+    while (*s->cur != quote) {
         if (*s->cur == '\0' || *s->cur == '\n')
-            scan_error(s, line, col, "missing terminating ' character");
+            scan_error(s, line, col, "missing terminating %c character", quote);
         if (*s->cur == '\\')
             scan_escape(s);
         else
             next_char(s);
     }
-    next_char(s);   /* the closing '\'' */
+    next_char(s);   /* the closing quote */
+}
+
+/*
+ * 'ab' is valid: C89 leaves the value of a multi-character constant to the
+ * implementation, but not its syntax. '' is not, while "" is a valid string.
+ */
+static void scan_char_const(struct scanner *s, int line, int col)
+{
+    if (*s->cur == '\'')
+        scan_error(s, line, col, "empty character constant");
+    scan_quoted(s, '\'', line, col);
 }
 
 /* An identifier spelled like a keyword is that keyword. */
@@ -390,6 +398,10 @@ struct token next_token(struct scanner *s)
             scan_char_const(s, t.line, t.col);
             t.kind = TOK_CHARCONST;
             break;
+        case '"':
+            scan_quoted(s, '"', t.line, t.col);
+            t.kind = TOK_STRING;
+            break;
         case '^':
             t.kind = match(s, '=') ? TOK_CARET_ASSIGN : TOK_CARET;
             break;
@@ -413,6 +425,8 @@ const char *token_name(enum token_kind kind)
         return "number";
     case TOK_CHARCONST:
         return "character constant";
+    case TOK_STRING:
+        return "string literal";
     case TOK_BREAK:
         return "'break'";
     case TOK_CHAR:

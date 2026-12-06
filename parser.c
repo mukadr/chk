@@ -204,6 +204,7 @@ static struct node *parse_assignment_expression(struct parser *p);
  *     identifier
  *     number
  *     character-constant
+ *     string-literal
  *     '(' expression ')'
  */
 static struct node *parse_primary_expression(struct parser *p)
@@ -216,6 +217,8 @@ static struct node *parse_primary_expression(struct parser *p)
         return new_leaf(NODE_NUMBER, p->prev);
     if (accept(p, TOK_CHARCONST))
         return new_leaf(NODE_CHAR, p->prev);
+    if (accept(p, TOK_STRING))
+        return new_leaf(NODE_STRING, p->prev);
     if (accept(p, TOK_LPAREN)) {
         n = parse_expression(p);
         expect(p, TOK_RPAREN);
