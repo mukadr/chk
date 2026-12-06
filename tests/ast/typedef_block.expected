@@ -1,0 +1,15 @@
+unit
+  typedef int T
+  func void f
+    param void
+    block
+      typedef char *S
+      var char *s
+      block
+        typedef long T
+        var long inner
+        var char *also
+      block
+        var int again
+  func int g
+    param void

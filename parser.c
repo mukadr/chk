@@ -8,8 +8,9 @@
 
 /*
  * A name the parser has to know about to choose between grammar rules. For
- * now that is only a typedef name, and only at file scope. The newest symbol
- * comes first in the list.
+ * now that is only a typedef name. The newest symbol comes first in the list,
+ * so a lookup finds the innermost declaration of a name, and a scope ends by
+ * putting the list back the way it was when the scope began.
  */
 struct symbol {
     struct token name;
@@ -158,7 +159,7 @@ static int is_type_specifier(struct parser *p)
 /* Does the current token start a declaration rather than a statement? */
 static int is_declaration_start(struct parser *p)
 {
-    return is_type_specifier(p) || typedef_type(p) != NULL;
+    return p->tok.kind == TOK_TYPEDEF || is_type_specifier(p) || typedef_type(p) != NULL;
 }
 
 /* The type a set of specifiers names, or NULL if C89 doesn't allow that set. */
@@ -810,6 +811,24 @@ static struct node *parse_statement(struct parser *p)
 }
 
 /*
+ * typedef-declaration:
+ *     'typedef' type-specifiers declarator ';'
+ *
+ * The name is declared as soon as its declarator is parsed, before the ';'.
+ */
+static struct node *parse_typedef_declaration(struct parser *p)
+{
+    struct node *n;
+
+    expect(p, TOK_TYPEDEF);
+    n = parse_declarator(p, parse_type_specifiers(p));
+    n->kind = NODE_TYPEDEF;
+    declare_typedef(p, n);
+    expect(p, TOK_SEMI);
+    return n;
+}
+
+/*
  * init-declarator:
  *     declarator ('=' assignment-expression)?
  */
@@ -825,15 +844,19 @@ static struct node *parse_init_declarator(struct parser *p, struct type *base)
 
 /*
  * declaration:
+ *     typedef-declaration
  *     type-specifiers init-declarator (',' init-declarator)* ';'
  *
- * Returns a list of var nodes, one per declarator, chained through next.
+ * Returns a list of var nodes, one per declarator, chained through next,
+ * or a single typedef node.
  */
 static struct node *parse_declaration(struct parser *p)
 {
     struct node *first, *last;
     struct type *base;
 
+    if (p->tok.kind == TOK_TYPEDEF)
+        return parse_typedef_declaration(p);
     base = parse_type_specifiers(p);
     first = last = parse_init_declarator(p, base);
     while (accept(p, TOK_COMMA))
@@ -845,12 +868,16 @@ static struct node *parse_declaration(struct parser *p)
 /*
  * compound-statement:
  *     '{' declaration* statement* '}'
+ *
+ * A block is a scope: the names declared in it are forgotten at its '}'.
  */
 static struct node *parse_compound_statement(struct parser *p)
 {
     struct node *block;
     struct node **tail;     /* where the next item of the list goes */
+    struct symbol *outer;   /* the symbols visible before the block */
 
+    outer = p->symbols;
     block = new_node(NODE_BLOCK);
     tail = &block->lhs;
     expect(p, TOK_LBRACE);
@@ -866,6 +893,7 @@ static struct node *parse_compound_statement(struct parser *p)
         tail = &(*tail)->next;
     }
     expect(p, TOK_RBRACE);
+    p->symbols = outer;
     return block;
 }
 
@@ -903,24 +931,6 @@ static struct node *parse_parameter_list(struct parser *p)
     while (accept(p, TOK_COMMA))
         last = last->next = parse_parameter_declaration(p);
     return first;
-}
-
-/*
- * typedef-declaration:
- *     'typedef' type-specifiers declarator ';'
- *
- * The name is declared as soon as its declarator is parsed, before the ';'.
- */
-static struct node *parse_typedef_declaration(struct parser *p)
-{
-    struct node *n;
-
-    expect(p, TOK_TYPEDEF);
-    n = parse_declarator(p, parse_type_specifiers(p));
-    n->kind = NODE_TYPEDEF;
-    declare_typedef(p, n);
-    expect(p, TOK_SEMI);
-    return n;
 }
 
 /*
