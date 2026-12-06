@@ -188,11 +188,24 @@ static void scan_int_suffix(struct scanner *s)
     }
 }
 
+static int is_octal_digit(char c)
+{
+    return c >= '0' && c <= '7';
+}
+
 /*
  * Scan an escape sequence; s->cur points at the backslash.
  *
+ * escape-sequence:
+ *     simple-escape-sequence
+ *     '\' octal-digit octal-digit? octal-digit?
+ *     '\x' hex-digit+
+ *
  * simple-escape-sequence: one of
  *     \' \" \? \\ \a \b \f \n \r \t \v
+ *
+ * An octal escape stops after three digits, a hex escape only at the first
+ * non-hex character. Whether the value fits in a char is checked later.
  */
 static void scan_escape(struct scanner *s)
 {
@@ -214,12 +227,25 @@ static void scan_escape(struct scanner *s)
     case 'v':
         next_char(s);
         break;
+    case 'x':
+        next_char(s);
+        if (!is_hex_digit(*s->cur))
+            scan_error(s, line, col, "\\x used with no following hex digits");
+        while (is_hex_digit(*s->cur))
+            next_char(s);
+        break;
     case '\0':
     case '\n':
         /* the caller reports the missing closing quote */
         break;
     default:
-        scan_error(s, line, col, "unknown escape sequence: '\\%c'", *s->cur);
+        if (!is_octal_digit(*s->cur))
+            scan_error(s, line, col, "unknown escape sequence: '\\%c'", *s->cur);
+        next_char(s);
+        if (is_octal_digit(*s->cur))
+            next_char(s);
+        if (is_octal_digit(*s->cur))
+            next_char(s);
     }
 }
 

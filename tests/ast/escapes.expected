@@ -1,0 +1,45 @@
+unit
+  func int main
+    param void
+    block
+      var char c
+      expr
+        assign =
+          ident c
+          char '\0'
+      expr
+        assign =
+          ident c
+          char '\7'
+      expr
+        assign =
+          ident c
+          char '\12'
+      expr
+        assign =
+          ident c
+          char '\101'
+      expr
+        assign =
+          ident c
+          char '\0123'
+      expr
+        assign =
+          ident c
+          char '\x41'
+      expr
+        assign =
+          ident c
+          char '\xfF'
+      expr
+        assign =
+          ident c
+          char '\x00041'
+      expr
+        assign =
+          ident c
+          char '\x4g'
+      return
+        binary ==
+          ident c
+          char '\0'
