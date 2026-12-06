@@ -112,43 +112,43 @@ static int is_type_specifier(struct parser *p)
     return specifier_weight(p->tok.kind) != 0;
 }
 
-/* The type a set of specifiers names, or TY_NONE if C89 doesn't allow that set. */
-static enum type_kind type_of_specifiers(int spec)
+/* The type a set of specifiers names, or NULL if C89 doesn't allow that set. */
+static struct type *type_of_specifiers(int spec)
 {
     switch (spec) {
     case SPEC_VOID:
-        return TY_VOID;
+        return type_basic(TY_VOID);
     case SPEC_CHAR:
-        return TY_CHAR;
+        return type_basic(TY_CHAR);
     case SPEC_SIGNED + SPEC_CHAR:
-        return TY_SCHAR;
+        return type_basic(TY_SCHAR);
     case SPEC_UNSIGNED + SPEC_CHAR:
-        return TY_UCHAR;
+        return type_basic(TY_UCHAR);
     case SPEC_SHORT:
     case SPEC_SHORT + SPEC_INT:
     case SPEC_SIGNED + SPEC_SHORT:
     case SPEC_SIGNED + SPEC_SHORT + SPEC_INT:
-        return TY_SHORT;
+        return type_basic(TY_SHORT);
     case SPEC_UNSIGNED + SPEC_SHORT:
     case SPEC_UNSIGNED + SPEC_SHORT + SPEC_INT:
-        return TY_USHORT;
+        return type_basic(TY_USHORT);
     case SPEC_INT:
     case SPEC_SIGNED:
     case SPEC_SIGNED + SPEC_INT:
-        return TY_INT;
+        return type_basic(TY_INT);
     case SPEC_UNSIGNED:
     case SPEC_UNSIGNED + SPEC_INT:
-        return TY_UINT;
+        return type_basic(TY_UINT);
     case SPEC_LONG:
     case SPEC_LONG + SPEC_INT:
     case SPEC_SIGNED + SPEC_LONG:
     case SPEC_SIGNED + SPEC_LONG + SPEC_INT:
-        return TY_LONG;
+        return type_basic(TY_LONG);
     case SPEC_UNSIGNED + SPEC_LONG:
     case SPEC_UNSIGNED + SPEC_LONG + SPEC_INT:
-        return TY_ULONG;
+        return type_basic(TY_ULONG);
     default:
-        return TY_NONE;
+        return NULL;
     }
 }
 
@@ -163,17 +163,17 @@ static enum type_kind type_of_specifiers(int spec)
  * valid too, so the set is checked after each specifier and the error points
  * at the one that spoils it.
  */
-static enum type_kind parse_type_specifiers(struct parser *p)
+static struct type *parse_type_specifiers(struct parser *p)
 {
     int spec = 0;
-    enum type_kind type = TY_NONE;
+    struct type *type = NULL;
 
     if (!is_type_specifier(p))
         expected(p, "type");
     while (is_type_specifier(p)) {
         spec += specifier_weight(p->tok.kind);
         type = type_of_specifiers(spec);
-        if (type == TY_NONE) {
+        if (type == NULL) {
             if ((spec & (3 * SPEC_LONG)) == 2 * SPEC_LONG)
                 error(p, "'long long' is not C89");
             error(p, "invalid combination of type specifiers");
@@ -780,7 +780,7 @@ static struct node *parse_parameter_list(struct parser *p)
 static struct node *parse_external_declaration(struct parser *p)
 {
     struct node *decl;
-    enum type_kind type;
+    struct type *type;
     struct token name;
 
     type = parse_type_specifiers(p);

@@ -2,6 +2,7 @@
 #define AST_H
 
 #include "scanner.h"
+#include "type.h"
 
 /*
  * The syntax tree. One generic node struct serves every kind; a field is
@@ -37,25 +38,6 @@
  *     cond    lhs: the condition; rhs: the "then" value; els: the "else" value
  */
 
-/*
- * The type of a var, func or param. TY_NONE is 0, so a node that has no type
- * (calloc zeroes it) is dumped without one. char, signed char and unsigned char
- * are three different types in C.
- */
-enum type_kind {
-    TY_NONE,
-    TY_VOID,
-    TY_CHAR,
-    TY_SCHAR,
-    TY_UCHAR,
-    TY_SHORT,
-    TY_USHORT,
-    TY_INT,
-    TY_UINT,
-    TY_LONG,
-    TY_ULONG
-};
-
 enum node_kind {
     NODE_ASSIGN,
     NODE_BINARY,
@@ -85,7 +67,7 @@ enum node_kind {
 
 struct node {
     enum node_kind kind;
-    enum type_kind type;
+    struct type *type;  /* var, func, param; NULL for the rest */
     struct token tok;   /* name, number or operator */
     struct node *lhs;
     struct node *rhs;
