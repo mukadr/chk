@@ -38,9 +38,9 @@ steps once we start it; the steps sketched below are a starting point, not a con
 
 ## AST design
 
-- **One generic node struct:** `kind`, `type` (the type specifier), `tok` (the name, number or
+- **One generic node struct:** `kind`, `type` (an `enum type_kind`), `tok` (the name, number or
   operator), child pointers, and `next` for lists. The struct gets a new field only when a step
-  needs it. `type` is a single token for now; it becomes a real type when pointers arrive.
+  needs it. `type` becomes a real type, with a base and pointers, when pointers arrive.
   - Lists hang off the first child and are chained through `next`.
   - Fields are reused per kind. For example, `if` uses `lhs` for the condition, `rhs` for the
     "then" branch and `els` for the "else" branch. The table in `ast.h` lists every kind.

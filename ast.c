@@ -67,6 +67,36 @@ static const char *node_name(enum node_kind kind)
     return "?";
 }
 
+/* The canonical spelling: long unsigned int and unsigned long both print as "unsigned long". */
+static const char *type_name(enum type_kind type)
+{
+    switch (type) {
+    case TY_NONE:
+        return "";
+    case TY_VOID:
+        return "void";
+    case TY_CHAR:
+        return "char";
+    case TY_SCHAR:
+        return "signed char";
+    case TY_UCHAR:
+        return "unsigned char";
+    case TY_SHORT:
+        return "short";
+    case TY_USHORT:
+        return "unsigned short";
+    case TY_INT:
+        return "int";
+    case TY_UINT:
+        return "unsigned int";
+    case TY_LONG:
+        return "long";
+    case TY_ULONG:
+        return "unsigned long";
+    }
+    return "?";
+}
+
 static void dump_node(const struct node *n, int depth);
 
 /* Dump every node of a list chained through next, all at the same depth. */
@@ -83,8 +113,8 @@ static void dump_list(const struct node *n, int depth)
 static void dump_node(const struct node *n, int depth)
 {
     printf("%*s%s", depth * 2, "", node_name(n->kind));
-    if (n->type.len > 0)
-        printf(" %.*s", n->type.len, n->type.start);
+    if (n->type != TY_NONE)
+        printf(" %s", type_name(n->type));
     if (n->tok.len > 0)
         printf(" %.*s", n->tok.len, n->tok.start);
     printf("\n");

@@ -17,7 +17,11 @@ static const struct {
     { "for", TOK_FOR },
     { "if", TOK_IF },
     { "int", TOK_INT },
+    { "long", TOK_LONG },
     { "return", TOK_RETURN },
+    { "short", TOK_SHORT },
+    { "signed", TOK_SIGNED },
+    { "unsigned", TOK_UNSIGNED },
     { "void", TOK_VOID },
     { "while", TOK_WHILE },
 };
@@ -265,8 +269,16 @@ const char *token_name(enum token_kind kind)
         return "'if'";
     case TOK_INT:
         return "'int'";
+    case TOK_LONG:
+        return "'long'";
     case TOK_RETURN:
         return "'return'";
+    case TOK_SHORT:
+        return "'short'";
+    case TOK_SIGNED:
+        return "'signed'";
+    case TOK_UNSIGNED:
+        return "'unsigned'";
     case TOK_VOID:
         return "'void'";
     case TOK_WHILE:

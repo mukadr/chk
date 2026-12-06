@@ -1,0 +1,27 @@
+unit
+  var unsigned int u
+  var unsigned int ui
+  var unsigned long lui
+  var long il
+  var int s
+  var char c
+  var signed char sc
+  var signed char cs
+  var unsigned char uc
+  var short sh
+  var short ssi
+  var unsigned short us
+  var long l
+  var long sli
+  var unsigned long ul
+  var int signedness
+  func unsigned long hash
+    param unsigned char
+    param short len
+  func int main
+    param void
+    block
+      var unsigned long total
+        number 0
+      return
+        ident total

@@ -34,6 +34,25 @@
  *     cond    lhs: the condition; rhs: the "then" value; els: the "else" value
  */
 
+/*
+ * The type of a var, func or param. TY_NONE is 0, so a node that has no type
+ * (calloc zeroes it) is dumped without one. char, signed char and unsigned char
+ * are three different types in C.
+ */
+enum type_kind {
+    TY_NONE,
+    TY_VOID,
+    TY_CHAR,
+    TY_SCHAR,
+    TY_UCHAR,
+    TY_SHORT,
+    TY_USHORT,
+    TY_INT,
+    TY_UINT,
+    TY_LONG,
+    TY_ULONG
+};
+
 enum node_kind {
     NODE_ASSIGN,
     NODE_BINARY,
@@ -61,7 +80,7 @@ enum node_kind {
 
 struct node {
     enum node_kind kind;
-    struct token type;  /* type specifier */
+    enum type_kind type;
     struct token tok;   /* name, number or operator */
     struct node *lhs;
     struct node *rhs;

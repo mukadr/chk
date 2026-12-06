@@ -15,7 +15,11 @@ enum token_kind {
     TOK_FOR,
     TOK_IF,
     TOK_INT,
+    TOK_LONG,
     TOK_RETURN,
+    TOK_SHORT,
+    TOK_SIGNED,
+    TOK_UNSIGNED,
     TOK_VOID,
     TOK_WHILE,
 

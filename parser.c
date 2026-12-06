@@ -69,25 +69,118 @@ static void expect(struct parser *p, enum token_kind kind)
         expected(p, token_name(kind));
 }
 
+/*
+ * Type specifiers are counted in a sum. Each one has its own 2-bit field, so a
+ * repeated one (long long) gives a different sum than a single one, and each
+ * valid set of specifiers, in any order, has exactly one sum.
+ */
+enum {
+    SPEC_VOID = 1 << 0,
+    SPEC_CHAR = 1 << 2,
+    SPEC_SHORT = 1 << 4,
+    SPEC_INT = 1 << 6,
+    SPEC_LONG = 1 << 8,
+    SPEC_SIGNED = 1 << 10,
+    SPEC_UNSIGNED = 1 << 12
+};
+
+/* The weight of a type specifier token, or 0 if the token is not one. */
+static int specifier_weight(enum token_kind kind)
+{
+    switch (kind) {
+    case TOK_VOID:
+        return SPEC_VOID;
+    case TOK_CHAR:
+        return SPEC_CHAR;
+    case TOK_SHORT:
+        return SPEC_SHORT;
+    case TOK_INT:
+        return SPEC_INT;
+    case TOK_LONG:
+        return SPEC_LONG;
+    case TOK_SIGNED:
+        return SPEC_SIGNED;
+    case TOK_UNSIGNED:
+        return SPEC_UNSIGNED;
+    default:
+        return 0;
+    }
+}
+
 static int is_type_specifier(struct parser *p)
 {
-    return p->tok.kind == TOK_VOID || p->tok.kind == TOK_CHAR || p->tok.kind == TOK_INT;
+    return specifier_weight(p->tok.kind) != 0;
+}
+
+/* The type a set of specifiers names, or TY_NONE if C89 doesn't allow that set. */
+static enum type_kind type_of_specifiers(int spec)
+{
+    switch (spec) {
+    case SPEC_VOID:
+        return TY_VOID;
+    case SPEC_CHAR:
+        return TY_CHAR;
+    case SPEC_SIGNED + SPEC_CHAR:
+        return TY_SCHAR;
+    case SPEC_UNSIGNED + SPEC_CHAR:
+        return TY_UCHAR;
+    case SPEC_SHORT:
+    case SPEC_SHORT + SPEC_INT:
+    case SPEC_SIGNED + SPEC_SHORT:
+    case SPEC_SIGNED + SPEC_SHORT + SPEC_INT:
+        return TY_SHORT;
+    case SPEC_UNSIGNED + SPEC_SHORT:
+    case SPEC_UNSIGNED + SPEC_SHORT + SPEC_INT:
+        return TY_USHORT;
+    case SPEC_INT:
+    case SPEC_SIGNED:
+    case SPEC_SIGNED + SPEC_INT:
+        return TY_INT;
+    case SPEC_UNSIGNED:
+    case SPEC_UNSIGNED + SPEC_INT:
+        return TY_UINT;
+    case SPEC_LONG:
+    case SPEC_LONG + SPEC_INT:
+    case SPEC_SIGNED + SPEC_LONG:
+    case SPEC_SIGNED + SPEC_LONG + SPEC_INT:
+        return TY_LONG;
+    case SPEC_UNSIGNED + SPEC_LONG:
+    case SPEC_UNSIGNED + SPEC_LONG + SPEC_INT:
+        return TY_ULONG;
+    default:
+        return TY_NONE;
+    }
 }
 
 /*
- * type-specifier:
- *     'void'
- *     'char'
- *     'int'
+ * type-specifiers:
+ *     type-specifier+
+ *
+ * type-specifier: one of
+ *     'void' 'char' 'short' 'int' 'long' 'signed' 'unsigned'
+ *
+ * Any order is fine, but only the sets C89 lists. Every part of a valid set is
+ * valid too, so the set is checked after each specifier and the error points
+ * at the one that spoils it.
  */
-static struct token parse_type_specifier(struct parser *p)
+static enum type_kind parse_type_specifiers(struct parser *p)
 {
-    struct token t;
+    int spec = 0;
+    enum type_kind type = TY_NONE;
 
-    t = p->tok;
-    if (!accept(p, TOK_VOID) && !accept(p, TOK_CHAR) && !accept(p, TOK_INT))
+    if (!is_type_specifier(p))
         expected(p, "type");
-    return t;
+    while (is_type_specifier(p)) {
+        spec += specifier_weight(p->tok.kind);
+        type = type_of_specifiers(spec);
+        if (type == TY_NONE) {
+            if ((spec & 3 * SPEC_LONG) == 2 * SPEC_LONG)
+                error(p, "'long long' is not C89");
+            error(p, "invalid combination of type specifiers");
+        }
+        advance(p);
+    }
+    return type;
 }
 
 /* Make a node for an operator: op is the operator token, lhs and rhs its operands. */
@@ -587,14 +680,14 @@ static struct node *parse_statement(struct parser *p)
 
 /*
  * declaration:
- *     type-specifier identifier ('=' assignment-expression)? ';'
+ *     type-specifiers identifier ('=' assignment-expression)? ';'
  */
 static struct node *parse_declaration(struct parser *p)
 {
     struct node *var;
 
     var = new_node(NODE_VAR);
-    var->type = parse_type_specifier(p);
+    var->type = parse_type_specifiers(p);
     var->tok = p->tok;
     expect(p, TOK_IDENT);
     if (accept(p, TOK_ASSIGN))
@@ -633,14 +726,14 @@ static struct node *parse_compound_statement(struct parser *p)
 
 /*
  * parameter-declaration:
- *     type-specifier identifier?
+ *     type-specifiers identifier?
  */
 static struct node *parse_parameter_declaration(struct parser *p)
 {
     struct node *param;
 
     param = new_node(NODE_PARAM);
-    param->type = parse_type_specifier(p);
+    param->type = parse_type_specifiers(p);
     if (p->tok.kind == TOK_IDENT) {
         param->tok = p->tok;
         advance(p);
@@ -666,16 +759,17 @@ static struct node *parse_parameter_list(struct parser *p)
 
 /*
  * external-declaration:
- *     type-specifier identifier ';'
- *     type-specifier identifier '(' parameter-list? ')' ';'
- *     type-specifier identifier '(' parameter-list? ')' compound-statement
+ *     type-specifiers identifier ';'
+ *     type-specifiers identifier '(' parameter-list? ')' ';'
+ *     type-specifiers identifier '(' parameter-list? ')' compound-statement
  */
 static struct node *parse_external_declaration(struct parser *p)
 {
     struct node *decl;
-    struct token type, name;
+    enum type_kind type;
+    struct token name;
 
-    type = parse_type_specifier(p);
+    type = parse_type_specifiers(p);
     name = p->tok;
     expect(p, TOK_IDENT);
     if (accept(p, TOK_LPAREN)) {
