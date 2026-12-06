@@ -16,6 +16,28 @@ struct node *new_node(enum node_kind kind)
     return n;
 }
 
+/* Make a node that is just a token: a name or a constant. */
+struct node *new_leaf(enum node_kind kind, struct token tok)
+{
+    struct node *n;
+
+    n = new_node(kind);
+    n->tok = tok;
+    return n;
+}
+
+/* Make a node for an operator: op is the operator token, lhs and rhs its operands. */
+struct node *new_op(enum node_kind kind, struct token op, struct node *lhs, struct node *rhs)
+{
+    struct node *n;
+
+    n = new_node(kind);
+    n->tok = op;
+    n->lhs = lhs;
+    n->rhs = rhs;
+    return n;
+}
+
 static const char *node_name(enum node_kind kind)
 {
     switch (kind) {

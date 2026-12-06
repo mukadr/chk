@@ -91,6 +91,8 @@ struct node {
 };
 
 struct node *new_node(enum node_kind kind);
+struct node *new_leaf(enum node_kind kind, struct token tok);
+struct node *new_op(enum node_kind kind, struct token op, struct node *lhs, struct node *rhs);
 void dump_ast(const struct node *n);
 
 #endif
