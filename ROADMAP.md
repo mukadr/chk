@@ -87,11 +87,47 @@ fine. Each specifier is counted, and the counts are matched against the valid se
 The order of the phases below is still open, except for one rule:
 **pointers must come before typedef, and typedef before casts.**
 
-### Pointers
+### Pointers (next)
 
-- `*` in declarators: `int *p;`, parameters, and return types such as `int *f(void)`
-- unary `*` and `&`; `*p` can be assigned to, so `*p = 1` is valid
-- several declarators in one declaration: `int a, *b;`. This is needed by `typedef int T, *P;`.
+**Design: a type is a small struct.** A pointer type is built on top of another type, so the
+`enum type_kind` becomes the `kind` of a `struct type`:
+
+```c
+struct type {
+    enum type_kind kind;    /* TY_PTR for a pointer */
+    struct type *base;      /* TY_PTR: the type pointed to */
+};
+```
+
+- The types in `type.h` and `type.c`, a new module: the dump and, later, the semantic phase use
+  them, not only the parser.
+- `type_basic(TY_INT)` returns one shared, static `struct type` per basic kind; `pointer_to(t)`
+  allocates a new one. Like nodes, types are never freed.
+- A node's `type` becomes a `struct type *`; NULL replaces `TY_NONE` as "no type".
+- The dump spells a type the way C declares it, stars next to the name: `var int **pp`,
+  `func char *name`, and `param int *` for an unnamed parameter.
+- `*` belongs to the declarator, not to the type specifiers: in `int *a, b;` only `a` is a
+  pointer. This is why step 43 gives each declarator its own `var` node with its own type.
+
+Steps:
+
+- **41a: refactor.** `struct type` in `type.h`/`type.c`, nodes point to one, `TY_NONE` goes.
+  The dump doesn't change, and the existing ast tests show it. (A refactor with no new test.)
+- **41b: `*` in declarators.** `declarator: '*'* identifier`, for variables, parameters
+  (`abstract-declarator: '*'*` when unnamed) and function return types: `int *f(void)`.
+  Tests: `ast/pointers` (`int **pp`, `void *p`, `char *name(int *)`).
+- **42a: unary `*`.** Dereference, at the unary level. `*p` is an lvalue, so `*p = 1` and
+  `(*p)++` are valid: `is_lvalue` grows a second case. Tests: `ast/deref` (`*p++` is
+  `*(p++)`, `**pp = 1`), `err/deref_assign_not_lvalue` (`*p + 1 = 2`).
+- **42b: unary `&`.** Address-of, at the unary level. Its operand must be an lvalue, like `++`:
+  `&1` is an error. `a & b` stays binary: a unary operator can only start an operand. Tests:
+  `ast/address_of` (`&x`, `*&x`, `a & &b`), `err/address_of_constant`.
+- **43: several declarators.** `int a, *b, c = 1;` makes three `var` nodes, each with its own
+  type, for globals and locals alike. `err/init_comma` now fails differently: after the comma
+  the parser expects a declarator, so its message changes to `expected identifier, found '2'`.
+  Tests: `ast/declarators` (including `int *a, b;`, where only `a` is a pointer).
+  A function declarator in a list (`int x, f(void);`) waits for block-scope function
+  declarations, listed under Later.
 
 ### Typedef and scopes
 
@@ -137,7 +173,7 @@ These are the first constructs that cannot be parsed at all without the typedef 
 - `float`, `double`, `long double`, and floating constants such as `1.5e3`
 - arrays, structs, unions and enums
 - `switch`, `case`, `default`, `goto` and labels
-- global initializers, and function declarations inside a block
+- global initializers, and function declarations inside a block or in a declarator list
 - semantic checks:
   - undeclared names
   - `void x;`
