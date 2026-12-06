@@ -71,12 +71,13 @@ static void expect(struct parser *p, enum token_kind kind)
 
 static int is_type_specifier(struct parser *p)
 {
-    return p->tok.kind == TOK_VOID || p->tok.kind == TOK_INT;
+    return p->tok.kind == TOK_VOID || p->tok.kind == TOK_CHAR || p->tok.kind == TOK_INT;
 }
 
 /*
  * type-specifier:
  *     'void'
+ *     'char'
  *     'int'
  */
 static struct token parse_type_specifier(struct parser *p)
@@ -84,7 +85,7 @@ static struct token parse_type_specifier(struct parser *p)
     struct token t;
 
     t = p->tok;
-    if (!accept(p, TOK_VOID) && !accept(p, TOK_INT))
+    if (!accept(p, TOK_VOID) && !accept(p, TOK_CHAR) && !accept(p, TOK_INT))
         expected(p, "type");
     return t;
 }

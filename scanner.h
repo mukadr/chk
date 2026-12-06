@@ -8,6 +8,7 @@ enum token_kind {
 
     /* keywords */
     TOK_BREAK,
+    TOK_CHAR,
     TOK_CONTINUE,
     TOK_DO,
     TOK_ELSE,

@@ -1,0 +1,17 @@
+unit
+  var char c
+  var int chars
+  var int cha
+  func char upper
+    param char ch
+    param int
+  func char upper
+    param char ch
+    param int shift
+    block
+      var char result
+        binary -
+          ident ch
+          ident shift
+      return
+        ident result
