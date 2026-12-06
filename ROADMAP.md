@@ -171,6 +171,7 @@ These are the first constructs that cannot be parsed at all without the typedef 
 ### Later
 
 - `float`, `double`, `long double`, and floating constants such as `1.5e3`
+- the type qualifiers `const` and `volatile`, including after a `*`: `int *const p`
 - arrays, structs, unions and enums
 - `switch`, `case`, `default`, `goto` and labels
 - global initializers, and function declarations inside a block or in a declarator list

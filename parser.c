@@ -183,10 +183,13 @@ static struct type *parse_type_specifiers(struct parser *p)
     return type;
 }
 
-/* Only a name can be assigned to for now; parentheses don't make a node, so (x) is still a name. */
+/*
+ * An lvalue names an object, so it can be assigned to: a name, or *p, the
+ * object p points to. Parentheses make no node, so (x) and (*p) are lvalues too.
+ */
 static int is_lvalue(const struct node *n)
 {
-    return n->kind == NODE_IDENT;
+    return n->kind == NODE_IDENT || (n->kind == NODE_UNARY && n->tok.kind == TOK_STAR);
 }
 
 /* ++ and -- change their operand, so it must be an lvalue. The error points at the operator. */
@@ -313,7 +316,10 @@ static struct node *parse_postfix_expression(struct parser *p)
  * unary-expression:
  *     postfix-expression
  *     ('++' | '--') unary-expression
- *     ('-' | '+' | '!' | '~') unary-expression
+ *     ('*' | '-' | '+' | '!' | '~') unary-expression
+ *
+ * A '*' here is a dereference: at the start of an operand it can't be the
+ * binary '*', which needs an operand before it.
  */
 static struct node *parse_unary_expression(struct parser *p)
 {
@@ -326,7 +332,8 @@ static struct node *parse_unary_expression(struct parser *p)
         check_incdec_operand(p, op, n);
         return new_op(NODE_UNARY, op, n, NULL);
     }
-    if (accept(p, TOK_MINUS) || accept(p, TOK_PLUS) || accept(p, TOK_BANG) || accept(p, TOK_TILDE)) {
+    if (accept(p, TOK_STAR) || accept(p, TOK_MINUS) || accept(p, TOK_PLUS) || accept(p, TOK_BANG) ||
+        accept(p, TOK_TILDE)) {
         op = p->prev;
         return new_op(NODE_UNARY, op, parse_unary_expression(p), NULL);
     }

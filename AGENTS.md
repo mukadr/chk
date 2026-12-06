@@ -46,6 +46,7 @@ The style is also recorded in `.editorconfig`.
 - **K&R braces.** A function's opening brace goes on its own line. For `if`, `while`, `switch` and the like, the opening brace stays on the same line.
 - **4-space indent.** `case` labels line up with their `switch`. Use tabs only in the Makefile.
 - **Lines are at most 120 columns.** If an expression or condition fits in 120 columns, keep it on one line; don't wrap at 80.
+  When it doesn't fit, break after an operator, not before it: end the line with `||` or `&&` (or whichever binary operator it is), and indent the next line by 4 more spaces.
 - Write C89:
   - Use only `/* */` comments.
   - Declare locals at the top of a block, separated from the code by a blank line. No declarations inside `for (...)`.
@@ -87,7 +88,7 @@ The style is also recorded in `.editorconfig`.
 - **Binary operators:** one function per precedence level, as `lower (op lower)*` with a `while` loop. The loop gives left associativity. A level only calls the level directly below it.
   Save the operator (`op = p->prev`) in its own statement: C doesn't fix the order in which a call's arguments are evaluated, so `new_op(..., p->prev, n, parse_x(p))` may read `p->prev` after `parse_x` has moved it on.
 - **Prefix operators and assignment:** these use right recursion, and so associate to the right.
-- **Expression nodes:** every `parse_*_expression` returns the node it built. Parentheses make no node of their own. `is_lvalue(node)` decides whether a node can be assigned to: for now only an `ident` can.
+- **Expression nodes:** every `parse_*_expression` returns the node it built. Parentheses make no node of their own. `is_lvalue(node)` decides whether a node can be assigned to: an `ident` or a dereference (`unary *`).
 - **`parse_statement`:** a `switch` on the first token. A case that recognizes its keyword calls `advance()` itself. Expression statements are the `default:`.
 - **Error messages:** prefer a clear one when the parser knows what the user meant, e.g. `declarations must come before statements in C89`.
 
