@@ -41,6 +41,11 @@ steps once we start it; the steps sketched below are a starting point, not a con
   - character constants and string literals with every escape; adjacent strings are kept as pieces
     of one `string` node
   - refactors and tooling: node constructors in ast.c, the runner prints with `printf`
+- **Phase 9, steps 41a–43: pointers.**
+  - `struct type` in `type.c`, with `TY_PTR` and a `base`; the dump spells types the C way: `int **pp`
+  - `*` in declarators, for variables, parameters and return types
+  - unary `*` (an lvalue) and unary `&` (needs one)
+  - several declarators per declaration, each a `var` node with its own stars: `int *a, b;`
 
 ## AST design
 
@@ -82,52 +87,15 @@ The parser checks which specifiers may be combined, because C89 lists the valid 
 grammar's constraints: `short long` and `unsigned void` are errors, while `long unsigned int` is
 fine. Each specifier is counted, and the counts are matched against the valid sets.
 
+**Pointers (step 41).** A type is a `struct type` (`type.h`): a `kind`, and for `TY_PTR` a `base`,
+the type pointed to. `type_basic()` shares one static type per basic kind; `pointer_to()`
+allocates. A node's `type` is NULL when it has none. The stars belong to each declarator, not to
+the specifiers, so `int *a, b;` declares one pointer and one `int`.
+
 ## Planned
 
 The order of the phases below is still open, except for one rule:
 **pointers must come before typedef, and typedef before casts.**
-
-### Pointers (next)
-
-**Design: a type is a small struct.** A pointer type is built on top of another type, so the
-`enum type_kind` becomes the `kind` of a `struct type`:
-
-```c
-struct type {
-    enum type_kind kind;    /* TY_PTR for a pointer */
-    struct type *base;      /* TY_PTR: the type pointed to */
-};
-```
-
-- The types in `type.h` and `type.c`, a new module: the dump and, later, the semantic phase use
-  them, not only the parser.
-- `type_basic(TY_INT)` returns one shared, static `struct type` per basic kind; `pointer_to(t)`
-  allocates a new one. Like nodes, types are never freed.
-- A node's `type` becomes a `struct type *`; NULL replaces `TY_NONE` as "no type".
-- The dump spells a type the way C declares it, stars next to the name: `var int **pp`,
-  `func char *name`, and `param int *` for an unnamed parameter.
-- `*` belongs to the declarator, not to the type specifiers: in `int *a, b;` only `a` is a
-  pointer. This is why step 43 gives each declarator its own `var` node with its own type.
-
-Steps:
-
-- **41a: refactor.** `struct type` in `type.h`/`type.c`, nodes point to one, `TY_NONE` goes.
-  The dump doesn't change, and the existing ast tests show it. (A refactor with no new test.)
-- **41b: `*` in declarators.** `declarator: '*'* identifier`, for variables, parameters
-  (`abstract-declarator: '*'*` when unnamed) and function return types: `int *f(void)`.
-  Tests: `ast/pointers` (`int **pp`, `void *p`, `char *name(int *)`).
-- **42a: unary `*`.** Dereference, at the unary level. `*p` is an lvalue, so `*p = 1` and
-  `(*p)++` are valid: `is_lvalue` grows a second case. Tests: `ast/deref` (`*p++` is
-  `*(p++)`, `**pp = 1`), `err/deref_assign_not_lvalue` (`*p + 1 = 2`).
-- **42b: unary `&`.** Address-of, at the unary level. Its operand must be an lvalue, like `++`:
-  `&1` is an error. `a & b` stays binary: a unary operator can only start an operand. Tests:
-  `ast/address_of` (`&x`, `*&x`, `a & &b`), `err/address_of_constant`.
-- **43: several declarators.** `int a, *b, c = 1;` makes three `var` nodes, each with its own
-  type, for globals and locals alike. `err/init_comma` now fails differently: after the comma
-  the parser expects a declarator, so its message changes to `expected identifier, found '2'`.
-  Tests: `ast/declarators` (including `int *a, b;`, where only `a` is a pointer).
-  A function declarator in a list (`int x, f(void);`) waits for block-scope function
-  declarations, listed under Later.
 
 ### Typedef and scopes
 

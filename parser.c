@@ -231,6 +231,24 @@ static struct type *parse_pointer(struct parser *p, struct type *type)
     return type;
 }
 
+/*
+ * declarator:
+ *     pointer identifier
+ *
+ * Makes a var node for one name. base is the type the specifiers named; each
+ * declarator adds its own stars, so in int *a, b only a is a pointer.
+ */
+static struct node *parse_declarator(struct parser *p, struct type *base)
+{
+    struct node *var;
+
+    var = new_node(NODE_VAR);
+    var->type = parse_pointer(p, base);
+    var->tok = p->tok;
+    expect(p, TOK_IDENT);
+    return var;
+}
+
 static struct node *parse_expression(struct parser *p);
 static struct node *parse_assignment_expression(struct parser *p);
 
@@ -732,22 +750,36 @@ static struct node *parse_statement(struct parser *p)
 }
 
 /*
- * declaration:
- *     type-specifiers pointer identifier ('=' assignment-expression)? ';'
+ * init-declarator:
+ *     declarator ('=' assignment-expression)?
  */
-static struct node *parse_declaration(struct parser *p)
+static struct node *parse_init_declarator(struct parser *p, struct type *base)
 {
     struct node *var;
 
-    var = new_node(NODE_VAR);
-    var->type = parse_type_specifiers(p);
-    var->type = parse_pointer(p, var->type);
-    var->tok = p->tok;
-    expect(p, TOK_IDENT);
+    var = parse_declarator(p, base);
     if (accept(p, TOK_ASSIGN))
         var->lhs = parse_assignment_expression(p);
-    expect(p, TOK_SEMI);
     return var;
+}
+
+/*
+ * declaration:
+ *     type-specifiers init-declarator (',' init-declarator)* ';'
+ *
+ * Returns a list of var nodes, one per declarator, chained through next.
+ */
+static struct node *parse_declaration(struct parser *p)
+{
+    struct node *first, *last;
+    struct type *base;
+
+    base = parse_type_specifiers(p);
+    first = last = parse_init_declarator(p, base);
+    while (accept(p, TOK_COMMA))
+        last = last->next = parse_init_declarator(p, base);
+    expect(p, TOK_SEMI);
+    return first;
 }
 
 /*
@@ -756,23 +788,22 @@ static struct node *parse_declaration(struct parser *p)
  */
 static struct node *parse_compound_statement(struct parser *p)
 {
-    struct node *block, *n;
+    struct node *block;
     struct node **tail;     /* where the next item of the list goes */
 
     block = new_node(NODE_BLOCK);
     tail = &block->lhs;
     expect(p, TOK_LBRACE);
     while (is_type_specifier(p)) {
-        n = parse_declaration(p);
-        *tail = n;
-        tail = &n->next;
+        *tail = parse_declaration(p);
+        while (*tail != NULL)   /* a declaration may bring several vars */
+            tail = &(*tail)->next;
     }
     while (p->tok.kind != TOK_RBRACE && p->tok.kind != TOK_EOF) {
         if (is_type_specifier(p))
             error(p, "declarations must come before statements in C89");
-        n = parse_statement(p);
-        *tail = n;
-        tail = &n->next;
+        *tail = parse_statement(p);
+        tail = &(*tail)->next;
     }
     expect(p, TOK_RBRACE);
     return block;
@@ -816,36 +847,35 @@ static struct node *parse_parameter_list(struct parser *p)
 
 /*
  * external-declaration:
- *     type-specifiers pointer identifier ';'
- *     type-specifiers pointer identifier '(' parameter-list? ')' ';'
- *     type-specifiers pointer identifier '(' parameter-list? ')' compound-statement
+ *     type-specifiers declarator (',' declarator)* ';'
+ *     type-specifiers declarator '(' parameter-list? ')' ';'
+ *     type-specifiers declarator '(' parameter-list? ')' compound-statement
  *
- * For a function, the stars are part of the return type: int *f(void).
+ * For a function, the stars are part of the return type: int *f(void). A
+ * function declarator stands alone for now; int x, f(void); comes later.
+ * Returns a list of var nodes, or a single func node.
  */
 static struct node *parse_external_declaration(struct parser *p)
 {
-    struct node *decl;
-    struct type *type;
-    struct token name;
+    struct node *first, *last;
+    struct type *base;
 
-    type = parse_type_specifiers(p);
-    type = parse_pointer(p, type);
-    name = p->tok;
-    expect(p, TOK_IDENT);
+    base = parse_type_specifiers(p);
+    first = parse_declarator(p, base);
     if (accept(p, TOK_LPAREN)) {
-        decl = new_node(NODE_FUNC);
+        first->kind = NODE_FUNC;    /* the declarator names a function, not a var */
         if (p->tok.kind != TOK_RPAREN)
-            decl->lhs = parse_parameter_list(p);
+            first->lhs = parse_parameter_list(p);
         expect(p, TOK_RPAREN);
         if (!accept(p, TOK_SEMI))
-            decl->rhs = parse_compound_statement(p);
-    } else {
-        decl = new_node(NODE_VAR);
-        expect(p, TOK_SEMI);
+            first->rhs = parse_compound_statement(p);
+        return first;
     }
-    decl->type = type;
-    decl->tok = name;
-    return decl;
+    last = first;
+    while (accept(p, TOK_COMMA))
+        last = last->next = parse_declarator(p, base);
+    expect(p, TOK_SEMI);
+    return first;
 }
 
 /*
@@ -854,15 +884,15 @@ static struct node *parse_external_declaration(struct parser *p)
  */
 static struct node *parse_translation_unit(struct parser *p)
 {
-    struct node *unit, *last;
+    struct node *unit;
+    struct node **tail;     /* where the next item of the list goes */
 
     unit = new_node(NODE_UNIT);
-    last = NULL;
+    tail = &unit->lhs;
     while (p->tok.kind != TOK_EOF) {
-        if (last == NULL)
-            last = unit->lhs = parse_external_declaration(p);
-        else
-            last = last->next = parse_external_declaration(p);
+        *tail = parse_external_declaration(p);
+        while (*tail != NULL)   /* a declaration may bring several vars */
+            tail = &(*tail)->next;
     }
     return unit;
 }

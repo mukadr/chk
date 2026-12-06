@@ -1,0 +1,34 @@
+unit
+  var int a
+  var int *b
+  var int **c
+  var int *d
+  var int e
+  var char *name
+  var char *value
+  func int *f
+    param void
+  func int main
+    param void
+    block
+      var int x
+        number 1
+      var int y
+      var int *p
+        unary &
+          ident x
+      var int i
+      var int j
+      expr
+        assign =
+          ident i
+          assign =
+            ident j
+            number 0
+      return
+        binary +
+          binary +
+            ident x
+            ident y
+          unary *
+            ident p
