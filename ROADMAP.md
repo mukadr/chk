@@ -69,11 +69,39 @@ steps once we start it; the steps sketched below are a starting point, not a con
 The order of the phases below is still open, except for one rule:
 **pointers must come before typedef, and typedef before casts.**
 
-### More types and literals
+### More types and literals (next)
 
-- `char`, `short`, `long`, `unsigned`, `signed`, and combinations such as `unsigned long`
-- character constants and string literals, including escape sequences
-- hex and octal numbers, and suffixes such as `10L` and `10u`
+**Design: a type is an enum, not a token.** `unsigned long` is two tokens, and so is `long
+unsigned`, which means the same type. Step 36 replaces the node's `type` token with an
+`enum type_kind` (`TY_NONE`, `TY_VOID`, `TY_CHAR`, …, `TY_ULONG`), and the dump prints its canonical
+name. `TY_NONE` is 0, so a node without a type (`calloc` zeroes it) prints none. When pointers
+arrive, the enum becomes the base of a real type.
+
+The parser checks which specifiers may be combined, because C89 lists the valid sets in the
+grammar's constraints: `short long` and `unsigned void` are errors, while `long unsigned int` is
+fine. Each specifier is counted, and the counts are matched against the valid sets.
+
+- **35: `char`.** A new keyword and type. Test: `ast/types` (a `char` variable, parameter and
+  return type).
+- **36: `short`, `long`, `signed`, `unsigned`, and combinations.** This is the step that adds
+  `enum type_kind`; `type-specifier` becomes `type-specifier+`. The dump prints `unsigned long`
+  for `long unsigned int`. Tests: `ast/type_combos`, `err/short_long`, `err/long_long` (C89 has
+  no `long long`).
+- **37: hex and octal constants.** `0x1F` and `017` are still `number` nodes, dumped as written.
+  `08` is an error: 8 is not an octal digit. Tests: `ast/numbers`, `err/bad_octal`.
+- **38: integer suffixes.** `u`, `l`, and both in either order and case. A number followed by
+  any other letter or digit is an error: `123abc` gets "invalid suffix" rather than a confusing
+  parse error. Tests: extend `ast/numbers`, `err/bad_suffix`.
+- **39a: character constants.** `'a'`, as a new `char` node, dumped as written. Simple escapes
+  `\n \t \v \b \r \f \a \\ \? \' \"`. Errors: an empty `''`, a missing `'`, a newline inside,
+  an unknown escape such as `\q`. Tests: `ast/char_const`, `err/empty_char`,
+  `err/unterminated_char`, `err/unknown_escape`.
+- **39b: octal and hex escapes.** `'\0'`, `'\101'`, `'\x41'`, in a helper that string literals
+  will share. Test: extend `ast/char_const`.
+- **40a: string literals.** `"hi"`, a new `string` node, with the same escapes. An unterminated
+  string is an error. Tests: `ast/strings`, `err/unterminated_string`.
+- **40b: adjacent strings join.** `"a" "b"` is one string in C89. One `string` node keeps each
+  piece, so the dump shows all of them. Test: extend `ast/strings`.
 
 ### Pointers
 
@@ -122,6 +150,7 @@ These are the first constructs that cannot be parsed at all without the typedef 
 
 ### Later
 
+- `float`, `double`, `long double`, and floating constants such as `1.5e3`
 - arrays, structs, unions and enums
 - `switch`, `case`, `default`, `goto` and labels
 - global initializers, and function declarations inside a block
