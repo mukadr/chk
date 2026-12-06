@@ -29,6 +29,8 @@ static const char *node_name(enum node_kind kind)
         return "break";
     case NODE_CALL:
         return "call";
+    case NODE_CHAR:
+        return "char";
     case NODE_COND:
         return "cond";
     case NODE_CONTINUE:

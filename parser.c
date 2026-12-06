@@ -183,6 +183,16 @@ static enum type_kind parse_type_specifiers(struct parser *p)
     return type;
 }
 
+/* Make a node that is just a token: a name or a constant. */
+static struct node *new_leaf(enum node_kind kind, struct token tok)
+{
+    struct node *n;
+
+    n = new_node(kind);
+    n->tok = tok;
+    return n;
+}
+
 /* Make a node for an operator: op is the operator token, lhs and rhs its operands. */
 static struct node *new_op(enum node_kind kind, struct token op, struct node *lhs, struct node *rhs)
 {
@@ -215,27 +225,26 @@ static struct node *parse_assignment_expression(struct parser *p);
  * primary-expression:
  *     identifier
  *     number
+ *     character-constant
  *     '(' expression ')'
  */
 static struct node *parse_primary_expression(struct parser *p)
 {
     struct node *n;
 
-    if (accept(p, TOK_IDENT)) {
-        n = new_node(NODE_IDENT);
-        n->tok = p->prev;
-        return n;
-    }
+    if (accept(p, TOK_IDENT))
+        return new_leaf(NODE_IDENT, p->prev);
+    if (accept(p, TOK_NUMBER))
+        return new_leaf(NODE_NUMBER, p->prev);
+    if (accept(p, TOK_CHARCONST))
+        return new_leaf(NODE_CHAR, p->prev);
     if (accept(p, TOK_LPAREN)) {
         n = parse_expression(p);
         expect(p, TOK_RPAREN);
         return n;
     }
-    if (!accept(p, TOK_NUMBER))
-        expected(p, "expression");
-    n = new_node(NODE_NUMBER);
-    n->tok = p->prev;
-    return n;
+    expected(p, "expression");
+    return NULL;    /* not reached: expected() exits */
 }
 
 /*

@@ -1,0 +1,71 @@
+unit
+  func int main
+    param void
+    block
+      var char c
+      expr
+        assign =
+          ident c
+          char 'a'
+      expr
+        assign =
+          ident c
+          char ' '
+      expr
+        assign =
+          ident c
+          char '"'
+      expr
+        assign =
+          ident c
+          char '\n'
+      expr
+        assign =
+          ident c
+          char '\t'
+      expr
+        assign =
+          ident c
+          char '\v'
+      expr
+        assign =
+          ident c
+          char '\b'
+      expr
+        assign =
+          ident c
+          char '\r'
+      expr
+        assign =
+          ident c
+          char '\f'
+      expr
+        assign =
+          ident c
+          char '\a'
+      expr
+        assign =
+          ident c
+          char '\\'
+      expr
+        assign =
+          ident c
+          char '\''
+      expr
+        assign =
+          ident c
+          char '\"'
+      expr
+        assign =
+          ident c
+          char '\?'
+      expr
+        assign =
+          ident c
+          char 'ab'
+      return
+        binary ==
+          ident c
+          binary +
+            char 'z'
+            number 1

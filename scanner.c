@@ -188,6 +188,61 @@ static void scan_int_suffix(struct scanner *s)
     }
 }
 
+/*
+ * Scan an escape sequence; s->cur points at the backslash.
+ *
+ * simple-escape-sequence: one of
+ *     \' \" \? \\ \a \b \f \n \r \t \v
+ */
+static void scan_escape(struct scanner *s)
+{
+    int line = s->line;
+    int col = s->col;
+
+    next_char(s);   /* '\\' */
+    switch (*s->cur) {
+    case '\'':
+    case '"':
+    case '?':
+    case '\\':
+    case 'a':
+    case 'b':
+    case 'f':
+    case 'n':
+    case 'r':
+    case 't':
+    case 'v':
+        next_char(s);
+        break;
+    case '\0':
+    case '\n':
+        /* the caller reports the missing closing quote */
+        break;
+    default:
+        scan_error(s, line, col, "unknown escape sequence: '\\%c'", *s->cur);
+    }
+}
+
+/*
+ * Scan the rest of a character constant; the opening quote is consumed.
+ * 'ab' is valid: C89 leaves the value of a multi-character constant to the
+ * implementation, but not its syntax.
+ */
+static void scan_char_const(struct scanner *s, int line, int col)
+{
+    if (*s->cur == '\'')
+        scan_error(s, line, col, "empty character constant");
+    while (*s->cur != '\'') {
+        if (*s->cur == '\0' || *s->cur == '\n')
+            scan_error(s, line, col, "missing terminating ' character");
+        if (*s->cur == '\\')
+            scan_escape(s);
+        else
+            next_char(s);
+    }
+    next_char(s);   /* the closing '\'' */
+}
+
 /* An identifier spelled like a keyword is that keyword. */
 static enum token_kind keyword_or_ident(const char *start, size_t len)
 {
@@ -305,6 +360,10 @@ struct token next_token(struct scanner *s)
             else
                 t.kind = match(s, '=') ? TOK_PIPE_ASSIGN : TOK_PIPE;
             break;
+        case '\'':
+            scan_char_const(s, t.line, t.col);
+            t.kind = TOK_CHARCONST;
+            break;
         case '^':
             t.kind = match(s, '=') ? TOK_CARET_ASSIGN : TOK_CARET;
             break;
@@ -326,6 +385,8 @@ const char *token_name(enum token_kind kind)
         return "identifier";
     case TOK_NUMBER:
         return "number";
+    case TOK_CHARCONST:
+        return "character constant";
     case TOK_BREAK:
         return "'break'";
     case TOK_CHAR:

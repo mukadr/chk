@@ -25,7 +25,8 @@
  *     for     lhs: init, condition, step, each an expr or empty node; rhs: the body
  *
  *     ident   tok: the name
- *     number  tok: the number
+ *     number  tok: the number, as written
+ *     char    tok: the character constant, as written, quotes included
  *     unary   tok: the operator; lhs: the operand
  *     postfix tok: '++' or '--'; lhs: the operand
  *     binary  tok: the operator; lhs, rhs: the operands
@@ -59,6 +60,7 @@ enum node_kind {
     NODE_BLOCK,
     NODE_BREAK,
     NODE_CALL,
+    NODE_CHAR,
     NODE_COND,
     NODE_CONTINUE,
     NODE_DO,
