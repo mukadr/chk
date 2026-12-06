@@ -1,14 +1,27 @@
 #include <stdarg.h>
 #include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
 #include "ast.h"
 #include "scanner.h"
 #include "parser.h"
+
+/*
+ * A name the parser has to know about to choose between grammar rules. For
+ * now that is only a typedef name, and only at file scope. The newest symbol
+ * comes first in the list.
+ */
+struct symbol {
+    struct token name;
+    struct type *type;      /* the type the typedef name stands for */
+    struct symbol *next;
+};
 
 struct parser {
     struct scanner sc;
     struct token tok;   /* current (lookahead) token */
     struct token prev;  /* the token consumed last */
+    struct symbol *symbols;
 };
 
 static void advance(struct parser *p)
@@ -69,6 +82,36 @@ static void expect(struct parser *p, enum token_kind kind)
         expected(p, token_name(kind));
 }
 
+/* Record that the name of a typedef node now stands for its type. */
+static void declare_typedef(struct parser *p, const struct node *n)
+{
+    struct symbol *sym;
+
+    sym = calloc(1, sizeof(*sym));
+    if (sym == NULL) {
+        fprintf(stderr, "chk: out of memory\n");
+        exit(1);
+    }
+    sym->name = n->tok;
+    sym->type = n->type;
+    sym->next = p->symbols;
+    p->symbols = sym;
+}
+
+/* The type the current token names if it is a typedef name, or NULL. */
+static struct type *typedef_type(struct parser *p)
+{
+    struct symbol *sym;
+
+    if (p->tok.kind != TOK_IDENT)
+        return NULL;
+    for (sym = p->symbols; sym != NULL; sym = sym->next) {
+        if (sym->name.len == p->tok.len && memcmp(sym->name.start, p->tok.start, p->tok.len) == 0)
+            return sym->type;
+    }
+    return NULL;
+}
+
 /*
  * Type specifiers are counted in a sum. Each one has its own 2-bit field, so a
  * repeated one (long long) gives a different sum than a single one, and each
@@ -110,6 +153,12 @@ static int specifier_weight(enum token_kind kind)
 static int is_type_specifier(struct parser *p)
 {
     return specifier_weight(p->tok.kind) != 0;
+}
+
+/* Does the current token start a declaration rather than a statement? */
+static int is_declaration_start(struct parser *p)
+{
+    return is_type_specifier(p) || typedef_type(p) != NULL;
 }
 
 /* The type a set of specifiers names, or NULL if C89 doesn't allow that set. */
@@ -154,6 +203,7 @@ static struct type *type_of_specifiers(int spec)
 
 /*
  * type-specifiers:
+ *     typedef-name
  *     type-specifier+
  *
  * type-specifier: one of
@@ -162,12 +212,22 @@ static struct type *type_of_specifiers(int spec)
  * Any order is fine, but only the sets C89 lists. Every part of a valid set is
  * valid too, so the set is checked after each specifier and the error points
  * at the one that spoils it.
+ *
+ * A typedef name is a whole set by itself, so no specifier may follow it. It
+ * is only looked for first: in unsigned T, the T is the declarator's name.
  */
 static struct type *parse_type_specifiers(struct parser *p)
 {
     int spec = 0;
-    struct type *type = NULL;
+    struct type *type;
 
+    type = typedef_type(p);
+    if (type != NULL) {
+        advance(p);
+        if (is_type_specifier(p))
+            error(p, "invalid combination of type specifiers");
+        return type;
+    }
     if (!is_type_specifier(p))
         expected(p, "type");
     while (is_type_specifier(p)) {
@@ -794,13 +854,13 @@ static struct node *parse_compound_statement(struct parser *p)
     block = new_node(NODE_BLOCK);
     tail = &block->lhs;
     expect(p, TOK_LBRACE);
-    while (is_type_specifier(p)) {
+    while (is_declaration_start(p)) {
         *tail = parse_declaration(p);
         while (*tail != NULL)   /* a declaration may bring several vars */
             tail = &(*tail)->next;
     }
     while (p->tok.kind != TOK_RBRACE && p->tok.kind != TOK_EOF) {
-        if (is_type_specifier(p))
+        if (is_declaration_start(p))
             error(p, "declarations must come before statements in C89");
         *tail = parse_statement(p);
         tail = &(*tail)->next;
@@ -846,20 +906,41 @@ static struct node *parse_parameter_list(struct parser *p)
 }
 
 /*
+ * typedef-declaration:
+ *     'typedef' type-specifiers declarator ';'
+ *
+ * The name is declared as soon as its declarator is parsed, before the ';'.
+ */
+static struct node *parse_typedef_declaration(struct parser *p)
+{
+    struct node *n;
+
+    expect(p, TOK_TYPEDEF);
+    n = parse_declarator(p, parse_type_specifiers(p));
+    n->kind = NODE_TYPEDEF;
+    declare_typedef(p, n);
+    expect(p, TOK_SEMI);
+    return n;
+}
+
+/*
  * external-declaration:
+ *     typedef-declaration
  *     type-specifiers declarator (',' declarator)* ';'
  *     type-specifiers declarator '(' parameter-list? ')' ';'
  *     type-specifiers declarator '(' parameter-list? ')' compound-statement
  *
  * For a function, the stars are part of the return type: int *f(void). A
  * function declarator stands alone for now; int x, f(void); comes later.
- * Returns a list of var nodes, or a single func node.
+ * Returns a list of var nodes, or a single func or typedef node.
  */
 static struct node *parse_external_declaration(struct parser *p)
 {
     struct node *first, *last;
     struct type *base;
 
+    if (p->tok.kind == TOK_TYPEDEF)
+        return parse_typedef_declaration(p);
     base = parse_type_specifiers(p);
     first = parse_declarator(p, base);
     if (accept(p, TOK_LPAREN)) {
@@ -902,6 +983,7 @@ struct node *parse(const char *filename, const char *src)
     struct parser p;
 
     scanner_init(&p.sc, filename, src);
+    p.symbols = NULL;
     advance(&p);
     return parse_translation_unit(&p);
 }

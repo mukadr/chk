@@ -1,0 +1,19 @@
+unit
+  typedef int T
+  typedef unsigned long *P
+  var int x
+  var unsigned long *p
+  func int *f
+    param int a
+    param unsigned long *
+  func int main
+    param void
+    block
+      var int y
+      var unsigned long **q
+      expr
+        assign =
+          ident y
+          ident x
+      return
+        ident y

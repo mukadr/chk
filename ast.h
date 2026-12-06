@@ -15,6 +15,7 @@
  *     var     type, tok: the name; lhs: the initializer, or NULL
  *     func    type, tok: the name; lhs: parameters; rhs: block, or NULL for a prototype
  *     param   type, tok: the name, or len 0 if unnamed
+ *     typedef type: the type the name stands for; tok: the name
  *     block   lhs: declarations, then statements
  *     empty   (the statement ';')
  *     expr    lhs: the expression (an expression statement)
@@ -59,6 +60,7 @@ enum node_kind {
     NODE_POSTFIX,
     NODE_RETURN,
     NODE_STRING,
+    NODE_TYPEDEF,
     NODE_UNARY,
     NODE_UNIT,
     NODE_VAR,
@@ -67,7 +69,7 @@ enum node_kind {
 
 struct node {
     enum node_kind kind;
-    struct type *type;  /* var, func, param; NULL for the rest */
+    struct type *type;  /* var, func, param, typedef; NULL for the rest */
     struct token tok;   /* name, number or operator */
     struct node *lhs;
     struct node *rhs;

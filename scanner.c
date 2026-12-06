@@ -22,6 +22,7 @@ static const struct {
     { "return", TOK_RETURN },
     { "short", TOK_SHORT },
     { "signed", TOK_SIGNED },
+    { "typedef", TOK_TYPEDEF },
     { "unsigned", TOK_UNSIGNED },
     { "void", TOK_VOID },
     { "while", TOK_WHILE },
@@ -451,6 +452,8 @@ const char *token_name(enum token_kind kind)
         return "'short'";
     case TOK_SIGNED:
         return "'signed'";
+    case TOK_TYPEDEF:
+        return "'typedef'";
     case TOK_UNSIGNED:
         return "'unsigned'";
     case TOK_VOID:
