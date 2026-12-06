@@ -1,4 +1,5 @@
 #include <ctype.h>
+#include <stdarg.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -34,6 +35,19 @@ void scanner_init(struct scanner *s, const char *filename, const char *src)
     s->col = 1;
 }
 
+/* Report an error at the given position and stop. */
+static void scan_error(struct scanner *s, int line, int col, const char *fmt, ...)
+{
+    va_list ap;
+
+    fprintf(stderr, "%s:%d:%d: error: ", s->filename, line, col);
+    va_start(ap, fmt);
+    vfprintf(stderr, fmt, ap);
+    va_end(ap);
+    fprintf(stderr, "\n");
+    exit(1);
+}
+
 /* Consume one character, keeping line and column up to date. */
 static void next_char(struct scanner *s)
 {
@@ -55,11 +69,8 @@ static void skip_comment(struct scanner *s)
     next_char(s);   /* '/' */
     next_char(s);   /* '*' */
     while (!(s->cur[0] == '*' && s->cur[1] == '/')) {
-        if (*s->cur == '\0') {
-            fprintf(stderr, "%s:%d:%d: error: unterminated comment\n",
-                    s->filename, line, col);
-            exit(1);
-        }
+        if (*s->cur == '\0')
+            scan_error(s, line, col, "unterminated comment");
         next_char(s);
     }
     next_char(s);   /* '*' */
@@ -104,6 +115,36 @@ static int is_digit(char c)
     return isdigit((unsigned char)c);
 }
 
+static int is_hex_digit(char c)
+{
+    return isxdigit((unsigned char)c);
+}
+
+/*
+ * Scan an integer constant: hex after 0x or 0X, octal after a leading 0
+ * (so 0 itself is octal), decimal otherwise.
+ */
+static void scan_number(struct scanner *s)
+{
+    if (s->cur[0] == '0' && (s->cur[1] == 'x' || s->cur[1] == 'X')) {
+        next_char(s);
+        next_char(s);
+        if (!is_hex_digit(*s->cur))
+            scan_error(s, s->line, s->col, "hex constant has no digits");
+        while (is_hex_digit(*s->cur))
+            next_char(s);
+    } else if (*s->cur == '0') {
+        while (is_digit(*s->cur)) {
+            if (*s->cur > '7')
+                scan_error(s, s->line, s->col, "invalid digit '%c' in octal constant", *s->cur);
+            next_char(s);
+        }
+    } else {
+        while (is_digit(*s->cur))
+            next_char(s);
+    }
+}
+
 static int is_ident_start(char c)
 {
     return isalpha((unsigned char)c) || c == '_';
@@ -146,8 +187,7 @@ struct token next_token(struct scanner *s)
             next_char(s);
         t.kind = keyword_or_ident(t.start, s->cur - t.start);
     } else if (is_digit(c)) {
-        while (is_digit(*s->cur))
-            next_char(s);
+        scan_number(s);
         t.kind = TOK_NUMBER;
     } else {
         next_char(s);
@@ -235,8 +275,7 @@ struct token next_token(struct scanner *s)
             t.kind = match(s, '=') ? TOK_CARET_ASSIGN : TOK_CARET;
             break;
         default:
-            fprintf(stderr, "%s:%d:%d: error: unexpected character '%c'\n", s->filename, t.line, t.col, c);
-            exit(1);
+            scan_error(s, t.line, t.col, "unexpected character '%c'", c);
         }
     }
 

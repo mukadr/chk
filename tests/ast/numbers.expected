@@ -1,0 +1,35 @@
+unit
+  func int main
+    param void
+    block
+      var int x
+      expr
+        assign =
+          ident x
+          number 0x1F
+      expr
+        assign =
+          ident x
+          number 0XabC
+      expr
+        assign =
+          ident x
+          number 017
+      expr
+        assign =
+          ident x
+          number 0
+      expr
+        assign =
+          ident x
+          number 00
+      expr
+        assign =
+          ident x
+          number 1234
+      return
+        binary +
+          binary +
+            number 0x10
+            number 010
+          number 10
