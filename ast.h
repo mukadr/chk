@@ -29,7 +29,7 @@
  *     unary   tok: the operator; lhs: the operand
  *     postfix tok: '++' or '--'; lhs: the operand
  *     binary  tok: the operator; lhs, rhs: the operands
- *     assign  tok: '='; lhs: the target; rhs: the value
+ *     assign  tok: '=' or a compound operator such as '+='; lhs: the target; rhs: the value
  *     call    lhs: the function; rhs: arguments
  *     cond    lhs: the condition; rhs: the "then" value; els: the "else" value
  */

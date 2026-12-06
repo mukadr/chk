@@ -30,6 +30,11 @@ steps once we start it; the steps sketched below are a starting point, not a con
   - external declarations: `var`, `func`, `param`, with the type specifier in each node
   - expression functions return nodes; `is_lvalue(node)` replaced the lvalue flag
   - statements, local declarations and the expression dump, then `if`, `while`, `do` and `for`
+- **Phase 7, steps 29–34: the remaining expression operators.** Every C89 operator except the
+  ones that need types: unary `&` and `*` (pointers), casts and `sizeof`.
+  - bitwise `& ^ |`, shifts `<< >>`, conditional `?:` (a `cond` node), comma
+  - `++`/`--`, prefix (`unary`) and postfix (`postfix`), with an lvalue check
+  - compound assignment `+=` … `>>=`, as `assign` nodes with the operator in `tok`
 
 ## AST design
 
@@ -63,32 +68,6 @@ steps once we start it; the steps sketched below are a starting point, not a con
 
 The order of the phases below is still open, except for one rule:
 **pointers must come before typedef, and typedef before casts.**
-
-### Remaining expression operators (next)
-
-These use only the existing patterns: one function per precedence level, and nodes the dump
-already knows (`unary`, `binary`, `assign`) wherever they fit. Each step adds an `ast/` test that
-shows where the new level sits, and an `err/` test where there is a natural error.
-
-- **29: bitwise `&`, `^`, `|`.** Three levels between equality and `&&`, in that order from
-  tightest to loosest; `^` is a new token. Tests: `ast/bitwise`, including `a & b == c`, which
-  groups as `a & (b == c)`, a classic surprise.
-- **30: shifts `<<`, `>>`.** A level between additive and relational. Two new tokens, scanned
-  with `match()` after `<` and `>`, so `<`, `<=` and `<<` are all told apart. Test: `ast/shift`.
-- **31: conditional `?:`.** `logical-or ('?' expression ':' conditional)?`, right associative.
-  A `cond` node: `lhs` the condition, `rhs` the "then" value, `els` the "else" value. Tests:
-  `ast/conditional` (`a ? b : c ? d : e` nests to the right), `err/cond_no_colon`.
-- **32: the comma operator.** `expression: assignment (',' assignment)*`, a `binary ,` node.
-  Arguments and local initializers become `assignment-expression`, so `f(a, b)` is still two
-  arguments and `int x = 1, y;` stays possible later. Test: `ast/comma`, including a call with
-  `f((a, b))`, which has one argument.
-- **33: `++` and `--`.** Prefix as `unary ++`, postfix as a new `postfix ++` node; both need an
-  lvalue operand. The scanner takes the longest token, so `a+++b` is `(a++) + b`. Tests:
-  `ast/incdec`, `err/inc_not_lvalue` (`1++`).
-- **34: compound assignment.** `+= -= *= /= %= &= ^= |= <<= >>=`, as `assign` nodes whose `tok`
-  is the operator, with the same lvalue check as `=`. `<<=` and `>>=` are three-character
-  tokens: `<`, then `match('<')`, then `match('=')`. Tests: `ast/compound_assign`,
-  `err/compound_assign_not_lvalue`.
 
 ### More types and literals
 

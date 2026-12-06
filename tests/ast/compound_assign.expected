@@ -1,0 +1,71 @@
+unit
+  func int main
+    param void
+    block
+      var int a
+      var int b
+      var int c
+      expr
+        assign +=
+          ident a
+          number 1
+      expr
+        assign -=
+          ident a
+          number 1
+      expr
+        assign *=
+          ident a
+          number 2
+      expr
+        assign /=
+          ident a
+          number 2
+      expr
+        assign %=
+          ident a
+          number 3
+      expr
+        assign &=
+          ident a
+          ident b
+      expr
+        assign ^=
+          ident a
+          ident b
+      expr
+        assign |=
+          ident a
+          ident b
+      expr
+        assign <<=
+          ident a
+          number 1
+      expr
+        assign >>=
+          ident a
+          number 1
+      expr
+        assign +=
+          ident a
+          assign -=
+            ident b
+            ident c
+      expr
+        assign *=
+          ident a
+          binary +
+            ident b
+            ident c
+      expr
+        assign =
+          ident a
+          unary -
+            ident b
+      expr
+        assign -=
+          ident a
+          unary -
+            ident b
+      return
+        ident a

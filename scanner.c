@@ -172,19 +172,26 @@ struct token next_token(struct scanner *s)
             t.kind = TOK_COLON;
             break;
         case '+':
-            t.kind = match(s, '+') ? TOK_INC : TOK_PLUS;
+            if (match(s, '+'))
+                t.kind = TOK_INC;
+            else
+                t.kind = match(s, '=') ? TOK_PLUS_ASSIGN : TOK_PLUS;
             break;
         case '-':
-            t.kind = match(s, '-') ? TOK_DEC : TOK_MINUS;
+            if (match(s, '-'))
+                t.kind = TOK_DEC;
+            else
+                t.kind = match(s, '=') ? TOK_MINUS_ASSIGN : TOK_MINUS;
             break;
         case '*':
-            t.kind = TOK_STAR;
+            t.kind = match(s, '=') ? TOK_STAR_ASSIGN : TOK_STAR;
             break;
         case '/':
-            t.kind = TOK_SLASH;
+            /* a comment would already have been skipped as whitespace */
+            t.kind = match(s, '=') ? TOK_SLASH_ASSIGN : TOK_SLASH;
             break;
         case '%':
-            t.kind = TOK_PERCENT;
+            t.kind = match(s, '=') ? TOK_PERCENT_ASSIGN : TOK_PERCENT;
             break;
         case '!':
             t.kind = match(s, '=') ? TOK_NE : TOK_BANG;
@@ -194,13 +201,13 @@ struct token next_token(struct scanner *s)
             break;
         case '<':
             if (match(s, '<'))
-                t.kind = TOK_SHL;
+                t.kind = match(s, '=') ? TOK_SHL_ASSIGN : TOK_SHL;
             else
                 t.kind = match(s, '=') ? TOK_LE : TOK_LT;
             break;
         case '>':
             if (match(s, '>'))
-                t.kind = TOK_SHR;
+                t.kind = match(s, '=') ? TOK_SHR_ASSIGN : TOK_SHR;
             else
                 t.kind = match(s, '=') ? TOK_GE : TOK_GT;
             break;
@@ -208,13 +215,19 @@ struct token next_token(struct scanner *s)
             t.kind = match(s, '=') ? TOK_EQ : TOK_ASSIGN;
             break;
         case '&':
-            t.kind = match(s, '&') ? TOK_ANDAND : TOK_AMP;
+            if (match(s, '&'))
+                t.kind = TOK_ANDAND;
+            else
+                t.kind = match(s, '=') ? TOK_AMP_ASSIGN : TOK_AMP;
             break;
         case '|':
-            t.kind = match(s, '|') ? TOK_OROR : TOK_PIPE;
+            if (match(s, '|'))
+                t.kind = TOK_OROR;
+            else
+                t.kind = match(s, '=') ? TOK_PIPE_ASSIGN : TOK_PIPE;
             break;
         case '^':
-            t.kind = TOK_CARET;
+            t.kind = match(s, '=') ? TOK_CARET_ASSIGN : TOK_CARET;
             break;
         default:
             fprintf(stderr, "%s:%d:%d: error: unexpected character '%c'\n", s->filename, t.line, t.col, c);
@@ -307,6 +320,26 @@ const char *token_name(enum token_kind kind)
         return "'!='";
     case TOK_ASSIGN:
         return "'='";
+    case TOK_PLUS_ASSIGN:
+        return "'+='";
+    case TOK_MINUS_ASSIGN:
+        return "'-='";
+    case TOK_STAR_ASSIGN:
+        return "'*='";
+    case TOK_SLASH_ASSIGN:
+        return "'/='";
+    case TOK_PERCENT_ASSIGN:
+        return "'%='";
+    case TOK_AMP_ASSIGN:
+        return "'&='";
+    case TOK_CARET_ASSIGN:
+        return "'^='";
+    case TOK_PIPE_ASSIGN:
+        return "'|='";
+    case TOK_SHL_ASSIGN:
+        return "'<<='";
+    case TOK_SHR_ASSIGN:
+        return "'>>='";
     case TOK_AMP:
         return "'&'";
     case TOK_PIPE:

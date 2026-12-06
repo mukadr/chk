@@ -409,9 +409,33 @@ static struct node *parse_conditional_expression(struct parser *p)
 }
 
 /*
+ * assignment-operator: one of
+ *     '=' '+=' '-=' '*=' '/=' '%=' '&=' '^=' '|=' '<<=' '>>='
+ */
+static int is_assignment_operator(struct parser *p)
+{
+    switch (p->tok.kind) {
+    case TOK_ASSIGN:
+    case TOK_PLUS_ASSIGN:
+    case TOK_MINUS_ASSIGN:
+    case TOK_STAR_ASSIGN:
+    case TOK_SLASH_ASSIGN:
+    case TOK_PERCENT_ASSIGN:
+    case TOK_AMP_ASSIGN:
+    case TOK_CARET_ASSIGN:
+    case TOK_PIPE_ASSIGN:
+    case TOK_SHL_ASSIGN:
+    case TOK_SHR_ASSIGN:
+        return 1;
+    default:
+        return 0;
+    }
+}
+
+/*
  * assignment-expression:
  *     conditional-expression
- *     lvalue '=' assignment-expression
+ *     lvalue assignment-operator assignment-expression
  */
 static struct node *parse_assignment_expression(struct parser *p)
 {
@@ -419,7 +443,7 @@ static struct node *parse_assignment_expression(struct parser *p)
     struct token op;
 
     n = parse_conditional_expression(p);
-    if (p->tok.kind != TOK_ASSIGN)
+    if (!is_assignment_operator(p))
         return n;
     if (!is_lvalue(n))
         error(p, "lvalue required as left operand of assignment");
