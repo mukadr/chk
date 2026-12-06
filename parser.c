@@ -200,11 +200,35 @@ static struct node *parse_expression(struct parser *p);
 static struct node *parse_assignment_expression(struct parser *p);
 
 /*
+ * string:
+ *     string-literal+
+ *
+ * Adjacent string literals are one string. A single literal is a string leaf;
+ * several become a string node whose children are the pieces, in order. They
+ * are joined only after their escapes are read, so "\x4" "1" is not "\x41".
+ * The current token is the first literal.
+ */
+static struct node *parse_string(struct parser *p)
+{
+    struct node *n, *last;
+
+    expect(p, TOK_STRING);
+    last = new_leaf(NODE_STRING, p->prev);
+    if (p->tok.kind != TOK_STRING)
+        return last;
+    n = new_node(NODE_STRING);
+    n->lhs = last;
+    while (accept(p, TOK_STRING))
+        last = last->next = new_leaf(NODE_STRING, p->prev);
+    return n;
+}
+
+/*
  * primary-expression:
  *     identifier
  *     number
  *     character-constant
- *     string-literal
+ *     string
  *     '(' expression ')'
  */
 static struct node *parse_primary_expression(struct parser *p)
@@ -217,8 +241,8 @@ static struct node *parse_primary_expression(struct parser *p)
         return new_leaf(NODE_NUMBER, p->prev);
     if (accept(p, TOK_CHARCONST))
         return new_leaf(NODE_CHAR, p->prev);
-    if (accept(p, TOK_STRING))
-        return new_leaf(NODE_STRING, p->prev);
+    if (p->tok.kind == TOK_STRING)
+        return parse_string(p);
     if (accept(p, TOK_LPAREN)) {
         n = parse_expression(p);
         expect(p, TOK_RPAREN);

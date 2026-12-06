@@ -27,7 +27,8 @@
  *     ident   tok: the name
  *     number  tok: the number, as written
  *     char    tok: the character constant, as written, quotes included
- *     string  tok: the string literal, as written, quotes included
+ *     string  tok: the string literal, as written, quotes included;
+ *             or, for adjacent literals, no tok and lhs: the pieces, each a string
  *     unary   tok: the operator; lhs: the operand
  *     postfix tok: '++' or '--'; lhs: the operand
  *     binary  tok: the operator; lhs, rhs: the operands

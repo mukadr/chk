@@ -1,0 +1,46 @@
+unit
+  func int puts
+  func int main
+    param void
+    block
+      expr
+        call
+          ident puts
+          string "hello"
+      expr
+        call
+          ident puts
+          string
+            string "hello, "
+            string "world"
+      expr
+        call
+          ident puts
+          string
+            string "a"
+            string "b"
+            string "c"
+      expr
+        call
+          ident puts
+          string
+            string "one"
+            string "two"
+      expr
+        call
+          ident puts
+          string
+            string "a"
+            string "b"
+      expr
+        call
+          ident puts
+          string
+            string "\x4"
+            string "1"
+      expr
+        string
+          string "x"
+          string "y"
+      return
+        number 0
