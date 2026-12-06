@@ -17,17 +17,32 @@ static void advance(struct parser *p)
     p->tok = next_token(&p->sc);
 }
 
+static void verror_at(struct parser *p, struct token t, const char *fmt, va_list ap)
+{
+    fprintf(stderr, "%s:%d:%d: error: ", p->sc.filename, t.line, t.col);
+    vfprintf(stderr, fmt, ap);
+    fprintf(stderr, "\n");
+    exit(1);
+}
+
+/* Report an error at token t and stop. */
+static void error_at(struct parser *p, struct token t, const char *fmt, ...)
+{
+    va_list ap;
+
+    va_start(ap, fmt);
+    verror_at(p, t, fmt, ap);
+    va_end(ap);
+}
+
 /* Report an error at the current token and stop. */
 static void error(struct parser *p, const char *fmt, ...)
 {
     va_list ap;
 
-    fprintf(stderr, "%s:%d:%d: error: ", p->sc.filename, p->tok.line, p->tok.col);
     va_start(ap, fmt);
-    vfprintf(stderr, fmt, ap);
+    verror_at(p, p->tok, fmt, ap);
     va_end(ap);
-    fprintf(stderr, "\n");
-    exit(1);
 }
 
 /* If the current token is of the given kind, consume it and return 1. */
@@ -92,6 +107,13 @@ static int is_lvalue(const struct node *n)
     return n->kind == NODE_IDENT;
 }
 
+/* ++ and -- change their operand, so it must be an lvalue. The error points at the operator. */
+static void check_incdec_operand(struct parser *p, struct token op, const struct node *operand)
+{
+    if (!is_lvalue(operand))
+        error_at(p, op, "lvalue required as %s operand", op.kind == TOK_INC ? "increment" : "decrement");
+}
+
 static struct node *parse_expression(struct parser *p);
 static struct node *parse_assignment_expression(struct parser *p);
 
@@ -138,33 +160,49 @@ static struct node *parse_argument_list(struct parser *p)
 
 /*
  * postfix-expression:
- *     primary-expression ('(' argument-list? ')')*
+ *     primary-expression ('(' argument-list? ')' | '++' | '--')*
  */
 static struct node *parse_postfix_expression(struct parser *p)
 {
     struct node *n, *call;
+    struct token op;
 
     n = parse_primary_expression(p);
-    while (accept(p, TOK_LPAREN)) {
-        call = new_node(NODE_CALL);
-        call->lhs = n;
-        if (p->tok.kind != TOK_RPAREN)
-            call->rhs = parse_argument_list(p);
-        expect(p, TOK_RPAREN);
-        n = call;
+    for (;;) {
+        if (accept(p, TOK_LPAREN)) {
+            call = new_node(NODE_CALL);
+            call->lhs = n;
+            if (p->tok.kind != TOK_RPAREN)
+                call->rhs = parse_argument_list(p);
+            expect(p, TOK_RPAREN);
+            n = call;
+        } else if (accept(p, TOK_INC) || accept(p, TOK_DEC)) {
+            op = p->prev;
+            check_incdec_operand(p, op, n);
+            n = new_op(NODE_POSTFIX, op, n, NULL);
+        } else {
+            return n;
+        }
     }
-    return n;
 }
 
 /*
  * unary-expression:
  *     postfix-expression
+ *     ('++' | '--') unary-expression
  *     ('-' | '+' | '!' | '~') unary-expression
  */
 static struct node *parse_unary_expression(struct parser *p)
 {
+    struct node *n;
     struct token op;
 
+    if (accept(p, TOK_INC) || accept(p, TOK_DEC)) {
+        op = p->prev;
+        n = parse_unary_expression(p);
+        check_incdec_operand(p, op, n);
+        return new_op(NODE_UNARY, op, n, NULL);
+    }
     if (accept(p, TOK_MINUS) || accept(p, TOK_PLUS) || accept(p, TOK_BANG) || accept(p, TOK_TILDE)) {
         op = p->prev;
         return new_op(NODE_UNARY, op, parse_unary_expression(p), NULL);

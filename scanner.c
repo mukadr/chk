@@ -172,10 +172,10 @@ struct token next_token(struct scanner *s)
             t.kind = TOK_COLON;
             break;
         case '+':
-            t.kind = TOK_PLUS;
+            t.kind = match(s, '+') ? TOK_INC : TOK_PLUS;
             break;
         case '-':
-            t.kind = TOK_MINUS;
+            t.kind = match(s, '-') ? TOK_DEC : TOK_MINUS;
             break;
         case '*':
             t.kind = TOK_STAR;
@@ -275,6 +275,10 @@ const char *token_name(enum token_kind kind)
         return "'+'";
     case TOK_MINUS:
         return "'-'";
+    case TOK_INC:
+        return "'++'";
+    case TOK_DEC:
+        return "'--'";
     case TOK_STAR:
         return "'*'";
     case TOK_SLASH:

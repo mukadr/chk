@@ -1,0 +1,48 @@
+unit
+  func int main
+    param void
+    block
+      var int a
+      var int b
+      expr
+        postfix ++
+          ident a
+      expr
+        postfix --
+          ident b
+      expr
+        unary ++
+          ident a
+      expr
+        unary --
+          ident b
+      expr
+        binary +
+          postfix ++
+            ident a
+          ident b
+      expr
+        unary -
+          postfix ++
+            ident a
+      expr
+        binary +
+          unary ++
+            ident a
+          postfix --
+            ident b
+      expr
+        postfix ++
+          ident a
+      expr
+        unary -
+          unary -
+            ident a
+      expr
+        assign =
+          ident a
+          postfix ++
+            ident b
+      return
+        unary ++
+          ident a

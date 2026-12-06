@@ -29,6 +29,8 @@ enum token_kind {
     TOK_COLON,
     TOK_PLUS,
     TOK_MINUS,
+    TOK_INC,
+    TOK_DEC,
     TOK_STAR,
     TOK_SLASH,
     TOK_PERCENT,

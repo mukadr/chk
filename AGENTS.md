@@ -79,6 +79,7 @@ The style is also recorded in `.editorconfig`.
   - `expect(p, kind)` must match, or it reports an error.
   - `expected(p, "what")` reports `expected <what>, found '<token>'`.
   - `error(p, fmt, ...)` reports at the current token and exits. It never returns.
+  - `error_at(p, tok, fmt, ...)` does the same at a given token, e.g. an operator whose operand has already been parsed.
   - `p->prev` is the token consumed last, e.g. the operator right after an `accept()`.
 - Optional parts:
   - When the part is a single token, use a bare `accept()` (e.g. an optional name).

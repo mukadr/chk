@@ -27,6 +27,7 @@
  *     ident   tok: the name
  *     number  tok: the number
  *     unary   tok: the operator; lhs: the operand
+ *     postfix tok: '++' or '--'; lhs: the operand
  *     binary  tok: the operator; lhs, rhs: the operands
  *     assign  tok: '='; lhs: the target; rhs: the value
  *     call    lhs: the function; rhs: arguments
@@ -50,6 +51,7 @@ enum node_kind {
     NODE_IF,
     NODE_NUMBER,
     NODE_PARAM,
+    NODE_POSTFIX,
     NODE_RETURN,
     NODE_UNARY,
     NODE_UNIT,

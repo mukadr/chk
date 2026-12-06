@@ -51,6 +51,8 @@ static const char *node_name(enum node_kind kind)
         return "number";
     case NODE_PARAM:
         return "param";
+    case NODE_POSTFIX:
+        return "postfix";
     case NODE_RETURN:
         return "return";
     case NODE_UNARY:
