@@ -7,13 +7,16 @@
 #include "parser.h"
 
 /*
- * A name the parser has to know about to choose between grammar rules. For
- * now that is only a typedef name. The newest symbol comes first in the list,
- * so a lookup finds the innermost declaration of a name, and a scope ends by
- * putting the list back the way it was when the scope began.
+ * A declared name. The parser needs these to tell a typedef name from any
+ * other name, and records the others too because they can hide a typedef
+ * name: in a block with int T; the T is no longer a type. The newest symbol
+ * comes first in the list, so a lookup finds the innermost declaration of a
+ * name, and a scope ends by putting the list back the way it was when the
+ * scope began.
  */
 struct symbol {
     struct token name;
+    int is_typedef;
     struct type *type;      /* the type the typedef name stands for */
     struct symbol *next;
 };
@@ -83,8 +86,8 @@ static void expect(struct parser *p, enum token_kind kind)
         expected(p, token_name(kind));
 }
 
-/* Record that the name of a typedef node now stands for its type. */
-static void declare_typedef(struct parser *p, const struct node *n)
+/* Record the name a node declares, in the current scope. */
+static void declare(struct parser *p, const struct node *n)
 {
     struct symbol *sym;
 
@@ -94,12 +97,16 @@ static void declare_typedef(struct parser *p, const struct node *n)
         exit(1);
     }
     sym->name = n->tok;
+    sym->is_typedef = n->kind == NODE_TYPEDEF;
     sym->type = n->type;
     sym->next = p->symbols;
     p->symbols = sym;
 }
 
-/* The type the current token names if it is a typedef name, or NULL. */
+/*
+ * The type the current token names if it is a typedef name, or NULL. Only the
+ * innermost declaration of the name counts: it may hide a typedef.
+ */
 static struct type *typedef_type(struct parser *p)
 {
     struct symbol *sym;
@@ -108,7 +115,7 @@ static struct type *typedef_type(struct parser *p)
         return NULL;
     for (sym = p->symbols; sym != NULL; sym = sym->next) {
         if (sym->name.len == p->tok.len && memcmp(sym->name.start, p->tok.start, p->tok.len) == 0)
-            return sym->type;
+            return sym->is_typedef ? sym->type : NULL;
     }
     return NULL;
 }
@@ -296,18 +303,21 @@ static struct type *parse_pointer(struct parser *p, struct type *type)
  * declarator:
  *     pointer identifier
  *
- * Makes a var node for one name. base is the type the specifiers named; each
- * declarator adds its own stars, so in int *a, b only a is a pointer.
+ * Makes a node of the given kind (var or typedef) for one name, and declares
+ * the name at once, before an initializer or the next declarator. base is the
+ * type the specifiers named; each declarator adds its own stars, so in
+ * int *a, b only a is a pointer.
  */
-static struct node *parse_declarator(struct parser *p, struct type *base)
+static struct node *parse_declarator(struct parser *p, enum node_kind kind, struct type *base)
 {
-    struct node *var;
+    struct node *n;
 
-    var = new_node(NODE_VAR);
-    var->type = parse_pointer(p, base);
-    var->tok = p->tok;
+    n = new_node(kind);
+    n->type = parse_pointer(p, base);
+    n->tok = p->tok;
     expect(p, TOK_IDENT);
-    return var;
+    declare(p, n);
+    return n;
 }
 
 static struct node *parse_expression(struct parser *p);
@@ -821,9 +831,7 @@ static struct node *parse_typedef_declaration(struct parser *p)
     struct node *n;
 
     expect(p, TOK_TYPEDEF);
-    n = parse_declarator(p, parse_type_specifiers(p));
-    n->kind = NODE_TYPEDEF;
-    declare_typedef(p, n);
+    n = parse_declarator(p, NODE_TYPEDEF, parse_type_specifiers(p));
     expect(p, TOK_SEMI);
     return n;
 }
@@ -836,7 +844,7 @@ static struct node *parse_init_declarator(struct parser *p, struct type *base)
 {
     struct node *var;
 
-    var = parse_declarator(p, base);
+    var = parse_declarator(p, NODE_VAR, base);
     if (accept(p, TOK_ASSIGN))
         var->lhs = parse_assignment_expression(p);
     return var;
@@ -952,7 +960,7 @@ static struct node *parse_external_declaration(struct parser *p)
     if (p->tok.kind == TOK_TYPEDEF)
         return parse_typedef_declaration(p);
     base = parse_type_specifiers(p);
-    first = parse_declarator(p, base);
+    first = parse_declarator(p, NODE_VAR, base);
     if (accept(p, TOK_LPAREN)) {
         first->kind = NODE_FUNC;    /* the declarator names a function, not a var */
         if (p->tok.kind != TOK_RPAREN)
@@ -964,7 +972,7 @@ static struct node *parse_external_declaration(struct parser *p)
     }
     last = first;
     while (accept(p, TOK_COMMA))
-        last = last->next = parse_declarator(p, base);
+        last = last->next = parse_declarator(p, NODE_VAR, base);
     expect(p, TOK_SEMI);
     return first;
 }

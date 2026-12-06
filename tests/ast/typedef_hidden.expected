@@ -1,0 +1,23 @@
+unit
+  typedef int T
+  typedef char *S
+  func void f
+    param void
+    block
+      var long T
+      var long x
+      var char *S
+      expr
+        assign =
+          ident T
+          number 1
+      expr
+        assign =
+          ident S
+          number 0
+      expr
+        binary *
+          ident T
+          ident x
+  func int g
+    param void
