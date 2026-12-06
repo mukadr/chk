@@ -174,7 +174,7 @@ static enum type_kind parse_type_specifiers(struct parser *p)
         spec += specifier_weight(p->tok.kind);
         type = type_of_specifiers(spec);
         if (type == TY_NONE) {
-            if ((spec & 3 * SPEC_LONG) == 2 * SPEC_LONG)
+            if ((spec & (3 * SPEC_LONG)) == 2 * SPEC_LONG)
                 error(p, "'long long' is not C89");
             error(p, "invalid combination of type specifiers");
         }
