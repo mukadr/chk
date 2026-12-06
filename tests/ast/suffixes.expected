@@ -1,0 +1,47 @@
+unit
+  func int main
+    param void
+    block
+      var long x
+      expr
+        assign =
+          ident x
+          number 10u
+      expr
+        assign =
+          ident x
+          number 10U
+      expr
+        assign =
+          ident x
+          number 10l
+      expr
+        assign =
+          ident x
+          number 10L
+      expr
+        assign =
+          ident x
+          number 10ul
+      expr
+        assign =
+          ident x
+          number 10LU
+      expr
+        assign =
+          ident x
+          number 10uL
+      expr
+        assign =
+          ident x
+          number 0x1Fu
+      expr
+        assign =
+          ident x
+          number 017L
+      expr
+        assign =
+          ident x
+          number 0xful
+      return
+        number 0

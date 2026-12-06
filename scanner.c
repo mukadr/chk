@@ -155,6 +155,39 @@ static int is_ident_char(char c)
     return isalnum((unsigned char)c) || c == '_';
 }
 
+/*
+ * integer-suffix:
+ *     unsigned-suffix long-suffix?
+ *     long-suffix unsigned-suffix?
+ *
+ * u or U, l or L, or one of each in either order. C89 has no ll. If a letter
+ * or digit still follows, the whole suffix is reported, e.g. "abc" in 123abc.
+ */
+static void scan_int_suffix(struct scanner *s)
+{
+    const char *start = s->cur;
+    int line = s->line;
+    int col = s->col;
+    int u = 0;
+    int l = 0;
+    const char *end;
+
+    for (;;) {
+        if (!u && (*s->cur == 'u' || *s->cur == 'U'))
+            u = 1;
+        else if (!l && (*s->cur == 'l' || *s->cur == 'L'))
+            l = 1;
+        else
+            break;
+        next_char(s);
+    }
+    if (is_ident_char(*s->cur)) {
+        for (end = s->cur; is_ident_char(*end); end++)
+            ;
+        scan_error(s, line, col, "invalid suffix \"%.*s\" on integer constant", (int)(end - start), start);
+    }
+}
+
 /* An identifier spelled like a keyword is that keyword. */
 static enum token_kind keyword_or_ident(const char *start, size_t len)
 {
@@ -188,6 +221,7 @@ struct token next_token(struct scanner *s)
         t.kind = keyword_or_ident(t.start, s->cur - t.start);
     } else if (is_digit(c)) {
         scan_number(s);
+        scan_int_suffix(s);
         t.kind = TOK_NUMBER;
     } else {
         next_char(s);
