@@ -93,6 +93,24 @@ static const char *node_name(enum node_kind kind)
     return "?";
 }
 
+/*
+ * Print a type and a name the way C declares them, the stars next to the name:
+ * int x, int **pp, and int * for an unnamed parameter.
+ */
+static void dump_declarator(const struct type *t, struct token name)
+{
+    int stars = 0;
+
+    for (; t->kind == TY_PTR; t = t->base)
+        stars++;
+    printf(" %s", type_name(t));
+    if (stars > 0 || name.len > 0)
+        printf(" ");
+    for (; stars > 0; stars--)
+        printf("*");
+    printf("%.*s", name.len, name.start);
+}
+
 static void dump_node(const struct node *n, int depth);
 
 /* Dump every node of a list chained through next, all at the same depth. */
@@ -110,8 +128,8 @@ static void dump_node(const struct node *n, int depth)
 {
     printf("%*s%s", depth * 2, "", node_name(n->kind));
     if (n->type != NULL)
-        printf(" %s", type_name(n->type));
-    if (n->tok.len > 0)
+        dump_declarator(n->type, n->tok);
+    else if (n->tok.len > 0)
         printf(" %.*s", n->tok.len, n->tok.start);
     printf("\n");
     dump_list(n->lhs, depth + 1);

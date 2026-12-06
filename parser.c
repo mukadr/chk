@@ -196,6 +196,21 @@ static void check_incdec_operand(struct parser *p, struct token op, const struct
         error_at(p, op, "lvalue required as %s operand", op.kind == TOK_INC ? "increment" : "decrement");
 }
 
+/*
+ * pointer:
+ *     '*'*
+ *
+ * Each '*' makes a pointer to the type so far, so in int **pp the type is a
+ * pointer to a pointer to int. The stars belong to the declarator, not to the
+ * type specifiers: they apply to one name only.
+ */
+static struct type *parse_pointer(struct parser *p, struct type *type)
+{
+    while (accept(p, TOK_STAR))
+        type = pointer_to(type);
+    return type;
+}
+
 static struct node *parse_expression(struct parser *p);
 static struct node *parse_assignment_expression(struct parser *p);
 
@@ -694,7 +709,7 @@ static struct node *parse_statement(struct parser *p)
 
 /*
  * declaration:
- *     type-specifiers identifier ('=' assignment-expression)? ';'
+ *     type-specifiers pointer identifier ('=' assignment-expression)? ';'
  */
 static struct node *parse_declaration(struct parser *p)
 {
@@ -702,6 +717,7 @@ static struct node *parse_declaration(struct parser *p)
 
     var = new_node(NODE_VAR);
     var->type = parse_type_specifiers(p);
+    var->type = parse_pointer(p, var->type);
     var->tok = p->tok;
     expect(p, TOK_IDENT);
     if (accept(p, TOK_ASSIGN))
@@ -740,7 +756,9 @@ static struct node *parse_compound_statement(struct parser *p)
 
 /*
  * parameter-declaration:
- *     type-specifiers identifier?
+ *     type-specifiers pointer identifier?
+ *
+ * Without a name, the stars alone form an abstract declarator: int *.
  */
 static struct node *parse_parameter_declaration(struct parser *p)
 {
@@ -748,6 +766,7 @@ static struct node *parse_parameter_declaration(struct parser *p)
 
     param = new_node(NODE_PARAM);
     param->type = parse_type_specifiers(p);
+    param->type = parse_pointer(p, param->type);
     if (p->tok.kind == TOK_IDENT) {
         param->tok = p->tok;
         advance(p);
@@ -773,9 +792,11 @@ static struct node *parse_parameter_list(struct parser *p)
 
 /*
  * external-declaration:
- *     type-specifiers identifier ';'
- *     type-specifiers identifier '(' parameter-list? ')' ';'
- *     type-specifiers identifier '(' parameter-list? ')' compound-statement
+ *     type-specifiers pointer identifier ';'
+ *     type-specifiers pointer identifier '(' parameter-list? ')' ';'
+ *     type-specifiers pointer identifier '(' parameter-list? ')' compound-statement
+ *
+ * For a function, the stars are part of the return type: int *f(void).
  */
 static struct node *parse_external_declaration(struct parser *p)
 {
@@ -784,6 +805,7 @@ static struct node *parse_external_declaration(struct parser *p)
     struct token name;
 
     type = parse_type_specifiers(p);
+    type = parse_pointer(p, type);
     name = p->tok;
     expect(p, TOK_IDENT);
     if (accept(p, TOK_LPAREN)) {

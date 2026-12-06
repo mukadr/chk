@@ -16,14 +16,17 @@ enum type_kind {
     TY_INT,
     TY_UINT,
     TY_LONG,
-    TY_ULONG
+    TY_ULONG,
+    TY_PTR
 };
 
 struct type {
     enum type_kind kind;
+    struct type *base;      /* TY_PTR: the type pointed to */
 };
 
 struct type *type_basic(enum type_kind kind);
+struct type *pointer_to(struct type *base);
 const char *type_name(const struct type *t);
 
 #endif

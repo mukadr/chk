@@ -1,0 +1,19 @@
+unit
+  var int *p
+  var int **pp
+  var void *any
+  var int *q
+  var int *r
+  func unsigned long *counter
+    param void
+  func char *name
+    param int *
+    param char **argv
+  func char *name
+    param int *id
+    param char **argv
+    block
+      var char *s
+        string "hi"
+      return
+        ident s
