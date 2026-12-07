@@ -1,0 +1,16 @@
+unit
+  typedef char T
+  var int a[(2 * 3) + 1]
+  var int b[2 * (3 + 1)]
+  var int c[(sizeof (int)) * 4]
+  var int d[(sizeof a) / (sizeof (*a))]
+  var int e[((long) 'x') << (-1)]
+  var int f[1 ? 2 : 3]
+  var int g[(1, 2)]
+  var int h[sizeof "ab" "c"]
+  var int k[n(1, (2, 3))]
+  func void fn
+    param void
+    block
+      var int T[sizeof (char)]
+      var int n[sizeof T]

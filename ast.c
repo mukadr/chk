@@ -99,16 +99,114 @@ static const char *node_name(enum node_kind kind)
     return "?";
 }
 
-/*
- * An array size. For now only a single token is printed as written; any
- * other expression prints as a '?'.
- */
-static void dump_size(const struct node *n)
+static void print_expr(const struct node *n);
+static void print_declarator(const struct type *t, struct token name);
+
+/* Is n a single token, or adjacent strings? Those never need parentheses. */
+static int is_primary(const struct node *n)
 {
-    if (n->kind == NODE_NUMBER || n->kind == NODE_IDENT || n->kind == NODE_CHAR)
-        printf("%.*s", n->tok.len, n->tok.start);
+    return n->kind == NODE_IDENT || n->kind == NODE_NUMBER || n->kind == NODE_CHAR || n->kind == NODE_STRING;
+}
+
+/*
+ * An operand of an operator, in parentheses unless it is a single token. So
+ * the printed expression shows how the tree groups: 2 * 3 + 1 prints as
+ * (2 * 3) + 1.
+ */
+static void print_operand(const struct node *n)
+{
+    if (is_primary(n)) {
+        print_expr(n);
+    } else {
+        printf("(");
+        print_expr(n);
+        printf(")");
+    }
+}
+
+/* Where a comma separates things, a comma operator needs parentheses. */
+static void print_no_comma(const struct node *n)
+{
+    if (n->kind == NODE_BINARY && n->tok.kind == TOK_COMMA)
+        print_operand(n);
     else
-        printf("?");
+        print_expr(n);
+}
+
+/* A type with no name, as in a cast or sizeof (int *). */
+static void print_type_name(const struct type *t)
+{
+    struct token none;
+
+    none.len = 0;
+    none.start = "";
+    print_declarator(t, none);
+}
+
+/* Print an expression back as C, on one line. The dump uses it for array sizes. */
+static void print_expr(const struct node *n)
+{
+    const struct node *arg;
+
+    switch (n->kind) {
+    case NODE_STRING:
+        if (n->lhs == NULL) {
+            printf("%.*s", n->tok.len, n->tok.start);
+            break;
+        }
+        for (arg = n->lhs; arg != NULL; arg = arg->next)
+            printf(arg == n->lhs ? "%.*s" : " %.*s", arg->tok.len, arg->tok.start);
+        break;
+    case NODE_UNARY:
+        printf("%.*s", n->tok.len, n->tok.start);
+        if (n->tok.kind != TOK_SIZEOF) {
+            print_operand(n->lhs);
+        } else if (n->lhs->kind == NODE_TYPE) {
+            printf(" (");
+            print_type_name(n->lhs->type);
+            printf(")");
+        } else {
+            printf(" ");
+            print_operand(n->lhs);
+        }
+        break;
+    case NODE_POSTFIX:
+        print_operand(n->lhs);
+        printf("%.*s", n->tok.len, n->tok.start);
+        break;
+    case NODE_BINARY:
+    case NODE_ASSIGN:
+        print_operand(n->lhs);
+        printf(n->tok.kind == TOK_COMMA ? "%.*s " : " %.*s ", n->tok.len, n->tok.start);
+        print_operand(n->rhs);
+        break;
+    case NODE_COND:
+        print_operand(n->lhs);
+        printf(" ? ");
+        print_operand(n->rhs);
+        printf(" : ");
+        print_operand(n->els);
+        break;
+    case NODE_CAST:
+        printf("(");
+        print_type_name(n->type);
+        printf(") ");
+        print_operand(n->lhs);
+        break;
+    case NODE_CALL:
+        print_operand(n->lhs);
+        printf("(");
+        for (arg = n->rhs; arg != NULL; arg = arg->next) {
+            if (arg != n->rhs)
+                printf(", ");
+            print_no_comma(arg);
+        }
+        printf(")");
+        break;
+    default:
+        printf("%.*s", n->tok.len, n->tok.start);
+        break;
+    }
 }
 
 /* The basic type at the bottom of a chain of pointers and arrays. */
@@ -125,11 +223,11 @@ static const struct type *basic_of(const struct type *t)
  * where a pointer points to an array) comes from the bottom of the chain up;
  * the part after it (sizes, and the ')') from the top down.
  */
-static void dump_prefix(const struct type *t)
+static void print_prefix(const struct type *t)
 {
     if (t->kind != TY_PTR && t->kind != TY_ARRAY)
         return;
-    dump_prefix(t->base);
+    print_prefix(t->base);
     if (t->kind == TY_PTR) {
         if (t->base->kind == TY_ARRAY)
             printf("(");
@@ -137,7 +235,7 @@ static void dump_prefix(const struct type *t)
     }
 }
 
-static void dump_suffix(const struct type *t)
+static void print_suffix(const struct type *t)
 {
     if (t->kind == TY_PTR) {
         if (t->base->kind == TY_ARRAY)
@@ -145,26 +243,26 @@ static void dump_suffix(const struct type *t)
     } else if (t->kind == TY_ARRAY) {
         printf("[");
         if (t->size != NULL)
-            dump_size(t->size);
+            print_no_comma(t->size);
         printf("]");
     } else {
         return;
     }
-    dump_suffix(t->base);
+    print_suffix(t->base);
 }
 
 /*
  * Print a type and a name the way C declares them: int x, int **pp, int *a[3],
  * int (*p)[3], and int * for an unnamed parameter.
  */
-static void dump_declarator(const struct type *t, struct token name)
+static void print_declarator(const struct type *t, struct token name)
 {
-    printf(" %s", type_name(basic_of(t)));
+    printf("%s", type_name(basic_of(t)));
     if (t != basic_of(t) || name.len > 0)
         printf(" ");
-    dump_prefix(t);
+    print_prefix(t);
     printf("%.*s", name.len, name.start);
-    dump_suffix(t);
+    print_suffix(t);
 }
 
 static void dump_node(const struct node *n, int depth);
@@ -183,10 +281,12 @@ static void dump_list(const struct node *n, int depth)
 static void dump_node(const struct node *n, int depth)
 {
     printf("%*s%s", depth * 2, "", node_name(n->kind));
-    if (n->type != NULL)
-        dump_declarator(n->type, n->tok);
-    else if (n->tok.len > 0)
+    if (n->type != NULL) {
+        printf(" ");
+        print_declarator(n->type, n->tok);
+    } else if (n->tok.len > 0) {
         printf(" %.*s", n->tok.len, n->tok.start);
+    }
     printf("\n");
     dump_list(n->lhs, depth + 1);
     dump_list(n->rhs, depth + 1);
