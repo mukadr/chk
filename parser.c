@@ -391,15 +391,19 @@ static struct node *parse_argument_list(struct parser *p)
 }
 
 /*
- * postfix-expression:
- *     primary-expression ('(' argument-list? ')' | '++' | '--')*
+ * postfix-operators:
+ *     ('(' argument-list? ')' | '++' | '--')*
+ *
+ * Applies the postfix operators that follow the operand n, which the caller
+ * has already parsed. It is split out of parse_postfix_expression for a caller
+ * that must consume a '(' before it knows whether a parenthesized expression
+ * or a type follows, as in sizeof (x)++ and sizeof (int).
  */
-static struct node *parse_postfix_expression(struct parser *p)
+static struct node *parse_postfix_operators(struct parser *p, struct node *n)
 {
-    struct node *n, *call;
+    struct node *call;
     struct token op;
 
-    n = parse_primary_expression(p);
     for (;;) {
         if (accept(p, TOK_LPAREN)) {
             call = new_node(NODE_CALL);
@@ -416,6 +420,15 @@ static struct node *parse_postfix_expression(struct parser *p)
             return n;
         }
     }
+}
+
+/*
+ * postfix-expression:
+ *     primary-expression postfix-operators
+ */
+static struct node *parse_postfix_expression(struct parser *p)
+{
+    return parse_postfix_operators(p, parse_primary_expression(p));
 }
 
 /*
