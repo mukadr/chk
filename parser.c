@@ -909,7 +909,9 @@ static struct node *parse_compound_statement(struct parser *p)
  * parameter-declaration:
  *     type-specifiers pointer identifier?
  *
- * Without a name, the stars alone form an abstract declarator: int *.
+ * Without a name, the stars alone form an abstract declarator: int *. A name
+ * is declared at once, in the parameter scope, so in f(T T, T y) the second
+ * parameter's T is no longer a type.
  */
 static struct node *parse_parameter_declaration(struct parser *p)
 {
@@ -921,6 +923,7 @@ static struct node *parse_parameter_declaration(struct parser *p)
     if (p->tok.kind == TOK_IDENT) {
         param->tok = p->tok;
         advance(p);
+        declare(p, param);
     }
     return param;
 }
@@ -951,11 +954,16 @@ static struct node *parse_parameter_list(struct parser *p)
  * For a function, the stars are part of the return type: int *f(void). A
  * function declarator stands alone for now; int x, f(void); comes later.
  * Returns a list of var nodes, or a single func or typedef node.
+ *
+ * The parameters have a scope of their own. It opens at '(', after the
+ * function's name has been declared, and closes after the body, or at the ';'
+ * of a prototype.
  */
 static struct node *parse_external_declaration(struct parser *p)
 {
     struct node *first, *last;
     struct type *base;
+    struct symbol *outer;   /* the symbols visible before the parameters */
 
     if (p->tok.kind == TOK_TYPEDEF)
         return parse_typedef_declaration(p);
@@ -963,11 +971,13 @@ static struct node *parse_external_declaration(struct parser *p)
     first = parse_declarator(p, NODE_VAR, base);
     if (accept(p, TOK_LPAREN)) {
         first->kind = NODE_FUNC;    /* the declarator names a function, not a var */
+        outer = p->symbols;
         if (p->tok.kind != TOK_RPAREN)
             first->lhs = parse_parameter_list(p);
         expect(p, TOK_RPAREN);
         if (!accept(p, TOK_SEMI))
             first->rhs = parse_compound_statement(p);
+        p->symbols = outer;
         return first;
     }
     last = first;

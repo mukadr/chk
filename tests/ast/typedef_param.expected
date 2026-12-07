@@ -1,0 +1,19 @@
+unit
+  typedef int T
+  func void f
+    param int T
+    block
+      expr
+        assign =
+          ident T
+          number 1
+      expr
+        binary *
+          ident T
+          ident T
+  func void g
+    param char *T
+  func int h
+    param int x
+    block
+      var int y
