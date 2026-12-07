@@ -364,6 +364,7 @@ static struct type *parse_function_suffix(struct parser *p, struct type *type)
 /* Must a declarator have a name, or may it have none? */
 enum name_rule {
     NAME_REQUIRED,  /* a var or typedef: int *p */
+    NAME_OPTIONAL,  /* a parameter: int *p or int * */
     NAME_NONE       /* an abstract declarator, in a type name: int * */
 };
 
@@ -380,8 +381,9 @@ enum name_rule {
  *
  * Returns the type of the declared name, built on base, and stores the name
  * in *name. With NAME_NONE the declarator is abstract: it has no name, and
- * *name is left alone. The stars apply to base first and the suffixes after
- * them, so int *a[3] is an array of 3 pointers.
+ * *name is left alone. With NAME_OPTIONAL it may be either. The stars apply
+ * to base first and the suffixes after them, so int *a[3] is an array of 3
+ * pointers.
  *
  * Parentheses turn that order around: in int (*p)[3], the [3] after the ')'
  * applies before the star inside, so p is a pointer to an array, and in
@@ -392,7 +394,9 @@ enum name_rule {
  *
  * Without a name, a '(' may start either a nested declarator or a parameter
  * list. The token after it decides: a type or a ')' starts a parameter list,
- * so int (*) is a pointer, while int (int) and int () are functions.
+ * so int (*) is a pointer, while int (int) and int () are functions. Where a
+ * name is optional, a typedef name after the '(' is a type, as C89 says: in
+ * f(int (T)), the parameter is a function taking a T, not an int named T.
  */
 static struct type *parse_declarator_type(struct parser *p, struct type *base, struct token *name,
                                          enum name_rule rule)
@@ -402,13 +406,13 @@ static struct type *parse_declarator_type(struct parser *p, struct type *base, s
 
     outer = parse_pointer(p, base);
     if (!accept(p, TOK_LPAREN)) {
-        if (rule == NAME_REQUIRED) {
+        if (rule == NAME_REQUIRED || (rule == NAME_OPTIONAL && p->tok.kind == TOK_IDENT)) {
             *name = p->tok;
             expect(p, TOK_IDENT);
         }
         return parse_declarator_suffixes(p, outer);
     }
-    if (rule == NAME_NONE && (is_type_start(p) || p->tok.kind == TOK_RPAREN))
+    if (rule != NAME_REQUIRED && (is_type_start(p) || p->tok.kind == TOK_RPAREN))
         return parse_function_suffix(p, outer);
     inner = parse_declarator_type(p, &placeholder, name, rule);
     expect(p, TOK_RPAREN);
@@ -1156,10 +1160,11 @@ static struct node *parse_compound_statement(struct parser *p)
 
 /*
  * parameter-declaration:
- *     type-specifiers pointer identifier?
+ *     type-specifiers declarator
+ *     type-specifiers abstract-declarator
  *
- * Without a name, the stars alone form an abstract declarator: int *. A name
- * is declared at once, in the parameter scope, so in f(T T, T y) the second
+ * A parameter may have a name or not: char *argv[] or char *[]. A name is
+ * declared at once, in the parameter scope, so in f(T T, T y) the second
  * parameter's T is no longer a type.
  */
 static struct node *parse_parameter_declaration(struct parser *p)
@@ -1167,13 +1172,9 @@ static struct node *parse_parameter_declaration(struct parser *p)
     struct node *param;
 
     param = new_node(NODE_PARAM);
-    param->type = parse_type_specifiers(p);
-    param->type = parse_pointer(p, param->type);
-    if (p->tok.kind == TOK_IDENT) {
-        param->tok = p->tok;
-        advance(p);
+    param->type = parse_declarator_type(p, parse_type_specifiers(p), &param->tok, NAME_OPTIONAL);
+    if (param->tok.len > 0)
         declare(p, param);
-    }
     return param;
 }
 

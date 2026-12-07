@@ -1,0 +1,34 @@
+unit
+  typedef int T
+  func int main
+    param int argc
+    param char *argv[]
+  func void sort
+    param int *base
+    param int n
+    param int (*cmp)(int, int)
+  func void grid
+    param int m[][3]
+    param int [3]
+  func void apply
+    param void (*)(int)
+    param int (*)[2]
+  func void g
+    param int x
+  func void h
+    param int (int)
+  func void k
+    param int (*f)(int T)
+    param int y
+  func int main
+    param int argc
+    param char *argv[]
+    block
+      return
+        index
+          index
+            ident argv
+            binary -
+              ident argc
+              number 1
+          number 0
