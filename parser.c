@@ -345,6 +345,7 @@ static struct node *parse_type_name(struct parser *p)
 static struct node *parse_expression(struct parser *p);
 static struct node *parse_assignment_expression(struct parser *p);
 static struct node *parse_sizeof_operand(struct parser *p);
+static struct node *parse_cast_expression(struct parser *p);
 
 /*
  * string:
@@ -457,30 +458,36 @@ static struct node *parse_postfix_expression(struct parser *p)
 /*
  * unary-expression:
  *     postfix-expression
- *     ('++' | '--' | '&') unary-expression
- *     ('*' | '-' | '+' | '!' | '~') unary-expression
+ *     ('++' | '--') unary-expression
+ *     ('&' | '*' | '-' | '+' | '!' | '~') cast-expression
  *     'sizeof' sizeof-operand
  *
  * A '*' here is a dereference and a '&' takes an address: at the start of an
  * operand neither can be the binary operator, which needs an operand before it.
  * sizeof is a unary operator like the others, though it is spelled as a
  * keyword: sizeof x + 1 is (sizeof x) + 1.
+ *
+ * Most prefix operators take a cast-expression, so -(int) x is fine. ++ and --
+ * take only a unary-expression: a cast is never an lvalue anyway.
  */
 static struct node *parse_unary_expression(struct parser *p)
 {
     struct node *n;
     struct token op;
 
-    if (accept(p, TOK_INC) || accept(p, TOK_DEC) || accept(p, TOK_AMP)) {
+    if (accept(p, TOK_INC) || accept(p, TOK_DEC)) {
         op = p->prev;
         n = parse_unary_expression(p);
         check_lvalue_operand(p, op, n);
         return new_op(NODE_UNARY, op, n, NULL);
     }
-    if (accept(p, TOK_STAR) || accept(p, TOK_MINUS) || accept(p, TOK_PLUS) || accept(p, TOK_BANG) ||
-        accept(p, TOK_TILDE)) {
+    if (accept(p, TOK_AMP) || accept(p, TOK_STAR) || accept(p, TOK_MINUS) || accept(p, TOK_PLUS) ||
+        accept(p, TOK_BANG) || accept(p, TOK_TILDE)) {
         op = p->prev;
-        return new_op(NODE_UNARY, op, parse_unary_expression(p), NULL);
+        n = parse_cast_expression(p);
+        if (op.kind == TOK_AMP)
+            check_lvalue_operand(p, op, n);
+        return new_op(NODE_UNARY, op, n, NULL);
     }
     if (accept(p, TOK_SIZEOF)) {
         op = p->prev;

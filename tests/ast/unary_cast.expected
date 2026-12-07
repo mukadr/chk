@@ -1,0 +1,38 @@
+unit
+  func int main
+    param void
+    block
+      var int x
+      var char *p
+      expr
+        assign =
+          ident x
+          unary -
+            cast int
+              ident x
+      expr
+        assign =
+          ident x
+          unary !
+            cast char
+              ident x
+      expr
+        assign =
+          ident x
+          binary *
+            unary ~
+              cast long
+                ident x
+            number 2
+      expr
+        assign =
+          ident x
+          unary *
+            cast int *
+              ident p
+      return
+        unary +
+          cast int
+            unary -
+              cast char
+                ident x
