@@ -37,6 +37,7 @@
  *     binary  tok: the operator; lhs, rhs: the operands
  *     assign  tok: '=' or a compound operator such as '+='; lhs: the target; rhs: the value
  *     call    lhs: the function; rhs: arguments
+ *     index   lhs: the array (or pointer); rhs: the index
  *     cond    lhs: the condition; rhs: the "then" value; els: the "else" value
  *     cast    type: the type cast to; lhs: the operand
  */
@@ -58,6 +59,7 @@ enum node_kind {
     NODE_FUNC,
     NODE_IDENT,
     NODE_IF,
+    NODE_INDEX,
     NODE_NUMBER,
     NODE_PARAM,
     NODE_POSTFIX,

@@ -1,0 +1,68 @@
+unit
+  var int a[10]
+  var int m[2][3]
+  var int *p
+  func int f
+    param void
+  func int main
+    param void
+    block
+      var int i
+      expr
+        assign =
+          index
+            ident a
+            number 0
+          number 1
+      expr
+        assign =
+          index
+            index
+              ident m
+              number 1
+            number 2
+          index
+            ident a
+            binary +
+              ident i
+              number 1
+      expr
+        postfix ++
+          index
+            ident p
+            ident i
+      expr
+        assign =
+          ident i
+          binary +
+            unary *
+              ident a
+            unary -
+              index
+                ident a
+                number 0
+      expr
+        assign =
+          ident i
+          index
+            call
+              ident f
+            index
+              ident a
+              number 1
+      expr
+        assign =
+          ident i
+          index
+            ident a
+            binary ,
+              ident i
+              number 0
+      return
+        binary !=
+          unary &
+            index
+              ident a
+              number 1
+          ident p
+  var int b[sizeof (a[0])]

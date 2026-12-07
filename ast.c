@@ -73,6 +73,8 @@ static const char *node_name(enum node_kind kind)
         return "ident";
     case NODE_IF:
         return "if";
+    case NODE_INDEX:
+        return "index";
     case NODE_NUMBER:
         return "number";
     case NODE_PARAM:
@@ -192,6 +194,12 @@ static void print_expr(const struct node *n)
         print_type_name(n->type);
         printf(") ");
         print_operand(n->lhs);
+        break;
+    case NODE_INDEX:
+        print_operand(n->lhs);
+        printf("[");
+        print_expr(n->rhs);
+        printf("]");
         break;
     case NODE_CALL:
         print_operand(n->lhs);

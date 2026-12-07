@@ -258,12 +258,13 @@ static struct type *parse_type_specifiers(struct parser *p)
 }
 
 /*
- * An lvalue names an object, so it can be assigned to: a name, or *p, the
- * object p points to. Parentheses make no node, so (x) and (*p) are lvalues too.
+ * An lvalue names an object, so it can be assigned to: a name, *p, the object
+ * p points to, or a[i], an element. Parentheses make no node, so (x) and (*p)
+ * are lvalues too.
  */
 static int is_lvalue(const struct node *n)
 {
-    return n->kind == NODE_IDENT || (n->kind == NODE_UNARY && n->tok.kind == TOK_STAR);
+    return n->kind == NODE_IDENT || n->kind == NODE_INDEX || (n->kind == NODE_UNARY && n->tok.kind == TOK_STAR);
 }
 
 /*
@@ -447,7 +448,11 @@ static struct node *parse_argument_list(struct parser *p)
 
 /*
  * postfix-operators:
- *     ('(' argument-list? ')' | '++' | '--')*
+ *     ('[' expression ']' | '(' argument-list? ')' | '++' | '--')*
+ *
+ * The brackets enclose the index, so it may be any expression, commas and
+ * all. a[i][j] indexes a[i]: like the others, these operators apply left to
+ * right.
  *
  * Applies the postfix operators that follow the operand n, which the caller
  * has already parsed. It is split out of parse_postfix_expression for a caller
@@ -456,11 +461,17 @@ static struct node *parse_argument_list(struct parser *p)
  */
 static struct node *parse_postfix_operators(struct parser *p, struct node *n)
 {
-    struct node *call;
+    struct node *call, *sub;
     struct token op;
 
     for (;;) {
-        if (accept(p, TOK_LPAREN)) {
+        if (accept(p, TOK_LBRACKET)) {
+            sub = new_node(NODE_INDEX);
+            sub->lhs = n;
+            sub->rhs = parse_expression(p);
+            expect(p, TOK_RBRACKET);
+            n = sub;
+        } else if (accept(p, TOK_LPAREN)) {
             call = new_node(NODE_CALL);
             call->lhs = n;
             if (p->tok.kind != TOK_RPAREN)
