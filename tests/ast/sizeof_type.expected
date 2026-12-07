@@ -1,0 +1,44 @@
+unit
+  typedef unsigned long T
+  func int main
+    param void
+    block
+      var int x
+      expr
+        assign =
+          ident x
+          unary sizeof
+            type int
+      expr
+        assign =
+          ident x
+          unary sizeof
+            type char **
+      expr
+        assign =
+          ident x
+          unary sizeof
+            type unsigned long
+      expr
+        assign =
+          ident x
+          binary +
+            unary sizeof
+              type unsigned long *
+            number 1
+      expr
+        assign =
+          ident x
+          unary sizeof
+            postfix ++
+              ident x
+      return
+        ident x
+  func void f
+    param int T
+    block
+      expr
+        assign =
+          ident T
+          unary sizeof
+            ident T

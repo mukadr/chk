@@ -163,10 +163,16 @@ static int is_type_specifier(struct parser *p)
     return specifier_weight(p->tok.kind) != 0;
 }
 
+/* Does the current token start a type: a type specifier or a typedef name? */
+static int is_type_start(struct parser *p)
+{
+    return is_type_specifier(p) || typedef_type(p) != NULL;
+}
+
 /* Does the current token start a declaration rather than a statement? */
 static int is_declaration_start(struct parser *p)
 {
-    return p->tok.kind == TOK_TYPEDEF || is_type_specifier(p) || typedef_type(p) != NULL;
+    return p->tok.kind == TOK_TYPEDEF || is_type_start(p);
 }
 
 /* The type a set of specifiers names, or NULL if C89 doesn't allow that set. */
@@ -320,8 +326,25 @@ static struct node *parse_declarator(struct parser *p, enum node_kind kind, stru
     return n;
 }
 
+/*
+ * type-name:
+ *     type-specifiers pointer
+ *
+ * A type with no name to declare, as in sizeof (int *): the stars alone form
+ * an abstract declarator. The result is a type node.
+ */
+static struct node *parse_type_name(struct parser *p)
+{
+    struct node *n;
+
+    n = new_node(NODE_TYPE);
+    n->type = parse_pointer(p, parse_type_specifiers(p));
+    return n;
+}
+
 static struct node *parse_expression(struct parser *p);
 static struct node *parse_assignment_expression(struct parser *p);
+static struct node *parse_sizeof_operand(struct parser *p);
 
 /*
  * string:
@@ -436,7 +459,7 @@ static struct node *parse_postfix_expression(struct parser *p)
  *     postfix-expression
  *     ('++' | '--' | '&') unary-expression
  *     ('*' | '-' | '+' | '!' | '~') unary-expression
- *     'sizeof' unary-expression
+ *     'sizeof' sizeof-operand
  *
  * A '*' here is a dereference and a '&' takes an address: at the start of an
  * operand neither can be the binary operator, which needs an operand before it.
@@ -455,11 +478,45 @@ static struct node *parse_unary_expression(struct parser *p)
         return new_op(NODE_UNARY, op, n, NULL);
     }
     if (accept(p, TOK_STAR) || accept(p, TOK_MINUS) || accept(p, TOK_PLUS) || accept(p, TOK_BANG) ||
-        accept(p, TOK_TILDE) || accept(p, TOK_SIZEOF)) {
+        accept(p, TOK_TILDE)) {
         op = p->prev;
         return new_op(NODE_UNARY, op, parse_unary_expression(p), NULL);
     }
+    if (accept(p, TOK_SIZEOF)) {
+        op = p->prev;
+        return new_op(NODE_UNARY, op, parse_sizeof_operand(p), NULL);
+    }
     return parse_postfix_expression(p);
+}
+
+/*
+ * sizeof-operand:
+ *     '(' type-name ')'
+ *     unary-expression
+ *
+ * Both may start with '(', and one token of lookahead can't see past it. So
+ * the '(' is consumed first, and the token after it decides: a type starts a
+ * type-name, anything else a parenthesized expression. That expression is
+ * only the start of the operand, and postfix operators may follow it:
+ * sizeof (x)++ is sizeof ((x)++).
+ */
+static struct node *parse_sizeof_operand(struct parser *p)
+{
+    struct node *n;
+
+    if (!accept(p, TOK_LPAREN)) {
+        if (is_type_start(p))
+            error(p, "a type after sizeof must be in parentheses");
+        return parse_unary_expression(p);
+    }
+    if (is_type_start(p)) {
+        n = parse_type_name(p);
+        expect(p, TOK_RPAREN);
+        return n;
+    }
+    n = parse_expression(p);
+    expect(p, TOK_RPAREN);
+    return parse_postfix_operators(p, n);
 }
 
 /*

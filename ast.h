@@ -16,6 +16,7 @@
  *     func    type, tok: the name; lhs: parameters; rhs: block, or NULL for a prototype
  *     param   type, tok: the name, or len 0 if unnamed
  *     typedef type: the type the name stands for; tok: the name
+ *     type    type: the type a type-name names, e.g. in sizeof (int *)
  *     block   lhs: declarations, then statements
  *     empty   (the statement ';')
  *     expr    lhs: the expression (an expression statement)
@@ -31,7 +32,7 @@
  *     char    tok: the character constant, as written, quotes included
  *     string  tok: the string literal, as written, quotes included;
  *             or, for adjacent literals, no tok and lhs: the pieces, each a string
- *     unary   tok: the operator; lhs: the operand
+ *     unary   tok: the operator; lhs: the operand, which for sizeof may be a type node
  *     postfix tok: '++' or '--'; lhs: the operand
  *     binary  tok: the operator; lhs, rhs: the operands
  *     assign  tok: '=' or a compound operator such as '+='; lhs: the target; rhs: the value
@@ -60,6 +61,7 @@ enum node_kind {
     NODE_POSTFIX,
     NODE_RETURN,
     NODE_STRING,
+    NODE_TYPE,
     NODE_TYPEDEF,
     NODE_UNARY,
     NODE_UNIT,
@@ -69,7 +71,7 @@ enum node_kind {
 
 struct node {
     enum node_kind kind;
-    struct type *type;  /* var, func, param, typedef; NULL for the rest */
+    struct type *type;  /* var, func, param, typedef, type; NULL for the rest */
     struct token tok;   /* name, number or operator */
     struct node *lhs;
     struct node *rhs;
