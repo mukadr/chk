@@ -308,6 +308,7 @@ static struct type *parse_pointer(struct parser *p, struct type *type)
 
 static struct node *parse_conditional_expression(struct parser *p);
 static struct node *parse_parameter_list(struct parser *p);
+static struct type *parse_function_suffix(struct parser *p, struct type *type);
 
 /*
  * declarator-suffixes:
@@ -321,15 +322,10 @@ static struct node *parse_parameter_list(struct parser *p);
  * wraps the type the suffixes after it have built, which the recursion does
  * on its way back. Whether a size is really constant is for the semantic
  * phase to check.
- *
- * A parameter list is a scope of its own: the names declared in it are
- * forgotten at its ')'. A function definition declares them again for its
- * body.
  */
 static struct type *parse_declarator_suffixes(struct parser *p, struct type *type)
 {
-    struct node *size = NULL, *params = NULL;
-    struct symbol *outer;   /* the symbols visible before the parameters */
+    struct node *size = NULL;
 
     if (accept(p, TOK_LBRACKET)) {
         if (p->tok.kind != TOK_RBRACKET)
@@ -337,16 +333,39 @@ static struct type *parse_declarator_suffixes(struct parser *p, struct type *typ
         expect(p, TOK_RBRACKET);
         return array_of(parse_declarator_suffixes(p, type), size);
     }
-    if (accept(p, TOK_LPAREN)) {
-        outer = p->symbols;
-        if (p->tok.kind != TOK_RPAREN)
-            params = parse_parameter_list(p);
-        expect(p, TOK_RPAREN);
-        p->symbols = outer;
-        return func_returning(parse_declarator_suffixes(p, type), params);
-    }
+    if (accept(p, TOK_LPAREN))
+        return parse_function_suffix(p, type);
     return type;
 }
+
+/*
+ * The rest of a function suffix, after its '(': parameter-list? ')', and then
+ * the suffixes that follow it. It is split out for an abstract declarator,
+ * which must consume a '(' before it knows whether a parameter list or a
+ * nested declarator follows.
+ *
+ * A parameter list is a scope of its own: the names declared in it are
+ * forgotten at its ')'. A function definition declares them again for its
+ * body.
+ */
+static struct type *parse_function_suffix(struct parser *p, struct type *type)
+{
+    struct node *params = NULL;
+    struct symbol *outer;   /* the symbols visible before the parameters */
+
+    outer = p->symbols;
+    if (p->tok.kind != TOK_RPAREN)
+        params = parse_parameter_list(p);
+    expect(p, TOK_RPAREN);
+    p->symbols = outer;
+    return func_returning(parse_declarator_suffixes(p, type), params);
+}
+
+/* Must a declarator have a name, or may it have none? */
+enum name_rule {
+    NAME_REQUIRED,  /* a var or typedef: int *p */
+    NAME_NONE       /* an abstract declarator, in a type name: int * */
+};
 
 /*
  * declarator:
@@ -356,9 +375,13 @@ static struct type *parse_declarator_suffixes(struct parser *p, struct type *typ
  *     identifier declarator-suffixes
  *     '(' declarator ')' declarator-suffixes
  *
+ * abstract-declarator:
+ *     pointer ('(' abstract-declarator ')')? declarator-suffixes
+ *
  * Returns the type of the declared name, built on base, and stores the name
- * in *name. The stars apply to base first and the suffixes after them, so
- * int *a[3] is an array of 3 pointers.
+ * in *name. With NAME_NONE the declarator is abstract: it has no name, and
+ * *name is left alone. The stars apply to base first and the suffixes after
+ * them, so int *a[3] is an array of 3 pointers.
  *
  * Parentheses turn that order around: in int (*p)[3], the [3] after the ')'
  * applies before the star inside, so p is a pointer to an array, and in
@@ -366,19 +389,28 @@ static struct type *parse_declarator_suffixes(struct parser *p, struct type *typ
  * before the suffixes are known. So it is read on top of a placeholder, and
  * once the suffixes have been read, the type they built takes the
  * placeholder's place in the inner chain.
+ *
+ * Without a name, a '(' may start either a nested declarator or a parameter
+ * list. The token after it decides: a type or a ')' starts a parameter list,
+ * so int (*) is a pointer, while int (int) and int () are functions.
  */
-static struct type *parse_declarator_type(struct parser *p, struct type *base, struct token *name)
+static struct type *parse_declarator_type(struct parser *p, struct type *base, struct token *name,
+                                         enum name_rule rule)
 {
     struct type placeholder;
     struct type *outer, *inner, *t;
 
     outer = parse_pointer(p, base);
     if (!accept(p, TOK_LPAREN)) {
-        *name = p->tok;
-        expect(p, TOK_IDENT);
+        if (rule == NAME_REQUIRED) {
+            *name = p->tok;
+            expect(p, TOK_IDENT);
+        }
         return parse_declarator_suffixes(p, outer);
     }
-    inner = parse_declarator_type(p, &placeholder, name);
+    if (rule == NAME_NONE && (is_type_start(p) || p->tok.kind == TOK_RPAREN))
+        return parse_function_suffix(p, outer);
+    inner = parse_declarator_type(p, &placeholder, name, rule);
     expect(p, TOK_RPAREN);
     outer = parse_declarator_suffixes(p, outer);
     if (inner == &placeholder)      /* nothing inside but the name: int (x) */
@@ -404,7 +436,7 @@ static struct node *parse_declarator(struct parser *p, enum node_kind kind, stru
     struct node *n;
 
     n = new_node(kind);
-    n->type = parse_declarator_type(p, base, &n->tok);
+    n->type = parse_declarator_type(p, base, &n->tok, NAME_REQUIRED);
     declare(p, n);
     if (kind == NODE_VAR && n->type->kind == TY_FUNC) {
         n->kind = NODE_FUNC;
@@ -416,17 +448,17 @@ static struct node *parse_declarator(struct parser *p, enum node_kind kind, stru
 
 /*
  * type-name:
- *     type-specifiers pointer
+ *     type-specifiers abstract-declarator
  *
- * A type with no name to declare, as in sizeof (int *): the stars alone form
- * an abstract declarator. The result is a type node.
+ * A type with no name to declare, as in sizeof (int *) or (int (*)[3]) p.
+ * The result is a type node.
  */
 static struct node *parse_type_name(struct parser *p)
 {
     struct node *n;
 
     n = new_node(NODE_TYPE);
-    n->type = parse_pointer(p, parse_type_specifiers(p));
+    n->type = parse_declarator_type(p, parse_type_specifiers(p), NULL, NAME_NONE);
     return n;
 }
 

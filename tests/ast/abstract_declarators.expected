@@ -1,0 +1,52 @@
+unit
+  typedef int T
+  var int (*fp)(void)
+  var char *names[2]
+  func int main
+    param void
+    block
+      var int x
+      expr
+        assign =
+          ident x
+          unary sizeof
+            type int [3]
+      expr
+        assign =
+          ident x
+          unary sizeof
+            type int *[3]
+      expr
+        assign =
+          ident x
+          unary sizeof
+            type int (*)[3]
+      expr
+        assign =
+          ident fp
+          cast int (*)(void)
+            number 0
+      expr
+        assign =
+          ident x
+          binary +
+            unary sizeof
+              type char *(*)[2]
+            unary sizeof
+              type int (*)()
+      expr
+        assign =
+          ident x
+          unary sizeof
+            type int (int)
+      expr
+        assign =
+          ident x
+          unary sizeof
+            type int ()
+      return
+        cast int
+          cast char *(*)[2]
+            unary &
+              ident names
+  var int a[sizeof (int (*)(char, int *))]
