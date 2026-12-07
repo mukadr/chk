@@ -59,6 +59,14 @@ steps once we start it; the steps sketched below are a starting point, not a con
   - the prefix operators except `++`/`--` take a cast as operand: `-(int) x`
   - with one token of lookahead, the `(` is consumed before the next token tells a type from an
     expression, so the postfix operators got a function of their own (step 50a)
+- **Phase 12, steps 52a–57: arrays and full declarators.** One declarator function for
+  variables, typedefs, type names and parameters (see "Declarator design" below).
+  - array declarators, with sizes printed back as C in the dump; subscripts `a[i]`, an lvalue
+  - parenthesized declarators, `int (*p)[3]`, read on top of a placeholder type
+  - function declarators anywhere, as a `TY_FUNC` type: `int (*fp)(void)`, `int x, f(void);`,
+    prototypes in a block
+  - abstract declarators in type names, `(int (*)(void)) 0`, and full declarators for parameters,
+    `char *argv[]`
 
 ## AST design
 
@@ -125,14 +133,9 @@ Rules the table has to follow:
 - Look names up from the innermost scope outwards.
 - Register a name as soon as its declarator has been parsed, not at the `;`.
 
-## Planned
+## Declarator design
 
-The order of the phases below is still open.
-
-### Arrays and full declarators
-
-So far a declarator is `'*'* identifier`, and a function can only be declared at file scope, one
-per declaration. C89's declarators nest:
+C89's declarators nest:
 
 ```
 declarator:
@@ -142,6 +145,8 @@ direct-declarator:
     '(' declarator ')'
     direct-declarator '[' constant-expression? ']'
     direct-declarator '(' parameter-list? ')'
+abstract-declarator:
+    pointer ('(' abstract-declarator ')')? declarator-suffixes
 ```
 
 Design:
@@ -151,26 +156,25 @@ Design:
   a constant is semantic work. `type.h` only needs `struct node` declared.
 - **A declarator is read inside out.** In `int (*p)[3]`, the `[3]` after the `)` applies first and
   the `*` inside last: p is a pointer to an array of 3 ints. The parser reads the inner declarator
-  against a placeholder type, then the suffixes after the `)`, and finally fills the placeholder in
-  with the type the suffixes built. This needs no backtracking and keeps one token of lookahead.
-- **One declarator function serves every use**, told whether the name is required (variables,
-  typedefs), forbidden (type names: `int (*)[3]`), or optional (parameters). Without a name, a `(`
-  followed by a type or a `)` starts a parameter list, not a nested declarator: `int (int)` is a
-  function type, `int (*)` a pointer.
+  against a placeholder type, then the suffixes after the `)`, and finally points the link that held
+  the placeholder at the type the suffixes built. This needs no backtracking and keeps one token of
+  lookahead.
+- **One declarator function serves every use** (`parse_declarator_type`), told whether the name is
+  required (variables, typedefs), forbidden (type names: `int (*)[3]`), or optional (parameters).
+  Without a name, a `(` followed by a type or a `)` starts a parameter list, not a nested
+  declarator: `int (int)` is a function type, `int (*)` a pointer.
 - **The dump keeps spelling types the C way**, inside out: `var int (*p)[3]`,
-  `param char *argv[]`.
+  `param char *argv[]`. Array sizes are printed back as C, with parentheses around every operand
+  that is not a single token.
+- **A declarator of function type makes a `func` node**, wherever it appears. The node keeps the
+  return type and the parameters, so its dump line reads as the return type declared with the
+  function's name: `func int (*k)(int)` is a function k returning a pointer to a function.
+- **A parameter list is a scope** that closes at its `)`. A function definition declares the
+  parameters again for its body.
 
-Sketched steps:
+## Planned
 
-1. Array declarators: `int a[10];`, `int m[2][3];`, `int a[];`. The size is a constant-expression,
-   which the dump prints back as C.
-2. Subscripts: `a[i]` is a postfix operator, an `index` node, and an lvalue.
-3. Parenthesized declarators: `int (*p)[3];` needs the placeholder; the dump prints the parentheses.
-4. Function declarators anywhere: a `TY_FUNC` type with a return type and parameters. This brings
-   `int (*fp)(int);`, `int x, f(void);` and prototypes inside a block. A file-scope declarator of
-   function type followed by `{` is a definition.
-5. Abstract declarators in type names: `sizeof (int [3])`, `(int (*)(void)) 0`.
-6. Full declarators for parameters: `char *argv[]`, `int (*cmp)(int, int)`, unnamed `int [3]`.
+The order of the phases below is still open.
 
 ### Later
 
