@@ -1,0 +1,38 @@
+unit
+  typedef int T
+  var int (*fp)(void)
+  var int x
+  func int f
+    param int a
+  func int *g
+    param void
+  var int (*fps[2])(int, char *)
+  func int (*h)[3]
+    param int n
+  func int (*k)(int)
+    param void
+  var void (*cb)(int T)
+  var int y
+  typedef int F(int)
+  var int (*pf)(int)
+  func int ff
+    param int
+  func int main
+    param void
+    block
+      func int local
+        param int
+      var int z
+      var int (*p)(void)
+      expr
+        assign =
+          ident p
+          ident fp
+      return
+        binary +
+          call
+            unary *
+              ident p
+          call
+            ident local
+            ident z

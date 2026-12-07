@@ -42,10 +42,20 @@ struct type *array_of(struct type *base, struct node *size)
     return t;
 }
 
+/* A function returning base, with the given parameters. */
+struct type *func_returning(struct type *base, struct node *params)
+{
+    struct type *t;
+
+    t = derived(TY_FUNC, base);
+    t->params = params;
+    return t;
+}
+
 /*
  * The canonical spelling of a basic type: long unsigned int and unsigned long
- * both print as "unsigned long". The dump spells pointers and arrays itself,
- * the way C declares them.
+ * both print as "unsigned long". The dump spells pointers, arrays and
+ * functions itself, the way C declares them.
  */
 const char *type_name(const struct type *t)
 {
@@ -74,6 +84,8 @@ const char *type_name(const struct type *t)
         return "pointer";
     case TY_ARRAY:
         return "array";
+    case TY_FUNC:
+        return "function";
     }
     return "?";
 }

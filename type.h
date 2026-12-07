@@ -6,7 +6,7 @@
  * char, signed char and unsigned char are three different types in C.
  */
 
-struct node;    /* an array's size is an expression, see ast.h */
+struct node;    /* an array's size and a function's parameters are nodes, see ast.h */
 
 enum type_kind {
     TY_VOID,
@@ -20,18 +20,22 @@ enum type_kind {
     TY_LONG,
     TY_ULONG,
     TY_PTR,
-    TY_ARRAY
+    TY_ARRAY,
+    TY_FUNC
 };
 
 struct type {
     enum type_kind kind;
-    struct type *base;      /* TY_PTR: the type pointed to; TY_ARRAY: the element type */
+    struct type *base;      /* TY_PTR: the type pointed to; TY_ARRAY: the element type;
+                               TY_FUNC: the return type */
     struct node *size;      /* TY_ARRAY: the size expression, or NULL for [] */
+    struct node *params;    /* TY_FUNC: a list of param nodes, or NULL for () */
 };
 
 struct type *type_basic(enum type_kind kind);
 struct type *pointer_to(struct type *base);
 struct type *array_of(struct type *base, struct node *size);
+struct type *func_returning(struct type *base, struct node *params);
 const char *type_name(const struct type *t);
 
 #endif

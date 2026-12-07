@@ -307,29 +307,45 @@ static struct type *parse_pointer(struct parser *p, struct type *type)
 }
 
 static struct node *parse_conditional_expression(struct parser *p);
+static struct node *parse_parameter_list(struct parser *p);
 
 /*
- * array-suffixes:
- *     ('[' constant-expression? ']')*
+ * declarator-suffixes:
+ *     ('[' constant-expression? ']' | '(' parameter-list? ')')*
  *
  * constant-expression:
  *     conditional-expression
  *
  * The first suffix is the outermost: int m[2][3] is an array of 2 arrays of 3
- * ints. So each suffix wraps the type the suffixes after it have built, which
- * the recursion does on its way back. Whether a size is really constant is
- * for the semantic phase to check.
+ * ints, and int *f(void) is a function returning a pointer. So each suffix
+ * wraps the type the suffixes after it have built, which the recursion does
+ * on its way back. Whether a size is really constant is for the semantic
+ * phase to check.
+ *
+ * A parameter list is a scope of its own: the names declared in it are
+ * forgotten at its ')'. A function definition declares them again for its
+ * body.
  */
-static struct type *parse_array_suffixes(struct parser *p, struct type *type)
+static struct type *parse_declarator_suffixes(struct parser *p, struct type *type)
 {
-    struct node *size = NULL;
+    struct node *size = NULL, *params = NULL;
+    struct symbol *outer;   /* the symbols visible before the parameters */
 
-    if (!accept(p, TOK_LBRACKET))
-        return type;
-    if (p->tok.kind != TOK_RBRACKET)
-        size = parse_conditional_expression(p);
-    expect(p, TOK_RBRACKET);
-    return array_of(parse_array_suffixes(p, type), size);
+    if (accept(p, TOK_LBRACKET)) {
+        if (p->tok.kind != TOK_RBRACKET)
+            size = parse_conditional_expression(p);
+        expect(p, TOK_RBRACKET);
+        return array_of(parse_declarator_suffixes(p, type), size);
+    }
+    if (accept(p, TOK_LPAREN)) {
+        outer = p->symbols;
+        if (p->tok.kind != TOK_RPAREN)
+            params = parse_parameter_list(p);
+        expect(p, TOK_RPAREN);
+        p->symbols = outer;
+        return func_returning(parse_declarator_suffixes(p, type), params);
+    }
+    return type;
 }
 
 /*
@@ -337,18 +353,19 @@ static struct type *parse_array_suffixes(struct parser *p, struct type *type)
  *     pointer direct-declarator
  *
  * direct-declarator:
- *     identifier array-suffixes
- *     '(' declarator ')' array-suffixes
+ *     identifier declarator-suffixes
+ *     '(' declarator ')' declarator-suffixes
  *
  * Returns the type of the declared name, built on base, and stores the name
  * in *name. The stars apply to base first and the suffixes after them, so
  * int *a[3] is an array of 3 pointers.
  *
  * Parentheses turn that order around: in int (*p)[3], the [3] after the ')'
- * applies before the star inside, so p is a pointer to an array. But the
- * inside is read before the suffixes are known. So it is read on top of a
- * placeholder, and once the suffixes have been read, the type they built
- * takes the placeholder's place in the inner chain.
+ * applies before the star inside, so p is a pointer to an array, and in
+ * int (*fp)(void), fp is a pointer to a function. But the inside is read
+ * before the suffixes are known. So it is read on top of a placeholder, and
+ * once the suffixes have been read, the type they built takes the
+ * placeholder's place in the inner chain.
  */
 static struct type *parse_declarator_type(struct parser *p, struct type *base, struct token *name)
 {
@@ -359,11 +376,11 @@ static struct type *parse_declarator_type(struct parser *p, struct type *base, s
     if (!accept(p, TOK_LPAREN)) {
         *name = p->tok;
         expect(p, TOK_IDENT);
-        return parse_array_suffixes(p, outer);
+        return parse_declarator_suffixes(p, outer);
     }
     inner = parse_declarator_type(p, &placeholder, name);
     expect(p, TOK_RPAREN);
-    outer = parse_array_suffixes(p, outer);
+    outer = parse_declarator_suffixes(p, outer);
     if (inner == &placeholder)      /* nothing inside but the name: int (x) */
         return outer;
     for (t = inner; t->base != &placeholder; t = t->base)
@@ -378,6 +395,9 @@ static struct type *parse_declarator_type(struct parser *p, struct type *base, s
  * base is the type the specifiers named; each declarator adds its own stars
  * and suffixes, so in int *a, b only a is a pointer. The name's scope begins
  * after its whole declarator, so a size can't refer to the name itself.
+ *
+ * A var whose type is a function is a func node instead, wherever it is
+ * declared: its type is the return type, and lhs the parameters.
  */
 static struct node *parse_declarator(struct parser *p, enum node_kind kind, struct type *base)
 {
@@ -386,6 +406,11 @@ static struct node *parse_declarator(struct parser *p, enum node_kind kind, stru
     n = new_node(kind);
     n->type = parse_declarator_type(p, base, &n->tok);
     declare(p, n);
+    if (kind == NODE_VAR && n->type->kind == TY_FUNC) {
+        n->kind = NODE_FUNC;
+        n->lhs = n->type->params;
+        n->type = n->type->base;
+    }
     return n;
 }
 
@@ -1027,12 +1052,16 @@ static struct node *parse_typedef_declaration(struct parser *p)
 /*
  * init-declarator:
  *     declarator ('=' assignment-expression)?
+ *
+ * Only in a block: a function declared here may not have a body.
  */
 static struct node *parse_init_declarator(struct parser *p, struct type *base)
 {
     struct node *var;
 
     var = parse_declarator(p, NODE_VAR, base);
+    if (var->kind == NODE_FUNC && p->tok.kind == TOK_LBRACE)
+        error(p, "a function can't be defined inside another function");
     if (accept(p, TOK_ASSIGN))
         var->lhs = parse_assignment_expression(p);
     return var;
@@ -1135,21 +1164,20 @@ static struct node *parse_parameter_list(struct parser *p)
 /*
  * external-declaration:
  *     typedef-declaration
+ *     type-specifiers declarator compound-statement
  *     type-specifiers declarator (',' declarator)* ';'
- *     type-specifiers declarator '(' parameter-list? ')' ';'
- *     type-specifiers declarator '(' parameter-list? ')' compound-statement
  *
- * For a function, the stars are part of the return type: int *f(void). A
- * function declarator stands alone for now; int x, f(void); comes later.
- * Returns a list of var or typedef nodes, or a single func node.
+ * Returns a list of var, func or typedef nodes. A body may follow only the
+ * first declarator, and only if it declares a function: a func node, whose
+ * body goes in rhs. Unless a ',' or ';' follows such a declarator, a body
+ * must.
  *
- * The parameters have a scope of their own. It opens at '(', after the
- * function's name has been declared, and closes after the body, or at the ';'
- * of a prototype.
+ * The parameters' scope closed at their ')', but the body needs them, so they
+ * are declared again in a scope that closes after the body.
  */
 static struct node *parse_external_declaration(struct parser *p)
 {
-    struct node *first, *last;
+    struct node *first, *last, *param;
     struct type *base;
     struct symbol *outer;   /* the symbols visible before the parameters */
 
@@ -1157,14 +1185,13 @@ static struct node *parse_external_declaration(struct parser *p)
         return parse_typedef_declaration(p);
     base = parse_type_specifiers(p);
     first = parse_declarator(p, NODE_VAR, base);
-    if (accept(p, TOK_LPAREN)) {
-        first->kind = NODE_FUNC;    /* the declarator names a function, not a var */
+    if (first->kind == NODE_FUNC && p->tok.kind != TOK_COMMA && p->tok.kind != TOK_SEMI) {
         outer = p->symbols;
-        if (p->tok.kind != TOK_RPAREN)
-            first->lhs = parse_parameter_list(p);
-        expect(p, TOK_RPAREN);
-        if (!accept(p, TOK_SEMI))
-            first->rhs = parse_compound_statement(p);
+        for (param = first->lhs; param != NULL; param = param->next) {
+            if (param->tok.len > 0)
+                declare(p, param);
+        }
+        first->rhs = parse_compound_statement(p);
         p->symbols = outer;
         return first;
     }

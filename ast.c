@@ -217,44 +217,65 @@ static void print_expr(const struct node *n)
     }
 }
 
-/* The basic type at the bottom of a chain of pointers and arrays. */
+/* Is t built from another type: a pointer, an array or a function? */
+static int is_derived(const struct type *t)
+{
+    return t->kind == TY_PTR || t->kind == TY_ARRAY || t->kind == TY_FUNC;
+}
+
+/* The basic type at the bottom of a chain of derived types. */
 static const struct type *basic_of(const struct type *t)
 {
-    while (t->kind == TY_PTR || t->kind == TY_ARRAY)
+    while (is_derived(t))
         t = t->base;
     return t;
+}
+
+/* A pointer to an array or function needs parentheses: int (*p)[3]. */
+static int needs_parens(const struct type *t)
+{
+    return t->kind == TY_PTR && (t->base->kind == TY_ARRAY || t->base->kind == TY_FUNC);
 }
 
 /*
  * C spells a declarator inside out: the derivation nearest the basic type is
  * written farthest from the name. The part before the name (stars, and a '('
- * where a pointer points to an array) comes from the bottom of the chain up;
- * the part after it (sizes, and the ')') from the top down.
+ * where a pointer points to an array or function) comes from the bottom of
+ * the chain up; the part after it (sizes, parameters, and the ')') from the
+ * top down.
  */
 static void print_prefix(const struct type *t)
 {
-    if (t->kind != TY_PTR && t->kind != TY_ARRAY)
+    if (!is_derived(t))
         return;
     print_prefix(t->base);
-    if (t->kind == TY_PTR) {
-        if (t->base->kind == TY_ARRAY)
-            printf("(");
+    if (needs_parens(t))
+        printf("(");
+    if (t->kind == TY_PTR)
         printf("*");
-    }
 }
 
 static void print_suffix(const struct type *t)
 {
-    if (t->kind == TY_PTR) {
-        if (t->base->kind == TY_ARRAY)
-            printf(")");
-    } else if (t->kind == TY_ARRAY) {
+    const struct node *param;
+
+    if (!is_derived(t))
+        return;
+    if (needs_parens(t))
+        printf(")");
+    if (t->kind == TY_ARRAY) {
         printf("[");
         if (t->size != NULL)
             print_no_comma(t->size);
         printf("]");
-    } else {
-        return;
+    } else if (t->kind == TY_FUNC) {
+        printf("(");
+        for (param = t->params; param != NULL; param = param->next) {
+            if (param != t->params)
+                printf(", ");
+            print_declarator(param->type, param->tok);
+        }
+        printf(")");
     }
     print_suffix(t->base);
 }

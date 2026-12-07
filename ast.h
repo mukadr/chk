@@ -13,7 +13,8 @@
  *
  *     unit    lhs: external declarations
  *     var     type, tok: the name; lhs: the initializer, or NULL
- *     func    type, tok: the name; lhs: parameters; rhs: block, or NULL for a prototype
+ *     func    type: the return type; tok: the name; lhs: parameters;
+ *             rhs: block, or NULL for a declaration. Any declarator of function type.
  *     param   type, tok: the name, or len 0 if unnamed
  *     typedef type: the type the name stands for; tok: the name
  *     type    type: the type a type-name names, e.g. in sizeof (int *)
