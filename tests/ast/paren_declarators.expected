@@ -1,0 +1,16 @@
+unit
+  var int (*p)[3]
+  var int *q[3]
+  var int (**pp)[3]
+  var int (*m[2])[3]
+  var int *(*r)[4]
+  var int x
+  var int y[2]
+  var int *z
+  typedef char (*Line)[80]
+  var char (*l)[80]
+  func void f
+    param void
+    block
+      var long (*a)[2]
+      var long b

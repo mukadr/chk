@@ -334,26 +334,57 @@ static struct type *parse_array_suffixes(struct parser *p, struct type *type)
 
 /*
  * declarator:
- *     pointer identifier array-suffixes
+ *     pointer direct-declarator
  *
- * Makes a node of the given kind (var or typedef) for one name, and declares
- * the name at once, before an initializer or the next declarator. base is the
- * type the specifiers named; each declarator adds its own stars, so in
- * int *a, b only a is a pointer.
+ * direct-declarator:
+ *     identifier array-suffixes
+ *     '(' declarator ')' array-suffixes
  *
- * The stars apply to the base first and the suffixes after them, so int *a[3]
- * is an array of 3 pointers. The name's scope begins after its whole
- * declarator, so a size can't refer to the name itself.
+ * Returns the type of the declared name, built on base, and stores the name
+ * in *name. The stars apply to base first and the suffixes after them, so
+ * int *a[3] is an array of 3 pointers.
+ *
+ * Parentheses turn that order around: in int (*p)[3], the [3] after the ')'
+ * applies before the star inside, so p is a pointer to an array. But the
+ * inside is read before the suffixes are known. So it is read on top of a
+ * placeholder, and once the suffixes have been read, the type they built
+ * takes the placeholder's place in the inner chain.
+ */
+static struct type *parse_declarator_type(struct parser *p, struct type *base, struct token *name)
+{
+    struct type placeholder;
+    struct type *outer, *inner, *t;
+
+    outer = parse_pointer(p, base);
+    if (!accept(p, TOK_LPAREN)) {
+        *name = p->tok;
+        expect(p, TOK_IDENT);
+        return parse_array_suffixes(p, outer);
+    }
+    inner = parse_declarator_type(p, &placeholder, name);
+    expect(p, TOK_RPAREN);
+    outer = parse_array_suffixes(p, outer);
+    if (inner == &placeholder)      /* nothing inside but the name: int (x) */
+        return outer;
+    for (t = inner; t->base != &placeholder; t = t->base)
+        ;
+    t->base = outer;
+    return inner;
+}
+
+/*
+ * Makes a node of the given kind (var or typedef) for one declarator, and
+ * declares the name at once, before an initializer or the next declarator.
+ * base is the type the specifiers named; each declarator adds its own stars
+ * and suffixes, so in int *a, b only a is a pointer. The name's scope begins
+ * after its whole declarator, so a size can't refer to the name itself.
  */
 static struct node *parse_declarator(struct parser *p, enum node_kind kind, struct type *base)
 {
     struct node *n;
 
     n = new_node(kind);
-    n->type = parse_pointer(p, base);
-    n->tok = p->tok;
-    expect(p, TOK_IDENT);
-    n->type = parse_array_suffixes(p, n->type);
+    n->type = parse_declarator_type(p, base, &n->tok);
     declare(p, n);
     return n;
 }
