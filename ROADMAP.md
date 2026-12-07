@@ -46,6 +46,12 @@ steps once we start it; the steps sketched below are a starting point, not a con
   - `*` in declarators, for variables, parameters and return types
   - unary `*` (an lvalue) and unary `&` (needs one)
   - several declarators per declaration, each a `var` node with its own stars: `int *a, b;`
+- **Phase 10, steps 44–48: typedef and scopes.** The parser resolves typedef names with a table
+  of declared names (see "Typedef design" below).
+  - `typedef` at file scope, then in blocks, where the name is forgotten at the `}`
+  - ordinary names (variables, parameters) hide a typedef name from an outer scope
+  - parameters have a scope of their own, from the `(` to the end of the body or the prototype
+  - several declarators per typedef: `typedef int T, *P;`
 
 ## AST design
 
@@ -92,12 +98,7 @@ the type pointed to. `type_basic()` shares one static type per basic kind; `poin
 allocates. A node's `type` is NULL when it has none. The stars belong to each declarator, not to
 the specifiers, so `int *a, b;` declares one pointer and one `int`.
 
-## Planned
-
-The order of the phases below is still open, except for one rule:
-**pointers must come before typedef, and typedef before casts.**
-
-### Typedef and scopes
+## Typedef design
 
 **Design decision: typedef names are resolved by the parser, not the scanner.**
 
@@ -117,15 +118,9 @@ Rules the table has to follow:
 - Look names up from the innermost scope outwards.
 - Register a name as soon as its declarator has been parsed, not at the `;`.
 
-Sketched steps:
+## Planned
 
-1. `typedef` at file scope. `typedef int T;` records `T`, and `T x;` is accepted. This needs the
-   table with a single scope.
-2. Block scopes. A typedef inside a block is visible there and nowhere else. err test:
-   `{ typedef int T; } T y;`
-3. Ordinary names hide typedefs. `int T;` in an inner scope makes `T = 1;` an expression statement.
-4. Parameter scope. Parameter names hide outer typedefs inside the function body.
-5. `typedef int T, *P;`: each name is registered as soon as its declarator is parsed.
+The order of the phases below is still open.
 
 ### Casts and sizeof
 
