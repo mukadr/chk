@@ -305,14 +305,44 @@ static struct type *parse_pointer(struct parser *p, struct type *type)
     return type;
 }
 
+static struct node *parse_conditional_expression(struct parser *p);
+
+/*
+ * array-suffixes:
+ *     ('[' constant-expression? ']')*
+ *
+ * constant-expression:
+ *     conditional-expression
+ *
+ * The first suffix is the outermost: int m[2][3] is an array of 2 arrays of 3
+ * ints. So each suffix wraps the type the suffixes after it have built, which
+ * the recursion does on its way back. Whether a size is really constant is
+ * for the semantic phase to check.
+ */
+static struct type *parse_array_suffixes(struct parser *p, struct type *type)
+{
+    struct node *size = NULL;
+
+    if (!accept(p, TOK_LBRACKET))
+        return type;
+    if (p->tok.kind != TOK_RBRACKET)
+        size = parse_conditional_expression(p);
+    expect(p, TOK_RBRACKET);
+    return array_of(parse_array_suffixes(p, type), size);
+}
+
 /*
  * declarator:
- *     pointer identifier
+ *     pointer identifier array-suffixes
  *
  * Makes a node of the given kind (var or typedef) for one name, and declares
  * the name at once, before an initializer or the next declarator. base is the
  * type the specifiers named; each declarator adds its own stars, so in
  * int *a, b only a is a pointer.
+ *
+ * The stars apply to the base first and the suffixes after them, so int *a[3]
+ * is an array of 3 pointers. The name's scope begins after its whole
+ * declarator, so a size can't refer to the name itself.
  */
 static struct node *parse_declarator(struct parser *p, enum node_kind kind, struct type *base)
 {
@@ -322,6 +352,7 @@ static struct node *parse_declarator(struct parser *p, enum node_kind kind, stru
     n->type = parse_pointer(p, base);
     n->tok = p->tok;
     expect(p, TOK_IDENT);
+    n->type = parse_array_suffixes(p, n->type);
     declare(p, n);
     return n;
 }

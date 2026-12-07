@@ -11,8 +11,8 @@ struct type *type_basic(enum type_kind kind)
     return &basic[kind];
 }
 
-/* A new pointer type. Like nodes, types are never freed. */
-struct type *pointer_to(struct type *base)
+/* A new type derived from base. Like nodes, types are never freed. */
+static struct type *derived(enum type_kind kind, struct type *base)
 {
     struct type *t;
 
@@ -21,14 +21,31 @@ struct type *pointer_to(struct type *base)
         fprintf(stderr, "chk: out of memory\n");
         exit(1);
     }
-    t->kind = TY_PTR;
+    t->kind = kind;
     t->base = base;
+    return t;
+}
+
+/* A pointer to base. */
+struct type *pointer_to(struct type *base)
+{
+    return derived(TY_PTR, base);
+}
+
+/* An array of base. size is the size expression, kept as written: it is not evaluated. */
+struct type *array_of(struct type *base, struct node *size)
+{
+    struct type *t;
+
+    t = derived(TY_ARRAY, base);
+    t->size = size;
     return t;
 }
 
 /*
  * The canonical spelling of a basic type: long unsigned int and unsigned long
- * both print as "unsigned long". The dump spells pointers itself, as stars.
+ * both print as "unsigned long". The dump spells pointers and arrays itself,
+ * the way C declares them.
  */
 const char *type_name(const struct type *t)
 {
@@ -55,6 +72,8 @@ const char *type_name(const struct type *t)
         return "unsigned long";
     case TY_PTR:
         return "pointer";
+    case TY_ARRAY:
+        return "array";
     }
     return "?";
 }

@@ -32,6 +32,8 @@ enum token_kind {
     TOK_RPAREN,
     TOK_LBRACE,
     TOK_RBRACE,
+    TOK_LBRACKET,
+    TOK_RBRACKET,
     TOK_SEMI,
     TOK_COMMA,
     TOK_QUESTION,

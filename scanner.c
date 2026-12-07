@@ -329,6 +329,12 @@ struct token next_token(struct scanner *s)
         case '}':
             t.kind = TOK_RBRACE;
             break;
+        case '[':
+            t.kind = TOK_LBRACKET;
+            break;
+        case ']':
+            t.kind = TOK_RBRACKET;
+            break;
         case ';':
             t.kind = TOK_SEMI;
             break;
@@ -471,6 +477,10 @@ const char *token_name(enum token_kind kind)
         return "'{'";
     case TOK_RBRACE:
         return "'}'";
+    case TOK_LBRACKET:
+        return "'['";
+    case TOK_RBRACKET:
+        return "']'";
     case TOK_SEMI:
         return "';'";
     case TOK_COMMA:

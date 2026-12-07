@@ -100,21 +100,71 @@ static const char *node_name(enum node_kind kind)
 }
 
 /*
- * Print a type and a name the way C declares them, the stars next to the name:
- * int x, int **pp, and int * for an unnamed parameter.
+ * An array size. For now only a single token is printed as written; any
+ * other expression prints as a '?'.
+ */
+static void dump_size(const struct node *n)
+{
+    if (n->kind == NODE_NUMBER || n->kind == NODE_IDENT || n->kind == NODE_CHAR)
+        printf("%.*s", n->tok.len, n->tok.start);
+    else
+        printf("?");
+}
+
+/* The basic type at the bottom of a chain of pointers and arrays. */
+static const struct type *basic_of(const struct type *t)
+{
+    while (t->kind == TY_PTR || t->kind == TY_ARRAY)
+        t = t->base;
+    return t;
+}
+
+/*
+ * C spells a declarator inside out: the derivation nearest the basic type is
+ * written farthest from the name. The part before the name (stars, and a '('
+ * where a pointer points to an array) comes from the bottom of the chain up;
+ * the part after it (sizes, and the ')') from the top down.
+ */
+static void dump_prefix(const struct type *t)
+{
+    if (t->kind != TY_PTR && t->kind != TY_ARRAY)
+        return;
+    dump_prefix(t->base);
+    if (t->kind == TY_PTR) {
+        if (t->base->kind == TY_ARRAY)
+            printf("(");
+        printf("*");
+    }
+}
+
+static void dump_suffix(const struct type *t)
+{
+    if (t->kind == TY_PTR) {
+        if (t->base->kind == TY_ARRAY)
+            printf(")");
+    } else if (t->kind == TY_ARRAY) {
+        printf("[");
+        if (t->size != NULL)
+            dump_size(t->size);
+        printf("]");
+    } else {
+        return;
+    }
+    dump_suffix(t->base);
+}
+
+/*
+ * Print a type and a name the way C declares them: int x, int **pp, int *a[3],
+ * int (*p)[3], and int * for an unnamed parameter.
  */
 static void dump_declarator(const struct type *t, struct token name)
 {
-    int stars = 0;
-
-    for (; t->kind == TY_PTR; t = t->base)
-        stars++;
-    printf(" %s", type_name(t));
-    if (stars > 0 || name.len > 0)
+    printf(" %s", type_name(basic_of(t)));
+    if (t != basic_of(t) || name.len > 0)
         printf(" ");
-    for (; stars > 0; stars--)
-        printf("*");
+    dump_prefix(t);
     printf("%.*s", name.len, name.start);
+    dump_suffix(t);
 }
 
 static void dump_node(const struct node *n, int depth);

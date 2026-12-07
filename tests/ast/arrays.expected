@@ -1,0 +1,19 @@
+unit
+  typedef int Row[3]
+  typedef int *Ptrs[3]
+  var int a[10]
+  var int m[2][3]
+  var int *ap[4]
+  var int b[]
+  var char s[' ']
+  var char *t
+  var char u[2]
+  var int r[3]
+  var int (*rp)[3]
+  var int rr[2][3]
+  var int *(*pp)[3]
+  func void f
+    param void
+    block
+      var long n[1]
+      var long x
