@@ -423,9 +423,12 @@ static struct node *parse_postfix_expression(struct parser *p)
  *     postfix-expression
  *     ('++' | '--' | '&') unary-expression
  *     ('*' | '-' | '+' | '!' | '~') unary-expression
+ *     'sizeof' unary-expression
  *
  * A '*' here is a dereference and a '&' takes an address: at the start of an
  * operand neither can be the binary operator, which needs an operand before it.
+ * sizeof is a unary operator like the others, though it is spelled as a
+ * keyword: sizeof x + 1 is (sizeof x) + 1.
  */
 static struct node *parse_unary_expression(struct parser *p)
 {
@@ -439,7 +442,7 @@ static struct node *parse_unary_expression(struct parser *p)
         return new_op(NODE_UNARY, op, n, NULL);
     }
     if (accept(p, TOK_STAR) || accept(p, TOK_MINUS) || accept(p, TOK_PLUS) || accept(p, TOK_BANG) ||
-        accept(p, TOK_TILDE)) {
+        accept(p, TOK_TILDE) || accept(p, TOK_SIZEOF)) {
         op = p->prev;
         return new_op(NODE_UNARY, op, parse_unary_expression(p), NULL);
     }

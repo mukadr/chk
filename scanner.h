@@ -21,6 +21,7 @@ enum token_kind {
     TOK_RETURN,
     TOK_SHORT,
     TOK_SIGNED,
+    TOK_SIZEOF,
     TOK_TYPEDEF,
     TOK_UNSIGNED,
     TOK_VOID,
