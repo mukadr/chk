@@ -52,6 +52,13 @@ steps once we start it; the steps sketched below are a starting point, not a con
   - ordinary names (variables, parameters) hide a typedef name from an outer scope
   - parameters have a scope of their own, from the `(` to the end of the body or the prototype
   - several declarators per typedef: `typedef int T, *P;`
+- **Phase 11, steps 49–51b: casts and sizeof.** The first constructs that need the typedef table.
+  - `sizeof expr`, a unary operator; `sizeof (type-name)` with a `type` node as its operand
+  - `type-name`: type specifiers and stars, with no name to declare: `int *`, `T`
+  - cast expressions, as `cast` nodes: `(T) - 1` is a cast, `(x) - 1` a subtraction
+  - the prefix operators except `++`/`--` take a cast as operand: `-(int) x`
+  - with one token of lookahead, the `(` is consumed before the next token tells a type from an
+    expression, so the postfix operators got a function of their own (step 50a)
 
 ## AST design
 
@@ -121,15 +128,6 @@ Rules the table has to follow:
 ## Planned
 
 The order of the phases below is still open.
-
-### Casts and sizeof
-
-These are the first constructs that cannot be parsed at all without the typedef table.
-
-- `type-name`: a type such as `int`, `int *` or `T`, as used in casts and `sizeof`
-- cast expressions `(type-name) expr`, with a test pair showing that `(T) - 1` is a cast while
-  `(x) - 1` is a subtraction
-- `sizeof expr` and `sizeof (type-name)`
 
 ### Later
 
