@@ -5,7 +5,7 @@
 /* One shared type per basic kind: every int is the same struct type. */
 struct type *type_basic(enum type_kind kind)
 {
-    static struct type basic[TY_ULONG + 1];     /* TY_ULONG is the last basic kind */
+    static struct type basic[TY_PTR];   /* the basic kinds all come before TY_PTR */
 
     basic[kind].kind = kind;
     return &basic[kind];
@@ -80,6 +80,12 @@ const char *type_name(const struct type *t)
         return "long";
     case TY_ULONG:
         return "unsigned long";
+    case TY_FLOAT:
+        return "float";
+    case TY_DOUBLE:
+        return "double";
+    case TY_LDOUBLE:
+        return "long double";
     case TY_PTR:
         return "pointer";
     case TY_ARRAY:

@@ -19,7 +19,10 @@ enum type_kind {
     TY_UINT,
     TY_LONG,
     TY_ULONG,
-    TY_PTR,
+    TY_FLOAT,
+    TY_DOUBLE,
+    TY_LDOUBLE,
+    TY_PTR,         /* the derived kinds: keep the basic ones above this */
     TY_ARRAY,
     TY_FUNC
 };

@@ -132,7 +132,9 @@ enum {
     SPEC_INT = 1 << 6,
     SPEC_LONG = 1 << 8,
     SPEC_SIGNED = 1 << 10,
-    SPEC_UNSIGNED = 1 << 12
+    SPEC_UNSIGNED = 1 << 12,
+    SPEC_FLOAT = 1 << 14,
+    SPEC_DOUBLE = 1 << 16
 };
 
 /* The weight of a type specifier token, or 0 if the token is not one. */
@@ -153,6 +155,10 @@ static int specifier_weight(enum token_kind kind)
         return SPEC_SIGNED;
     case TOK_UNSIGNED:
         return SPEC_UNSIGNED;
+    case TOK_FLOAT:
+        return SPEC_FLOAT;
+    case TOK_DOUBLE:
+        return SPEC_DOUBLE;
     default:
         return 0;
     }
@@ -210,6 +216,12 @@ static struct type *type_of_specifiers(int spec)
     case SPEC_UNSIGNED + SPEC_LONG:
     case SPEC_UNSIGNED + SPEC_LONG + SPEC_INT:
         return type_basic(TY_ULONG);
+    case SPEC_FLOAT:
+        return type_basic(TY_FLOAT);
+    case SPEC_DOUBLE:
+        return type_basic(TY_DOUBLE);
+    case SPEC_LONG + SPEC_DOUBLE:
+        return type_basic(TY_LDOUBLE);
     default:
         return NULL;
     }
@@ -221,7 +233,7 @@ static struct type *type_of_specifiers(int spec)
  *     type-specifier+
  *
  * type-specifier: one of
- *     'void' 'char' 'short' 'int' 'long' 'signed' 'unsigned'
+ *     'void' 'char' 'short' 'int' 'long' 'float' 'double' 'signed' 'unsigned'
  *
  * Any order is fine, but only the sets C89 lists. Every part of a valid set is
  * valid too, so the set is checked after each specifier and the error points

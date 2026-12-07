@@ -1,0 +1,25 @@
+unit
+  var float f
+  var double d
+  var long double ld
+  var long double dl
+  var float *fp
+  var float fa[2]
+  var double (*dfn)(float, long double)
+  var int floating
+  func double area
+    param double w
+    param double h
+  func int main
+    param void
+    block
+      var float x
+      expr
+        assign =
+          ident x
+          cast float
+            unary sizeof
+              type long double
+      return
+        cast int
+          ident x
