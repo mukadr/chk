@@ -51,6 +51,8 @@ static const char *node_name(enum node_kind kind)
         return "break";
     case NODE_CALL:
         return "call";
+    case NODE_CAST:
+        return "cast";
     case NODE_CHAR:
         return "char";
     case NODE_COND:

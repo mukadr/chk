@@ -1,0 +1,47 @@
+unit
+  typedef int T
+  func int main
+    param void
+    block
+      var int x
+      var char *s
+      expr
+        assign =
+          ident x
+          cast int
+            unary -
+              number 1
+      expr
+        assign =
+          ident x
+          binary -
+            ident x
+            number 1
+      expr
+        assign =
+          ident s
+          cast char *
+            number 0
+      expr
+        assign =
+          ident x
+          cast int
+            cast char
+              ident x
+      expr
+        assign =
+          ident x
+          binary *
+            cast long
+              ident x
+            number 2
+      expr
+        assign =
+          ident x
+          cast int
+            postfix ++
+              ident x
+      return
+        cast int
+          unary sizeof
+            type int

@@ -38,6 +38,7 @@
  *     assign  tok: '=' or a compound operator such as '+='; lhs: the target; rhs: the value
  *     call    lhs: the function; rhs: arguments
  *     cond    lhs: the condition; rhs: the "then" value; els: the "else" value
+ *     cast    type: the type cast to; lhs: the operand
  */
 
 enum node_kind {
@@ -46,6 +47,7 @@ enum node_kind {
     NODE_BLOCK,
     NODE_BREAK,
     NODE_CALL,
+    NODE_CAST,
     NODE_CHAR,
     NODE_COND,
     NODE_CONTINUE,
@@ -71,7 +73,7 @@ enum node_kind {
 
 struct node {
     enum node_kind kind;
-    struct type *type;  /* var, func, param, typedef, type; NULL for the rest */
+    struct type *type;  /* var, func, param, typedef, type, cast; NULL for the rest */
     struct token tok;   /* name, number or operator */
     struct node *lhs;
     struct node *rhs;

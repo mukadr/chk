@@ -520,6 +520,35 @@ static struct node *parse_sizeof_operand(struct parser *p)
 }
 
 /*
+ * cast-expression:
+ *     '(' type-name ')' cast-expression
+ *     unary-expression
+ *
+ * As with sizeof, the '(' is consumed first and the token after it decides: a
+ * type starts a cast, anything else a parenthesized expression, which postfix
+ * operators may follow. So (T) - 1 is a cast of -1, while (x) - 1 is a
+ * subtraction. The type-name's node becomes the cast node, its type the type
+ * cast to.
+ */
+static struct node *parse_cast_expression(struct parser *p)
+{
+    struct node *n;
+
+    if (!accept(p, TOK_LPAREN))
+        return parse_unary_expression(p);
+    if (is_type_start(p)) {
+        n = parse_type_name(p);
+        n->kind = NODE_CAST;
+        expect(p, TOK_RPAREN);
+        n->lhs = parse_cast_expression(p);
+        return n;
+    }
+    n = parse_expression(p);
+    expect(p, TOK_RPAREN);
+    return parse_postfix_operators(p, n);
+}
+
+/*
  * The binary levels below all share one shape. The operator is saved in op
  * first: in new_op(..., p->prev, n, parse_x(p)) C may evaluate parse_x(p)
  * before reading p->prev, which by then is some later token.
@@ -527,17 +556,17 @@ static struct node *parse_sizeof_operand(struct parser *p)
 
 /*
  * multiplicative-expression:
- *     unary-expression (('*' | '/' | '%') unary-expression)*
+ *     cast-expression (('*' | '/' | '%') cast-expression)*
  */
 static struct node *parse_multiplicative_expression(struct parser *p)
 {
     struct node *n;
     struct token op;
 
-    n = parse_unary_expression(p);
+    n = parse_cast_expression(p);
     while (accept(p, TOK_STAR) || accept(p, TOK_SLASH) || accept(p, TOK_PERCENT)) {
         op = p->prev;
-        n = new_op(NODE_BINARY, op, n, parse_unary_expression(p));
+        n = new_op(NODE_BINARY, op, n, parse_cast_expression(p));
     }
     return n;
 }
