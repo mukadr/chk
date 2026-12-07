@@ -822,18 +822,24 @@ static struct node *parse_statement(struct parser *p)
 
 /*
  * typedef-declaration:
- *     'typedef' type-specifiers declarator ';'
+ *     'typedef' type-specifiers declarator (',' declarator)* ';'
  *
- * The name is declared as soon as its declarator is parsed, before the ';'.
+ * Returns a list of typedef nodes, one per declarator. As with vars, each
+ * declarator has its own stars, so in typedef int T, *P only P is a pointer.
+ * Each name is declared as soon as its declarator is parsed, before the ';'.
  */
 static struct node *parse_typedef_declaration(struct parser *p)
 {
-    struct node *n;
+    struct node *first, *last;
+    struct type *base;
 
     expect(p, TOK_TYPEDEF);
-    n = parse_declarator(p, NODE_TYPEDEF, parse_type_specifiers(p));
+    base = parse_type_specifiers(p);
+    first = last = parse_declarator(p, NODE_TYPEDEF, base);
+    while (accept(p, TOK_COMMA))
+        last = last->next = parse_declarator(p, NODE_TYPEDEF, base);
     expect(p, TOK_SEMI);
-    return n;
+    return first;
 }
 
 /*
@@ -855,8 +861,8 @@ static struct node *parse_init_declarator(struct parser *p, struct type *base)
  *     typedef-declaration
  *     type-specifiers init-declarator (',' init-declarator)* ';'
  *
- * Returns a list of var nodes, one per declarator, chained through next,
- * or a single typedef node.
+ * Returns a list of var or typedef nodes, one per declarator, chained
+ * through next.
  */
 static struct node *parse_declaration(struct parser *p)
 {
@@ -891,7 +897,7 @@ static struct node *parse_compound_statement(struct parser *p)
     expect(p, TOK_LBRACE);
     while (is_declaration_start(p)) {
         *tail = parse_declaration(p);
-        while (*tail != NULL)   /* a declaration may bring several vars */
+        while (*tail != NULL)   /* a declaration may bring several nodes */
             tail = &(*tail)->next;
     }
     while (p->tok.kind != TOK_RBRACE && p->tok.kind != TOK_EOF) {
@@ -953,7 +959,7 @@ static struct node *parse_parameter_list(struct parser *p)
  *
  * For a function, the stars are part of the return type: int *f(void). A
  * function declarator stands alone for now; int x, f(void); comes later.
- * Returns a list of var nodes, or a single func or typedef node.
+ * Returns a list of var or typedef nodes, or a single func node.
  *
  * The parameters have a scope of their own. It opens at '(', after the
  * function's name has been declared, and closes after the body, or at the ';'
@@ -1000,7 +1006,7 @@ static struct node *parse_translation_unit(struct parser *p)
     tail = &unit->lhs;
     while (p->tok.kind != TOK_EOF) {
         *tail = parse_external_declaration(p);
-        while (*tail != NULL)   /* a declaration may bring several vars */
+        while (*tail != NULL)   /* a declaration may bring several nodes */
             tail = &(*tail)->next;
     }
     return unit;

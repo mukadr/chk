@@ -1,0 +1,14 @@
+unit
+  typedef int T
+  typedef int *P
+  typedef int **PP
+  var int x
+  var int *p
+  var int **pp
+  func void f
+    param void
+    block
+      typedef long L
+      typedef long *LP
+      var long l
+      var long *lp
