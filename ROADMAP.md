@@ -71,6 +71,11 @@ steps once we start it; the steps sketched below are a starting point, not a con
   - `float`, `double` and `long double`: the keywords, the types and the specifier sets
   - floating constants with a fraction, `1.5`, `1.`, `.5`, as a token kind of their own
   - exponents, `1e10`, `1.5e-3`; suffixes, `1.5f`, `2e3L`
+- **Phase 14, steps 62–64: type qualifiers** (see "Qualifier design" below).
+  - `const` and `volatile` among the type specifiers, in any position: `unsigned const long`
+  - qualifiers after a `*` belong to that pointer: `char *const p`, also in abstract declarators
+  - qualifiers on typedef names, before or after: `const T`, `T const`; with `typedef int *P;`,
+    `const P p` is `int *const p`, and a qualified array typedef qualifies its elements
 
 ## AST design
 
@@ -194,13 +199,7 @@ Design:
   `invalid suffix "u" on floating constant` for `1.5u`.
 - **Hexadecimal floating constants are C99.** `0x1.5` is rejected: it scans as `0x1` and then `.5`.
 
-## Planned
-
-The order of the phases below is still open.
-
-### Type qualifiers
-
-Design:
+## Qualifier design
 
 - **A qualifier is a flag on a type**, not a type of its own: `struct type` gets a `quals` field,
   `Q_CONST | Q_VOLATILE`. `qualified(t, quals)` returns a copy of `t` with the flags added. It never
@@ -224,15 +223,9 @@ Design:
 - **What stays for the semantic phase:** assigning to a const object (`is_lvalue` stays a grammar
   check), and a qualifier repeated through a typedef: `typedef const int CI; const CI x;`.
 
-Sketched steps:
+## Planned
 
-1. The keywords `const` and `volatile` in declaration specifiers, in any order: `const int x`,
-   `unsigned const long y`. Type names share the specifier code, so casts and `sizeof` follow:
-   `(const char) c`. err test: `const const int x;`.
-2. Qualified pointers: `int *const p`, `const char *volatile *pp`, also in abstract declarators,
-   `(char *const *) 0`. err test: `int *const const p;`.
-3. Qualifiers with typedef names: `const T x`, `T const x`, `const P p` (`int *const p`), and a
-   qualified array typedef.
+The order of the phases below is still open.
 
 ### Later
 
