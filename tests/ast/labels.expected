@@ -1,0 +1,45 @@
+unit
+  func int main
+    param void
+    block
+      var int x
+      expr
+        assign =
+          ident x
+          number 0
+      label again
+        expr
+          assign =
+            ident x
+            binary +
+              ident x
+              number 1
+      if
+        binary <
+          ident x
+          number 10
+        goto again
+      block
+        label first
+          expr
+            assign =
+              ident x
+              cond
+                ident x
+                number 1
+                number 2
+      switch
+        ident x
+        block
+          case
+            number 1
+            label inside
+              break
+      label x
+        label a
+          label b
+            goto out
+      label out
+        empty
+      return
+        ident x

@@ -34,6 +34,19 @@ static void advance(struct parser *p)
     p->tok = next_token(&p->sc);
 }
 
+/*
+ * The token after the current one, without consuming anything. The scanner is
+ * a small struct, so a copy of it scans ahead while the real one stays where it
+ * was. Only a label needs this second token of lookahead: see parse_statement.
+ */
+static struct token peek(struct parser *p)
+{
+    struct scanner ahead;
+
+    ahead = p->sc;
+    return next_token(&ahead);
+}
+
 static void verror_at(struct parser *p, struct token t, const char *fmt, va_list ap)
 {
     fprintf(stderr, "%s:%d:%d: error: ", p->sc.filename, t.line, t.col);
@@ -1052,7 +1065,11 @@ static struct node *parse_for_part(struct parser *p, enum token_kind end)
  *     'continue' ';'
  *     'goto' identifier ';'
  *     'return' expression? ';'
+ *     identifier ':' statement
  *     expression ';'
+ *
+ * A name can start a label or an expression: out: ... or out = 1;. Only the
+ * token after the name tells them apart, so this is where peek() is needed.
  */
 static struct node *parse_statement(struct parser *p)
 {
@@ -1151,6 +1168,14 @@ static struct node *parse_statement(struct parser *p)
         expect(p, TOK_SEMI);
         break;
     default:
+        if (p->tok.kind == TOK_IDENT && peek(p).kind == TOK_COLON) {
+            advance(p);
+            n = new_node(NODE_LABEL);
+            n->tok = p->prev;
+            expect(p, TOK_COLON);
+            n->lhs = parse_statement(p);
+            break;
+        }
         n = new_node(NODE_EXPR);
         n->lhs = parse_expression(p);
         expect(p, TOK_SEMI);

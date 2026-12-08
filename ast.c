@@ -81,6 +81,8 @@ static const char *node_name(enum node_kind kind)
         return "if";
     case NODE_INDEX:
         return "index";
+    case NODE_LABEL:
+        return "label";
     case NODE_NUMBER:
         return "number";
     case NODE_PARAM:

@@ -24,6 +24,7 @@
  *     return  lhs: the value, or NULL
  *     break, continue
  *     goto    tok: the label's name
+ *     label   tok: the name; lhs: the statement the label is on
  *     if      lhs: the condition; rhs: the then branch; els: the else branch, or NULL
  *     while   lhs: the condition; rhs: the body
  *     switch  lhs: the expression; rhs: the body
@@ -68,6 +69,7 @@ enum node_kind {
     NODE_IDENT,
     NODE_IF,
     NODE_INDEX,
+    NODE_LABEL,
     NODE_NUMBER,
     NODE_PARAM,
     NODE_POSTFIX,
