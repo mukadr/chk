@@ -21,6 +21,7 @@ enum token_kind {
     TOK_ELSE,
     TOK_FLOAT,
     TOK_FOR,
+    TOK_GOTO,
     TOK_IF,
     TOK_INT,
     TOK_LONG,

@@ -23,6 +23,7 @@
  *     expr    lhs: the expression (an expression statement)
  *     return  lhs: the value, or NULL
  *     break, continue
+ *     goto    tok: the label's name
  *     if      lhs: the condition; rhs: the then branch; els: the else branch, or NULL
  *     while   lhs: the condition; rhs: the body
  *     switch  lhs: the expression; rhs: the body
@@ -63,6 +64,7 @@ enum node_kind {
     NODE_EXPR,
     NODE_FOR,
     NODE_FUNC,
+    NODE_GOTO,
     NODE_IDENT,
     NODE_IF,
     NODE_INDEX,

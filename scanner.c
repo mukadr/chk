@@ -21,6 +21,7 @@ static const struct {
     { "else", TOK_ELSE },
     { "float", TOK_FLOAT },
     { "for", TOK_FOR },
+    { "goto", TOK_GOTO },
     { "if", TOK_IF },
     { "int", TOK_INT },
     { "long", TOK_LONG },
@@ -534,6 +535,8 @@ const char *token_name(enum token_kind kind)
         return "'float'";
     case TOK_FOR:
         return "'for'";
+    case TOK_GOTO:
+        return "'goto'";
     case TOK_IF:
         return "'if'";
     case TOK_INT:

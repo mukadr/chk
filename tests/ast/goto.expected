@@ -1,0 +1,13 @@
+unit
+  typedef int T
+  func int main
+    param void
+    block
+      var int x
+      if
+        ident x
+        goto out
+      goto T
+      goto x
+      return
+        number 0

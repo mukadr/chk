@@ -73,6 +73,8 @@ static const char *node_name(enum node_kind kind)
         return "for";
     case NODE_FUNC:
         return "func";
+    case NODE_GOTO:
+        return "goto";
     case NODE_IDENT:
         return "ident";
     case NODE_IF:

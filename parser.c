@@ -1050,6 +1050,7 @@ static struct node *parse_for_part(struct parser *p, enum token_kind end)
  *     'default' ':' statement
  *     'break' ';'
  *     'continue' ';'
+ *     'goto' identifier ';'
  *     'return' expression? ';'
  *     expression ';'
  */
@@ -1133,6 +1134,13 @@ static struct node *parse_statement(struct parser *p)
     case TOK_CONTINUE:
         advance(p);
         n = new_node(NODE_CONTINUE);
+        expect(p, TOK_SEMI);
+        break;
+    case TOK_GOTO:
+        advance(p);
+        n = new_node(NODE_GOTO);
+        expect(p, TOK_IDENT);
+        n->tok = p->prev;
         expect(p, TOK_SEMI);
         break;
     case TOK_RETURN:
