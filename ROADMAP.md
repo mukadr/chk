@@ -67,6 +67,10 @@ steps once we start it; the steps sketched below are a starting point, not a con
     prototypes in a block
   - abstract declarators in type names, `(int (*)(void)) 0`, and full declarators for parameters,
     `char *argv[]`
+- **Phase 13, steps 58–61: floating types and constants** (see "Floating design" below).
+  - `float`, `double` and `long double`: the keywords, the types and the specifier sets
+  - floating constants with a fraction, `1.5`, `1.`, `.5`, as a token kind of their own
+  - exponents, `1e10`, `1.5e-3`; suffixes, `1.5f`, `2e3L`
 
 ## AST design
 
@@ -172,33 +176,27 @@ Design:
 - **A parameter list is a scope** that closes at its `)`. A function definition declares the
   parameters again for its body.
 
-## Planned
-
-The order of the phases below is still open.
-
-### Floating types and constants
-
-Design:
+## Floating design
 
 - **Three new types:** `TY_FLOAT`, `TY_DOUBLE` and `TY_LDOUBLE`, from the keywords `float` and
   `double`. The valid specifier sets are `float`, `double` and `long double`, so `float` and
   `double` get their own fields in the specifier sum, and `long float`, `short double` and
-  `unsigned double` are errors.
+  `unsigned double` are errors. The basic kinds all come before `TY_PTR`, which sizes
+  `type_basic`'s table.
 - **A floating constant is a token kind of its own**, `TOK_FLOATCONST`; `TOK_NUMBER` stays the
-  integer constant. The parser makes a `number` node for both, dumped as written. The token kind
-  in the node's `tok` tells them apart for the semantic phase.
-- **The scanner knows only after the digits.** A `.`, `e` or `E` after them makes the constant
-  floating. So `08` is a bad octal constant, but `08.5` and `08e1` are fine: the octal check has to
-  wait until the end of the digits. A `.` followed by a digit starts a constant too: `.5`.
-- **Hexadecimal floating constants are C99.** `0x1p3` stays an error, as an integer constant with
-  the invalid suffix `p3`.
+  integer constant. The parser makes a `number` node for both, dumped as written, suffix included.
+  The token kind in the node's `tok` tells them apart for the semantic phase.
+- **The scanner knows only after the digits.** A `.` or an exponent after them makes the constant
+  floating. So `08` is a bad octal constant, but `08.5` and `08e1` are fine: the octal check waits
+  until the end of the digits. A `.` followed by a digit starts a constant too: `.5`.
+- **Each kind has its own suffix scanner.** An integer takes `u` and `l`, one of each; a floating
+  constant at most one `f` or `l`. Anything else after the number is reported whole, e.g.
+  `invalid suffix "u" on floating constant` for `1.5u`.
+- **Hexadecimal floating constants are C99.** `0x1.5` is rejected: it scans as `0x1` and then `.5`.
 
-Sketched steps:
+## Planned
 
-1. `float`, `double` and `long double`: the keywords, the types and the specifier sets.
-2. Floating constants with a fraction: `1.5`, `1.`, `.5`, and `08.5`, where the octal check waits.
-3. Exponents: `1e10`, `1.5e-3`, `.5E+2`, `08e1`. err test: `1e;`, an exponent with no digits.
-4. The suffixes `f`, `F`, `l` and `L`: `1.5f`, `2e3L`. err test: `1.5u`.
+The order of the phases below is still open.
 
 ### Later
 
