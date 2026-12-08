@@ -227,10 +227,60 @@ Design:
 
 The order of the phases below is still open.
 
+### switch, case, default and goto
+
+The remaining C89 statements:
+
+```
+statement:
+    ...
+    'switch' '(' expression ')' statement
+    'case' constant-expression ':' statement
+    'default' ':' statement
+    'goto' identifier ';'
+    identifier ':' statement
+```
+
+Design:
+
+- **Four new keywords:** `case`, `default`, `goto` and `switch`, in the three places a keyword goes.
+- **A `case` or `default` label is a statement that holds the next one**, as the grammar says:
+  `case` (lhs: the value; rhs: the statement), `default` (lhs: the statement). `case 1: case 2: x;`
+  is a `case` inside a `case`, and the dump shows the nesting. A `switch` node is like a `while`:
+  lhs is the expression, rhs the body.
+- **A case value is a constant-expression**, a conditional expression as in an array size: no
+  assignment and no comma. The parser doesn't evaluate it; that it is constant, and that no two
+  values in a switch are the same, is semantic work.
+- **A label needs a second token of lookahead.** At the start of a statement, `x` could begin an
+  expression (`x = 1;`) or a label (`x: ...`); only the token after it decides. Parsing an
+  expression and then checking for a lone `ident` before a `:` would take `(x): ;` for a label,
+  so instead the parser gets `peek(p)`: it scans the next token from a copy of the scanner, which
+  is a small struct, and leaves the real one where it was. The rest of the parser keeps one token
+  of lookahead.
+- **Labels are a name space of their own**, with function scope: a label never hides a typedef
+  name or a variable, so labels stay out of the typedef table. A typedef name can be a label too:
+  `T: ;`. At the start of a block, a name followed by `:` begins a statement, not a declaration.
+- **`goto` is a `goto` node** with the label's name in `tok`; a label is a `label` node with the
+  name in `tok` and the statement in lhs.
+- **What stays for the semantic phase:** `case` and `default` outside a switch (like `break`
+  outside a loop), two `default`s in one switch, a duplicate label, and a `goto` to a label that
+  doesn't exist.
+
+Sketched steps:
+
+1. `switch`, with a body like any loop's: `switch (x) { x = 1; break; }`, no labels yet.
+2. `case` and `default`, including stacked labels, `case 1: case 2:`, and a label that is not the
+   first statement of the body. err test: `case x = 1:`, an assignment is not a
+   constant-expression.
+3. `goto`. Without labels it is already grammatical: `goto out;`. err test: `goto 1;`.
+4. `peek(p)`, a tooling step: the second token of lookahead, with no use yet beyond a comment.
+5. Labeled statements, `out: return 0;`, a label on an empty statement, `out: ;`, a typedef
+   name as a label, and a label as the first statement of a block. err test: a label with no
+   statement, `{ out: }`.
+
 ### Later
 
 - structs, unions and enums
-- `switch`, `case`, `default`, `goto` and labels
 - initializers for globals
 - semantic checks:
   - undeclared names
