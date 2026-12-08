@@ -1,0 +1,42 @@
+unit
+  func int main
+    param void
+    block
+      var double d
+      expr
+        assign =
+          ident d
+          number 1.5
+      expr
+        assign =
+          ident d
+          number 1.
+      expr
+        assign =
+          ident d
+          number .5
+      expr
+        assign =
+          ident d
+          number 08.5
+      expr
+        assign =
+          ident d
+          number 0.
+      expr
+        assign =
+          ident d
+          binary -
+            binary *
+              number 3.14159
+              number 2.
+            number .5
+      expr
+        assign =
+          ident d
+          binary +
+            ident d
+            number .5
+      return
+        unary sizeof
+          number 1.5

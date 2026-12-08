@@ -125,11 +125,25 @@ static int is_hex_digit(char c)
 }
 
 /*
- * Scan an integer constant: hex after 0x or 0X, octal after a leading 0
- * (so 0 itself is octal), decimal otherwise.
+ * Scan a number: an integer constant, or a floating constant if a '.'
+ * follows the digits. An integer is hex after 0x or 0X, octal after a
+ * leading 0 (so 0 itself is octal), decimal otherwise.
+ *
+ * floating-constant:
+ *     digit* '.' digit+
+ *     digit+ '.'
+ *
+ * Only the '.' tells the two apart, so a digit that is bad in octal is
+ * reported after the digits, and only for an integer: 08 is an error, 08.5
+ * is fine.
  */
-static void scan_number(struct scanner *s)
+static enum token_kind scan_number(struct scanner *s)
 {
+    int octal;
+    char bad = '\0';
+    int bad_line = 0;
+    int bad_col = 0;
+
     if (s->cur[0] == '0' && (s->cur[1] == 'x' || s->cur[1] == 'X')) {
         next_char(s);
         next_char(s);
@@ -137,16 +151,25 @@ static void scan_number(struct scanner *s)
             scan_error(s, s->line, s->col, "hex constant has no digits");
         while (is_hex_digit(*s->cur))
             next_char(s);
-    } else if (*s->cur == '0') {
-        while (is_digit(*s->cur)) {
-            if (*s->cur > '7')
-                scan_error(s, s->line, s->col, "invalid digit '%c' in octal constant", *s->cur);
-            next_char(s);
+        return TOK_NUMBER;
+    }
+    octal = *s->cur == '0';
+    while (is_digit(*s->cur)) {
+        if (octal && *s->cur > '7' && bad == '\0') {
+            bad = *s->cur;
+            bad_line = s->line;
+            bad_col = s->col;
         }
-    } else {
+        next_char(s);
+    }
+    if (match(s, '.')) {
         while (is_digit(*s->cur))
             next_char(s);
+        return TOK_FLOATCONST;
     }
+    if (bad != '\0')
+        scan_error(s, bad_line, bad_col, "invalid digit '%c' in octal constant", bad);
+    return TOK_NUMBER;
 }
 
 static int is_ident_start(char c)
@@ -312,10 +335,10 @@ struct token next_token(struct scanner *s)
         while (is_ident_char(*s->cur))
             next_char(s);
         t.kind = keyword_or_ident(t.start, s->cur - t.start);
-    } else if (is_digit(c)) {
-        scan_number(s);
-        scan_int_suffix(s);
-        t.kind = TOK_NUMBER;
+    } else if (is_digit(c) || (c == '.' && is_digit(s->cur[1]))) {
+        t.kind = scan_number(s);
+        if (t.kind == TOK_NUMBER)
+            scan_int_suffix(s);
     } else {
         next_char(s);
         switch (c) {
@@ -433,6 +456,8 @@ const char *token_name(enum token_kind kind)
         return "identifier";
     case TOK_NUMBER:
         return "number";
+    case TOK_FLOATCONST:
+        return "floating constant";
     case TOK_CHARCONST:
         return "character constant";
     case TOK_STRING:

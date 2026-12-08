@@ -511,6 +511,7 @@ static struct node *parse_string(struct parser *p)
  * primary-expression:
  *     identifier
  *     number
+ *     floating-constant
  *     character-constant
  *     string
  *     '(' expression ')'
@@ -521,7 +522,7 @@ static struct node *parse_primary_expression(struct parser *p)
 
     if (accept(p, TOK_IDENT))
         return new_leaf(NODE_IDENT, p->prev);
-    if (accept(p, TOK_NUMBER))
+    if (accept(p, TOK_NUMBER) || accept(p, TOK_FLOATCONST))
         return new_leaf(NODE_NUMBER, p->prev);
     if (accept(p, TOK_CHARCONST))
         return new_leaf(NODE_CHAR, p->prev);

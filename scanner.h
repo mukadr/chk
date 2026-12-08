@@ -5,6 +5,7 @@ enum token_kind {
     TOK_EOF,
     TOK_IDENT,
     TOK_NUMBER,
+    TOK_FLOATCONST,
     TOK_CHARCONST,
     TOK_STRING,
 
