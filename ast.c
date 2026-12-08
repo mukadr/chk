@@ -85,6 +85,8 @@ static const char *node_name(enum node_kind kind)
         return "return";
     case NODE_STRING:
         return "string";
+    case NODE_SWITCH:
+        return "switch";
     case NODE_TYPE:
         return "type";
     case NODE_TYPEDEF:

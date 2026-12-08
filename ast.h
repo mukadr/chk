@@ -25,6 +25,7 @@
  *     break, continue
  *     if      lhs: the condition; rhs: the then branch; els: the else branch, or NULL
  *     while   lhs: the condition; rhs: the body
+ *     switch  lhs: the expression; rhs: the body
  *     do      lhs: the body; rhs: the condition (source order)
  *     for     lhs: init, condition, step, each an expr or empty node; rhs: the body
  *
@@ -66,6 +67,7 @@ enum node_kind {
     NODE_POSTFIX,
     NODE_RETURN,
     NODE_STRING,
+    NODE_SWITCH,
     NODE_TYPE,
     NODE_TYPEDEF,
     NODE_UNARY,

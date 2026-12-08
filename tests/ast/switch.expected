@@ -1,0 +1,28 @@
+unit
+  func int main
+    param void
+    block
+      var int x
+      switch
+        ident x
+        block
+          expr
+            assign =
+              ident x
+              number 1
+          break
+      switch
+        binary ,
+          binary +
+            ident x
+            number 1
+          ident x
+        expr
+          assign =
+            ident x
+            number 2
+      switch
+        ident x
+        empty
+      return
+        ident x
