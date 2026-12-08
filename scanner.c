@@ -125,21 +125,29 @@ static int is_hex_digit(char c)
 }
 
 /*
- * Scan a number: an integer constant, or a floating constant if a '.'
- * follows the digits. An integer is hex after 0x or 0X, octal after a
- * leading 0 (so 0 itself is octal), decimal otherwise.
+ * Scan a number: an integer constant, or a floating constant if a '.' or an
+ * exponent follows the digits. An integer is hex after 0x or 0X, octal after
+ * a leading 0 (so 0 itself is octal), decimal otherwise.
  *
  * floating-constant:
+ *     fraction exponent?
+ *     digit+ exponent
+ *
+ * fraction:
  *     digit* '.' digit+
  *     digit+ '.'
  *
- * Only the '.' tells the two apart, so a digit that is bad in octal is
- * reported after the digits, and only for an integer: 08 is an error, 08.5
- * is fine.
+ * exponent:
+ *     ('e' | 'E') ('+' | '-')? digit+
+ *
+ * Only what follows the digits tells the two apart, so a digit that is bad
+ * in octal is reported after them, and only for an integer: 08 is an error,
+ * 08.5 and 08e1 are fine.
  */
 static enum token_kind scan_number(struct scanner *s)
 {
     int octal;
+    int floating = 0;
     char bad = '\0';
     int bad_line = 0;
     int bad_col = 0;
@@ -165,8 +173,19 @@ static enum token_kind scan_number(struct scanner *s)
     if (match(s, '.')) {
         while (is_digit(*s->cur))
             next_char(s);
-        return TOK_FLOATCONST;
+        floating = 1;
     }
+    if (match(s, 'e') || match(s, 'E')) {
+        if (!match(s, '+'))
+            match(s, '-');
+        if (!is_digit(*s->cur))
+            scan_error(s, s->line, s->col, "exponent has no digits");
+        while (is_digit(*s->cur))
+            next_char(s);
+        floating = 1;
+    }
+    if (floating)
+        return TOK_FLOATCONST;
     if (bad != '\0')
         scan_error(s, bad_line, bad_col, "invalid digit '%c' in octal constant", bad);
     return TOK_NUMBER;
