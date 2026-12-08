@@ -198,9 +198,44 @@ Design:
 
 The order of the phases below is still open.
 
+### Type qualifiers
+
+Design:
+
+- **A qualifier is a flag on a type**, not a type of its own: `struct type` gets a `quals` field,
+  `Q_CONST | Q_VOLATILE`. `qualified(t, quals)` returns a copy of `t` with the flags added. It never
+  changes `t` itself, because a basic type is one shared static and a typedef's type is shared by
+  every use of the name.
+- **Qualifiers in the specifiers are collected apart from the specifier sum.** They combine with
+  any type and may come in any position, `const int` or `int const`, so the parser gathers them in
+  their own mask and qualifies the type once the specifiers end. In C89 the same qualifier may not
+  appear twice in one list, so `const const int` is an error (C99 allows it).
+- **Qualifiers after a `*` belong to that pointer:**
+  ```
+  pointer:
+      '*' type-qualifier* pointer?
+  ```
+  `const char *p` is a pointer to const char; `char *const p` is a const pointer to char.
+- **A qualified typedef name qualifies the type the name stands for:** with `typedef int *P;`,
+  `const P p` is `int *const p`, not `const int *p`. A qualified array type qualifies its elements
+  instead (C89 6.5.3), so `qualified` goes down to the element type.
+- **The dump spells qualifiers where C puts them:** before the basic type and after a star,
+  `const char *volatile *pp`. A typedef name is printed resolved, as always.
+- **What stays for the semantic phase:** assigning to a const object (`is_lvalue` stays a grammar
+  check), and a qualifier repeated through a typedef: `typedef const int CI; const CI x;`.
+
+Sketched steps:
+
+1. The keywords `const` and `volatile` in declaration specifiers, in any order: `const int x`,
+   `unsigned const long y`. Type names share the specifier code, so casts and `sizeof` follow:
+   `(const char) c`. err test: `const const int x;`.
+2. Qualified pointers: `int *const p`, `const char *volatile *pp`, also in abstract declarators,
+   `(char *const *) 0`. err test: `int *const const p;`.
+3. Qualifiers with typedef names: `const T x`, `T const x`, `const P p` (`int *const p`), and a
+   qualified array typedef.
+
 ### Later
 
-- the type qualifiers `const` and `volatile`, including after a `*`: `int *const p`
 - structs, unions and enums
 - `switch`, `case`, `default`, `goto` and labels
 - initializers for globals
