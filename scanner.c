@@ -234,6 +234,30 @@ static void scan_int_suffix(struct scanner *s)
     }
 }
 
+/*
+ * floating-suffix:
+ *     'f' | 'F' | 'l' | 'L'
+ *
+ * f or F makes the constant a float, l or L a long double; at most one of
+ * them. As for integers, if a letter or digit still follows, the whole suffix
+ * is reported, e.g. "u" in 1.5u.
+ */
+static void scan_float_suffix(struct scanner *s)
+{
+    const char *start = s->cur;
+    int line = s->line;
+    int col = s->col;
+    const char *end;
+
+    if (*s->cur == 'f' || *s->cur == 'F' || *s->cur == 'l' || *s->cur == 'L')
+        next_char(s);
+    if (is_ident_char(*s->cur)) {
+        for (end = s->cur; is_ident_char(*end); end++)
+            ;
+        scan_error(s, line, col, "invalid suffix \"%.*s\" on floating constant", (int)(end - start), start);
+    }
+}
+
 static int is_octal_digit(char c)
 {
     return c >= '0' && c <= '7';
@@ -358,6 +382,8 @@ struct token next_token(struct scanner *s)
         t.kind = scan_number(s);
         if (t.kind == TOK_NUMBER)
             scan_int_suffix(s);
+        else
+            scan_float_suffix(s);
     } else {
         next_char(s);
         switch (c) {

@@ -1,0 +1,36 @@
+unit
+  func int main
+    param void
+    block
+      var float f
+      var long double ld
+      expr
+        assign =
+          ident f
+          number 1.5f
+      expr
+        assign =
+          ident f
+          number 1.F
+      expr
+        assign =
+          ident f
+          number 1e5f
+      expr
+        assign =
+          ident ld
+          number 2e3L
+      expr
+        assign =
+          ident ld
+          number .5l
+      expr
+        assign =
+          ident f
+          number 0x1f
+      expr
+        assign =
+          ident ld
+          number 10L
+      return
+        number 0
