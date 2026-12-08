@@ -1,0 +1,62 @@
+unit
+  func int main
+    param void
+    block
+      var int x
+      var int n
+      switch
+        ident x
+        block
+          case
+            number 0
+            expr
+              assign =
+                ident n
+                number 1
+          break
+          case
+            number 1
+            case
+              number 2
+              expr
+                assign =
+                  ident n
+                  number 2
+          break
+          case
+            binary +
+              number 1
+              binary *
+                number 2
+                number 3
+            case
+              cond
+                ident x
+                number 8
+                number 9
+              expr
+                assign =
+                  ident n
+                  number 3
+          default
+            expr
+              assign =
+                ident n
+                number 4
+      switch
+        ident x
+        default
+          empty
+      switch
+        ident x
+        block
+          expr
+            assign =
+              ident n
+              number 0
+          default
+            case
+              char 'a'
+              empty
+      return
+        ident n

@@ -11,9 +11,11 @@ static const struct {
     enum token_kind kind;
 } keywords[] = {
     { "break", TOK_BREAK },
+    { "case", TOK_CASE },
     { "char", TOK_CHAR },
     { "const", TOK_CONST },
     { "continue", TOK_CONTINUE },
+    { "default", TOK_DEFAULT },
     { "do", TOK_DO },
     { "double", TOK_DOUBLE },
     { "else", TOK_ELSE },
@@ -512,12 +514,16 @@ const char *token_name(enum token_kind kind)
         return "string literal";
     case TOK_BREAK:
         return "'break'";
+    case TOK_CASE:
+        return "'case'";
     case TOK_CHAR:
         return "'char'";
     case TOK_CONST:
         return "'const'";
     case TOK_CONTINUE:
         return "'continue'";
+    case TOK_DEFAULT:
+        return "'default'";
     case TOK_DO:
         return "'do'";
     case TOK_DOUBLE:

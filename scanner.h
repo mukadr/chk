@@ -11,9 +11,11 @@ enum token_kind {
 
     /* keywords */
     TOK_BREAK,
+    TOK_CASE,
     TOK_CHAR,
     TOK_CONST,
     TOK_CONTINUE,
+    TOK_DEFAULT,
     TOK_DO,
     TOK_DOUBLE,
     TOK_ELSE,

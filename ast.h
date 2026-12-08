@@ -26,6 +26,8 @@
  *     if      lhs: the condition; rhs: the then branch; els: the else branch, or NULL
  *     while   lhs: the condition; rhs: the body
  *     switch  lhs: the expression; rhs: the body
+ *     case    lhs: the value; rhs: the statement the label is on
+ *     default lhs: the statement the label is on
  *     do      lhs: the body; rhs: the condition (source order)
  *     for     lhs: init, condition, step, each an expr or empty node; rhs: the body
  *
@@ -50,10 +52,12 @@ enum node_kind {
     NODE_BLOCK,
     NODE_BREAK,
     NODE_CALL,
+    NODE_CASE,
     NODE_CAST,
     NODE_CHAR,
     NODE_COND,
     NODE_CONTINUE,
+    NODE_DEFAULT,
     NODE_DO,
     NODE_EMPTY,
     NODE_EXPR,

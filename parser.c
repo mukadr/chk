@@ -1046,6 +1046,8 @@ static struct node *parse_for_part(struct parser *p, enum token_kind end)
  *     'do' statement 'while' '(' expression ')' ';'
  *     'for' '(' for-part for-part for-part ')' statement
  *     'switch' '(' expression ')' statement
+ *     'case' constant-expression ':' statement
+ *     'default' ':' statement
  *     'break' ';'
  *     'continue' ';'
  *     'return' expression? ';'
@@ -1108,6 +1110,20 @@ static struct node *parse_statement(struct parser *p)
         n->lhs = parse_expression(p);
         expect(p, TOK_RPAREN);
         n->rhs = parse_statement(p);
+        break;
+    case TOK_CASE:
+        advance(p);
+        n = new_node(NODE_CASE);
+        /* a constant-expression, as in an array size: no assignment, no comma */
+        n->lhs = parse_conditional_expression(p);
+        expect(p, TOK_COLON);
+        n->rhs = parse_statement(p);
+        break;
+    case TOK_DEFAULT:
+        advance(p);
+        n = new_node(NODE_DEFAULT);
+        expect(p, TOK_COLON);
+        n->lhs = parse_statement(p);
         break;
     case TOK_BREAK:
         advance(p);
