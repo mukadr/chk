@@ -280,12 +280,22 @@ static void print_suffix(const struct type *t)
     print_suffix(t->base);
 }
 
+/* The qualifiers of a type, each followed by a space: "const volatile ". */
+static void print_quals(int quals)
+{
+    if (quals & Q_CONST)
+        printf("const ");
+    if (quals & Q_VOLATILE)
+        printf("volatile ");
+}
+
 /*
  * Print a type and a name the way C declares them: int x, int **pp, int *a[3],
- * int (*p)[3], and int * for an unnamed parameter.
+ * int (*p)[3], const int c, and int * for an unnamed parameter.
  */
 static void print_declarator(const struct type *t, struct token name)
 {
+    print_quals(basic_of(t)->quals);
     printf("%s", type_name(basic_of(t)));
     if (t != basic_of(t) || name.len > 0)
         printf(" ");

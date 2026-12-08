@@ -27,8 +27,15 @@ enum type_kind {
     TY_FUNC
 };
 
+/* The type qualifiers, as flags: a type can be both const and volatile. */
+enum {
+    Q_CONST = 1,
+    Q_VOLATILE = 2
+};
+
 struct type {
     enum type_kind kind;
+    int quals;              /* Q_CONST, Q_VOLATILE, or both */
     struct type *base;      /* TY_PTR: the type pointed to; TY_ARRAY: the element type;
                                TY_FUNC: the return type */
     struct node *size;      /* TY_ARRAY: the size expression, or NULL for [] */
@@ -36,6 +43,7 @@ struct type {
 };
 
 struct type *type_basic(enum type_kind kind);
+struct type *qualified(struct type *t, int quals);
 struct type *pointer_to(struct type *base);
 struct type *array_of(struct type *base, struct node *size);
 struct type *func_returning(struct type *base, struct node *params);

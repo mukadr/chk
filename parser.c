@@ -169,10 +169,23 @@ static int is_type_specifier(struct parser *p)
     return specifier_weight(p->tok.kind) != 0;
 }
 
-/* Does the current token start a type: a type specifier or a typedef name? */
+/* The qualifier flag of a type qualifier token, or 0 if the token is not one. */
+static int qualifier_flag(enum token_kind kind)
+{
+    switch (kind) {
+    case TOK_CONST:
+        return Q_CONST;
+    case TOK_VOLATILE:
+        return Q_VOLATILE;
+    default:
+        return 0;
+    }
+}
+
+/* Does the current token start a type: a type specifier, a qualifier or a typedef name? */
 static int is_type_start(struct parser *p)
 {
-    return is_type_specifier(p) || typedef_type(p) != NULL;
+    return is_type_specifier(p) || qualifier_flag(p->tok.kind) != 0 || typedef_type(p) != NULL;
 }
 
 /* Does the current token start a declaration rather than a statement? */
@@ -230,14 +243,21 @@ static struct type *type_of_specifiers(int spec)
 /*
  * type-specifiers:
  *     typedef-name
- *     type-specifier+
+ *     (type-specifier | type-qualifier)+
  *
  * type-specifier: one of
  *     'void' 'char' 'short' 'int' 'long' 'float' 'double' 'signed' 'unsigned'
  *
+ * type-qualifier: one of
+ *     'const' 'volatile'
+ *
  * Any order is fine, but only the sets C89 lists. Every part of a valid set is
  * valid too, so the set is checked after each specifier and the error points
- * at the one that spoils it.
+ * at the one that spoils it. At least one type specifier is needed: chk has no
+ * implicit int.
+ *
+ * Qualifiers go with any set, so they are kept apart from the sum, and the
+ * type is qualified once the specifiers end. C89 allows each one only once.
  *
  * A typedef name is a whole set by itself, so no specifier may follow it. It
  * is only looked for first: in unsigned T, the T is the declarator's name.
@@ -245,6 +265,8 @@ static struct type *type_of_specifiers(int spec)
 static struct type *parse_type_specifiers(struct parser *p)
 {
     int spec = 0;
+    int quals = 0;
+    int q;
     struct type *type;
 
     type = typedef_type(p);
@@ -254,19 +276,28 @@ static struct type *parse_type_specifiers(struct parser *p)
             error(p, "invalid combination of type specifiers");
         return type;
     }
-    if (!is_type_specifier(p))
-        expected(p, "type");
-    while (is_type_specifier(p)) {
-        spec += specifier_weight(p->tok.kind);
-        type = type_of_specifiers(spec);
-        if (type == NULL) {
-            if ((spec & (3 * SPEC_LONG)) == 2 * SPEC_LONG)
-                error(p, "'long long' is not C89");
-            error(p, "invalid combination of type specifiers");
+    for (;;) {
+        q = qualifier_flag(p->tok.kind);
+        if (q != 0) {
+            if (quals & q)
+                error(p, "duplicate '%.*s'", p->tok.len, p->tok.start);
+            quals |= q;
+        } else if (is_type_specifier(p)) {
+            spec += specifier_weight(p->tok.kind);
+            type = type_of_specifiers(spec);
+            if (type == NULL) {
+                if ((spec & (3 * SPEC_LONG)) == 2 * SPEC_LONG)
+                    error(p, "'long long' is not C89");
+                error(p, "invalid combination of type specifiers");
+            }
+        } else {
+            break;
         }
         advance(p);
     }
-    return type;
+    if (type == NULL)
+        expected(p, "type");
+    return qualified(type, quals);
 }
 
 /*

@@ -12,6 +12,7 @@ static const struct {
 } keywords[] = {
     { "break", TOK_BREAK },
     { "char", TOK_CHAR },
+    { "const", TOK_CONST },
     { "continue", TOK_CONTINUE },
     { "do", TOK_DO },
     { "double", TOK_DOUBLE },
@@ -28,6 +29,7 @@ static const struct {
     { "typedef", TOK_TYPEDEF },
     { "unsigned", TOK_UNSIGNED },
     { "void", TOK_VOID },
+    { "volatile", TOK_VOLATILE },
     { "while", TOK_WHILE },
 };
 
@@ -511,6 +513,8 @@ const char *token_name(enum token_kind kind)
         return "'break'";
     case TOK_CHAR:
         return "'char'";
+    case TOK_CONST:
+        return "'const'";
     case TOK_CONTINUE:
         return "'continue'";
     case TOK_DO:
@@ -543,6 +547,8 @@ const char *token_name(enum token_kind kind)
         return "'unsigned'";
     case TOK_VOID:
         return "'void'";
+    case TOK_VOLATILE:
+        return "'volatile'";
     case TOK_WHILE:
         return "'while'";
     case TOK_LPAREN:

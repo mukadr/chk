@@ -12,6 +12,7 @@ enum token_kind {
     /* keywords */
     TOK_BREAK,
     TOK_CHAR,
+    TOK_CONST,
     TOK_CONTINUE,
     TOK_DO,
     TOK_DOUBLE,
@@ -28,6 +29,7 @@ enum token_kind {
     TOK_TYPEDEF,
     TOK_UNSIGNED,
     TOK_VOID,
+    TOK_VOLATILE,
     TOK_WHILE,
 
     /* punctuators */

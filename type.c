@@ -26,6 +26,22 @@ static struct type *derived(enum type_kind kind, struct type *base)
     return t;
 }
 
+/*
+ * t with the qualifiers quals added. t itself is never changed: a basic type is
+ * shared by every use, so a qualified one is a copy.
+ */
+struct type *qualified(struct type *t, int quals)
+{
+    struct type *q;
+
+    if ((t->quals | quals) == t->quals)
+        return t;
+    q = derived(t->kind, t->base);
+    *q = *t;
+    q->quals |= quals;
+    return q;
+}
+
 /* A pointer to base. */
 struct type *pointer_to(struct type *base)
 {

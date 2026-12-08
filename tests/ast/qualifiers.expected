@@ -1,0 +1,26 @@
+unit
+  var const int c
+  var const int ci
+  var volatile unsigned long v
+  var const unsigned long ucl
+  var const volatile char cv
+  var const volatile char vc
+  var int constant
+  func int f
+    param const int n
+    param volatile double
+  func int main
+    param void
+    block
+      var const char ch
+      var int x
+      expr
+        assign =
+          ident x
+          cast const int
+            ident ch
+      return
+        binary +
+          unary sizeof
+            type volatile long
+          ident x
