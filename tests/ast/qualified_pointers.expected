@@ -1,0 +1,31 @@
+unit
+  var const char *s
+  var char *const cp
+  var const char *const ccp
+  var int *volatile *const vpp
+  var char *const volatile cv
+  var int *const a[3]
+  var int (*const fp)(void)
+  var int (*const pa)[3]
+  func void f
+    param char *const argv[]
+    param const int *volatile
+  func int main
+    param void
+    block
+      var char c
+      expr
+        assign =
+          ident c
+          unary *
+            cast char *const *
+              number 0
+      return
+        binary +
+          binary +
+            unary sizeof
+              type int *const
+            cast int
+              cast const char *
+                number 0
+          ident c

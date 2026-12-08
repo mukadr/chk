@@ -217,6 +217,16 @@ static void print_expr(const struct node *n)
     }
 }
 
+/* The qualifiers of a type, separated by a space: "const volatile". Returns whether it printed any. */
+static int print_quals(int quals)
+{
+    if (quals & Q_CONST)
+        printf("const");
+    if (quals & Q_VOLATILE)
+        printf((quals & Q_CONST) ? " volatile" : "volatile");
+    return quals != 0;
+}
+
 /* Is t built from another type: a pointer, an array or a function? */
 static int is_derived(const struct type *t)
 {
@@ -239,20 +249,29 @@ static int needs_parens(const struct type *t)
 
 /*
  * C spells a declarator inside out: the derivation nearest the basic type is
- * written farthest from the name. The part before the name (stars, and a '('
- * where a pointer points to an array or function) comes from the bottom of
- * the chain up; the part after it (sizes, parameters, and the ')') from the
- * top down.
+ * written farthest from the name. The part before the name (stars with their
+ * qualifiers, and a '(' where a pointer points to an array or function) comes
+ * from the bottom of the chain up; the part after it (sizes, parameters, and
+ * the ')') from the top down.
+ *
+ * print_prefix returns whether it ended with a qualifier, a word that needs a
+ * space before what comes next: char *const *p, not char *const*p.
  */
-static void print_prefix(const struct type *t)
+static int print_prefix(const struct type *t)
 {
+    int word;
+
     if (!is_derived(t))
-        return;
-    print_prefix(t->base);
+        return 0;
+    word = print_prefix(t->base);
+    if (t->kind != TY_PTR)
+        return word;
+    if (word)
+        printf(" ");
     if (needs_parens(t))
         printf("(");
-    if (t->kind == TY_PTR)
-        printf("*");
+    printf("*");
+    return print_quals(t->quals);
 }
 
 static void print_suffix(const struct type *t)
@@ -280,26 +299,19 @@ static void print_suffix(const struct type *t)
     print_suffix(t->base);
 }
 
-/* The qualifiers of a type, each followed by a space: "const volatile ". */
-static void print_quals(int quals)
-{
-    if (quals & Q_CONST)
-        printf("const ");
-    if (quals & Q_VOLATILE)
-        printf("volatile ");
-}
-
 /*
  * Print a type and a name the way C declares them: int x, int **pp, int *a[3],
- * int (*p)[3], const int c, and int * for an unnamed parameter.
+ * int (*p)[3], const int c, char *const p, and int * for an unnamed parameter.
  */
 static void print_declarator(const struct type *t, struct token name)
 {
-    print_quals(basic_of(t)->quals);
+    if (print_quals(basic_of(t)->quals))
+        printf(" ");
     printf("%s", type_name(basic_of(t)));
     if (t != basic_of(t) || name.len > 0)
         printf(" ");
-    print_prefix(t);
+    if (print_prefix(t) && name.len > 0)
+        printf(" ");
     printf("%.*s", name.len, name.start);
     print_suffix(t);
 }

@@ -182,6 +182,21 @@ static int qualifier_flag(enum token_kind kind)
     }
 }
 
+/*
+ * Consume the current token, a type qualifier, and add it to quals. C89
+ * allows each qualifier only once in a list: const const int is an error.
+ */
+static int add_qualifier(struct parser *p, int quals)
+{
+    int q;
+
+    q = qualifier_flag(p->tok.kind);
+    if (quals & q)
+        error(p, "duplicate '%.*s'", p->tok.len, p->tok.start);
+    advance(p);
+    return quals | q;
+}
+
 /* Does the current token start a type: a type specifier, a qualifier or a typedef name? */
 static int is_type_start(struct parser *p)
 {
@@ -266,7 +281,6 @@ static struct type *parse_type_specifiers(struct parser *p)
 {
     int spec = 0;
     int quals = 0;
-    int q;
     struct type *type;
 
     type = typedef_type(p);
@@ -277,11 +291,8 @@ static struct type *parse_type_specifiers(struct parser *p)
         return type;
     }
     for (;;) {
-        q = qualifier_flag(p->tok.kind);
-        if (q != 0) {
-            if (quals & q)
-                error(p, "duplicate '%.*s'", p->tok.len, p->tok.start);
-            quals |= q;
+        if (qualifier_flag(p->tok.kind) != 0) {
+            quals = add_qualifier(p, quals);
         } else if (is_type_specifier(p)) {
             spec += specifier_weight(p->tok.kind);
             type = type_of_specifiers(spec);
@@ -290,10 +301,10 @@ static struct type *parse_type_specifiers(struct parser *p)
                     error(p, "'long long' is not C89");
                 error(p, "invalid combination of type specifiers");
             }
+            advance(p);
         } else {
             break;
         }
-        advance(p);
     }
     if (type == NULL)
         expected(p, "type");
@@ -336,16 +347,25 @@ static void check_lvalue_operand(struct parser *p, struct token op, const struct
 
 /*
  * pointer:
- *     '*'*
+ *     '*' type-qualifier* pointer?
  *
  * Each '*' makes a pointer to the type so far, so in int **pp the type is a
  * pointer to a pointer to int. The stars belong to the declarator, not to the
  * type specifiers: they apply to one name only.
+ *
+ * The qualifiers after a '*' qualify that pointer: char *const p is a const
+ * pointer to char, while in const char *p the char is const.
  */
 static struct type *parse_pointer(struct parser *p, struct type *type)
 {
-    while (accept(p, TOK_STAR))
-        type = pointer_to(type);
+    int quals;
+
+    while (accept(p, TOK_STAR)) {
+        quals = 0;
+        while (qualifier_flag(p->tok.kind) != 0)
+            quals = add_qualifier(p, quals);
+        type = qualified(pointer_to(type), quals);
+    }
     return type;
 }
 
