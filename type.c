@@ -28,12 +28,16 @@ static struct type *derived(enum type_kind kind, struct type *base)
 
 /*
  * t with the qualifiers quals added. t itself is never changed: a basic type is
- * shared by every use, so a qualified one is a copy.
+ * shared by every use, and a typedef's type by every use of the name, so a
+ * qualified one is a copy. An array is never qualified itself; its elements are
+ * (C89 6.5.3): with typedef int A[3], const A a is const int a[3].
  */
 struct type *qualified(struct type *t, int quals)
 {
     struct type *q;
 
+    if (t->kind == TY_ARRAY)
+        return array_of(qualified(t->base, quals), t->size);
     if ((t->quals | quals) == t->quals)
         return t;
     q = derived(t->kind, t->base);

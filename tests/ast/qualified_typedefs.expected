@@ -1,0 +1,25 @@
+unit
+  typedef int T
+  typedef int *P
+  typedef int A[3]
+  typedef char *M[2][4]
+  var const int c
+  var const int tc
+  var const int *p
+  var int *const cp
+  var int *const volatile vp
+  var const int a[3]
+  var char *const m[2][4]
+  func void f
+    param const int n
+    param int *const
+  func int main
+    param void
+    block
+      var const int x
+      return
+        binary +
+          ident x
+          unary *
+            cast int *const
+              number 0

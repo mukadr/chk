@@ -257,7 +257,7 @@ static struct type *type_of_specifiers(int spec)
 
 /*
  * type-specifiers:
- *     typedef-name
+ *     type-qualifier* typedef-name type-qualifier*
  *     (type-specifier | type-qualifier)+
  *
  * type-specifier: one of
@@ -274,26 +274,25 @@ static struct type *type_of_specifiers(int spec)
  * Qualifiers go with any set, so they are kept apart from the sum, and the
  * type is qualified once the specifiers end. C89 allows each one only once.
  *
- * A typedef name is a whole set by itself, so no specifier may follow it. It
- * is only looked for first: in unsigned T, the T is the declarator's name.
+ * A typedef name is a whole set by itself, so no specifier may come with it,
+ * only qualifiers: const T and T const. It is only looked for while there is no
+ * type yet: in unsigned T, the T is the declarator's name.
  */
 static struct type *parse_type_specifiers(struct parser *p)
 {
     int spec = 0;
     int quals = 0;
-    struct type *type;
+    struct type *type = NULL;
 
-    type = typedef_type(p);
-    if (type != NULL) {
-        advance(p);
-        if (is_type_specifier(p))
-            error(p, "invalid combination of type specifiers");
-        return type;
-    }
     for (;;) {
         if (qualifier_flag(p->tok.kind) != 0) {
             quals = add_qualifier(p, quals);
+        } else if (type == NULL && typedef_type(p) != NULL) {
+            type = typedef_type(p);
+            advance(p);
         } else if (is_type_specifier(p)) {
+            if (type != NULL && spec == 0)     /* the type came from a typedef name */
+                error(p, "invalid combination of type specifiers");
             spec += specifier_weight(p->tok.kind);
             type = type_of_specifiers(spec);
             if (type == NULL) {
