@@ -511,7 +511,13 @@ struct token next_token(struct scanner *s)
             break;
         case '.':
             /* a '.' before a digit starts a number, .5: that was scanned above */
-            t.kind = TOK_DOT;
+            if (s->cur[0] == '.' && s->cur[1] == '.') {     /* ..., but .. is two dots */
+                next_char(s);
+                next_char(s);
+                t.kind = TOK_ELLIPSIS;
+            } else {
+                t.kind = TOK_DOT;
+            }
             break;
         case '+':
             if (match(s, '+'))
@@ -699,6 +705,8 @@ const char *token_name(enum token_kind kind)
         return "':'";
     case TOK_DOT:
         return "'.'";
+    case TOK_ELLIPSIS:
+        return "'...'";
     case TOK_ARROW:
         return "'->'";
     case TOK_PLUS:

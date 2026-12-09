@@ -77,6 +77,8 @@ static const char *node_name(enum node_kind kind)
         return "dot";
     case NODE_DO:
         return "do";
+    case NODE_ELLIPSIS:
+        return "ellipsis";
     case NODE_EMPTY:
         return "empty";
     case NODE_ENUM:
@@ -382,7 +384,10 @@ static void print_suffix(const struct type *t)
                 printf("%.*s ", param->storage.len, param->storage.start);
             if (param->is_inline)
                 printf("inline ");
-            print_declarator(param->type, param->tok);
+            if (param->kind == NODE_ELLIPSIS)
+                printf("...");
+            else
+                print_declarator(param->type, param->tok);
         }
         printf(")");
     }

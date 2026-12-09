@@ -22,6 +22,8 @@
  *     func    type: the return type; tok: the name, storage, is_inline; lhs: parameters;
  *             rhs: block, or NULL for a declaration. Any declarator of function type.
  *     param   type, tok: the name, or len 0 if unnamed; storage, is_inline
+ *     ellipsis
+ *             the '...' that ends a parameter list, after the last param node
  *     typedef type: the type the name stands for; tok: the name
  *     struct, union
  *             tok: the tag, or len 0 if untagged; lhs: the fields of its body, or NULL for
@@ -87,6 +89,7 @@ enum node_kind {
     NODE_DESIGNATOR,
     NODE_DOT,
     NODE_DO,
+    NODE_ELLIPSIS,
     NODE_EMPTY,
     NODE_ENUM,
     NODE_ENUMERATOR,

@@ -1839,17 +1839,27 @@ static struct node *parse_parameter_declaration(struct parser *p)
 
 /*
  * parameter-list:
- *     parameter-declaration (',' parameter-declaration)*
+ *     parameter-declaration (',' parameter-declaration)* (',' '...')?
  *
  * "(void)" is a list with one unnamed parameter of type void.
+ *
+ * A '...' after the last parameter takes any number of arguments more, as
+ * printf's does. It becomes an ellipsis node at the end of the list. C89 and
+ * C99 need one parameter before it at least: f(...) is an error (C23 allows
+ * it).
  */
 static struct node *parse_parameter_list(struct parser *p)
 {
     struct node *first, *last;
 
     first = last = parse_parameter_declaration(p);
-    while (accept(p, TOK_COMMA))
+    while (accept(p, TOK_COMMA)) {
+        if (accept(p, TOK_ELLIPSIS)) {
+            last->next = new_node(NODE_ELLIPSIS);
+            break;
+        }
         last = last->next = parse_parameter_declaration(p);
+    }
     return first;
 }
 

@@ -1,0 +1,29 @@
+unit
+  func int printf
+    param const char *fmt
+    ellipsis
+  func int sum
+    param int n
+    ellipsis
+  var int (*fp)(const char *, ...)
+  func void g
+    param int (*handler)(int, ...)
+  func int sum
+    param int n
+    ellipsis
+    block
+      return
+        ident n
+  func int main
+    param void
+    block
+      return
+        call
+          ident printf
+          string "%d %d\n"
+          number 1
+          call
+            ident sum
+            number 2
+            number 3
+            number 4
