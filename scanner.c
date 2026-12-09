@@ -152,13 +152,76 @@ static int is_hex_digit(char c)
 }
 
 /*
+ * Scan an exponent's sign and digits, after its letter: e or E in a decimal
+ * floating constant, p or P in a hex one. The digits are decimal in both.
+ */
+static void scan_exponent(struct scanner *s)
+{
+    if (!match(s, '+'))
+        match(s, '-');
+    if (!is_digit(*s->cur))
+        scan_error(s, s->line, s->col, "exponent has no digits");
+    while (is_digit(*s->cur))
+        next_char(s);
+}
+
+/*
+ * Scan what follows 0x or 0X: a hex integer, or a hex floating constant (C99)
+ * if a '.' or a binary exponent follows the digits.
+ *
+ * hex-floating-constant:
+ *     '0x' hex-fraction binary-exponent
+ *     '0x' hex-digit+ binary-exponent
+ *
+ * hex-fraction:
+ *     hex-digit* '.' hex-digit+
+ *     hex-digit+ '.'
+ *
+ * binary-exponent:
+ *     ('p' | 'P') ('+' | '-')? digit+
+ *
+ * The exponent is a power of 2, and it is required: without it, the f in
+ * 0x1.f could be a digit or a suffix.
+ */
+static enum token_kind scan_hex_number(struct scanner *s)
+{
+    int digits = 0;
+    int line = s->line;
+    int col = s->col;
+
+    while (is_hex_digit(*s->cur)) {
+        next_char(s);
+        digits = 1;
+    }
+    if (match(s, '.')) {
+        while (is_hex_digit(*s->cur)) {
+            next_char(s);
+            digits = 1;
+        }
+        if (!digits)
+            scan_error(s, line, col, "hex constant has no digits");
+        if (*s->cur != 'p' && *s->cur != 'P')
+            scan_error(s, s->line, s->col, "hex floating constant has no exponent");
+    }
+    if (!digits)
+        scan_error(s, line, col, "hex constant has no digits");
+    if (match(s, 'p') || match(s, 'P')) {
+        scan_exponent(s);
+        return TOK_FLOATCONST;
+    }
+    return TOK_NUMBER;
+}
+
+/*
  * Scan a number: an integer constant, or a floating constant if a '.' or an
- * exponent follows the digits. An integer is hex after 0x or 0X, octal after
- * a leading 0 (so 0 itself is octal), decimal otherwise.
+ * exponent follows the digits. A number is hex after 0x or 0X (see
+ * scan_hex_number), octal after a leading 0 (so 0 itself is octal), decimal
+ * otherwise.
  *
  * floating-constant:
  *     fraction exponent?
  *     digit+ exponent
+ *     hex-floating-constant
  *
  * fraction:
  *     digit* '.' digit+
@@ -182,11 +245,7 @@ static enum token_kind scan_number(struct scanner *s)
     if (s->cur[0] == '0' && (s->cur[1] == 'x' || s->cur[1] == 'X')) {
         next_char(s);
         next_char(s);
-        if (!is_hex_digit(*s->cur))
-            scan_error(s, s->line, s->col, "hex constant has no digits");
-        while (is_hex_digit(*s->cur))
-            next_char(s);
-        return TOK_NUMBER;
+        return scan_hex_number(s);
     }
     octal = *s->cur == '0';
     while (is_digit(*s->cur)) {
@@ -203,12 +262,7 @@ static enum token_kind scan_number(struct scanner *s)
         floating = 1;
     }
     if (match(s, 'e') || match(s, 'E')) {
-        if (!match(s, '+'))
-            match(s, '-');
-        if (!is_digit(*s->cur))
-            scan_error(s, s->line, s->col, "exponent has no digits");
-        while (is_digit(*s->cur))
-            next_char(s);
+        scan_exponent(s);
         floating = 1;
     }
     if (floating)

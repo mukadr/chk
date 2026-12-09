@@ -1,0 +1,15 @@
+unit
+  var double a
+    number 0x1.8p3
+  var double b
+    number 0x.8p-1
+  var double c
+    number 0x10.p+2
+  var double d
+    number 0X1P10
+  var float e
+    number 0x1.fp0f
+  var long double g
+    number 0xA.Bp1L
+  var int h
+    number 0x1f
