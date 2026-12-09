@@ -11,6 +11,7 @@ void pp_init(struct pp *pp, const char *filename, const char *src)
     pp->next = next_token(&pp->sc);
     pp->macros = NULL;
     pp->expanding = NULL;
+    pp->has_peeked = 0;
     pp->pending_bol = 0;
     pp->pending_space = 0;
 }
@@ -106,33 +107,87 @@ static struct token macro_name(struct pp *pp, struct token directive)
     return name;
 }
 
-/*
- * Are two replacement lists the same? A macro may be defined again only with
- * the same list (C99 6.10.3): the same tokens, with whitespace between the
- * same ones, though not as much. Whitespace before the first doesn't count.
- */
-static int same_body(struct macro *a, struct macro *b)
+/* Do two lists of tokens have the same text, with space between the same ones? */
+static int same_tokens(struct token *a, struct token *b, int n)
 {
     int i;
 
-    if (a->nbody != b->nbody)
-        return 0;
-    for (i = 0; i < a->nbody; i++) {
-        if (!same_text(a->body[i], b->body[i]))
+    for (i = 0; i < n; i++) {
+        if (!same_text(a[i], b[i]))
             return 0;
-        if (i > 0 && a->body[i].space != b->body[i].space)
+        if (i > 0 && a[i].space != b[i].space)
             return 0;
     }
     return 1;
 }
 
 /*
+ * Are two definitions of a macro the same? A macro may be defined again only
+ * the same way (C99 6.10.3): both function-like with the same parameters, or
+ * both not, and the same replacement list: the same tokens, with whitespace
+ * between the same ones, though not as much. Whitespace before the first
+ * doesn't count.
+ */
+static int same_definition(struct macro *a, struct macro *b)
+{
+    return a->is_function == b->is_function && a->nparams == b->nparams &&
+        same_tokens(a->params, b->params, a->nparams) && a->nbody == b->nbody &&
+        same_tokens(a->body, b->body, a->nbody);
+}
+
+/* Add t at the end of the list *toks of *n tokens. */
+static void append(struct token **toks, int *n, struct token t)
+{
+    *toks = grow(*toks, (*n + 1) * sizeof(**toks));
+    (*toks)[(*n)++] = t;
+}
+
+/*
+ * identifier-list:
+ *     identifier (',' identifier)*
+ *
+ * The parameters of a function-like macro, after its '(', up to and
+ * including the ')'. There may be none: #define f() 1.
+ */
+static void parse_params(struct pp *pp, struct macro *m)
+{
+    struct token t;
+    int i;
+
+    if (!at_line_end(pp) && pp->next.kind == TOK_RPAREN) {
+        scan(pp);
+        return;
+    }
+    for (;;) {
+        if (at_line_end(pp))
+            pp_error(pp, m->name, "missing ')' in the parameters of macro '%.*s'", m->name.len,
+                m->name.start);
+        t = scan(pp);
+        if (!is_identifier(t))
+            pp_error(pp, t, "expected a parameter name, found '%.*s'", t.len, t.start);
+        for (i = 0; i < m->nparams; i++) {
+            if (same_text(m->params[i], t))
+                pp_error(pp, t, "duplicate macro parameter '%.*s'", t.len, t.start);
+        }
+        append(&m->params, &m->nparams, t);
+        if (at_line_end(pp))
+            continue;   /* reported above */
+        t = scan(pp);
+        if (t.kind == TOK_RPAREN)
+            return;
+        if (t.kind != TOK_COMMA)
+            pp_error(pp, t, "expected ',' or ')' after a macro parameter, found '%.*s'", t.len, t.start);
+    }
+}
+
+/*
  * control-line:
  *     '#' 'define' identifier replacement-list new-line
+ *     '#' 'define' identifier '(' identifier-list? ')' replacement-list new-line
  *
- * An object-like macro: the rest of the line is its replacement list, kept
- * as tokens. A '(' right after the name, with no space, would make a
- * function-like macro, which chk doesn't read yet.
+ * The rest of the line is the replacement list, kept as tokens. A '(' right
+ * after the name, with no space, makes a function-like macro; with a space,
+ * #define f (x), the '(' starts the replacement list.
  */
 static void define(struct pp *pp, struct token directive)
 {
@@ -140,17 +195,21 @@ static void define(struct pp *pp, struct token directive)
 
     m = grow(NULL, sizeof(*m));
     m->name = macro_name(pp, directive);
+    m->is_function = 0;
+    m->params = NULL;
+    m->nparams = 0;
     m->body = NULL;
     m->nbody = 0;
-    if (!at_line_end(pp) && pp->next.kind == TOK_LPAREN && !pp->next.space)
-        pp_error(pp, pp->next, "function-like macros are not supported yet");
-    while (!at_line_end(pp)) {
-        m->body = grow(m->body, (m->nbody + 1) * sizeof(*m->body));
-        m->body[m->nbody++] = scan(pp);
+    if (!at_line_end(pp) && pp->next.kind == TOK_LPAREN && !pp->next.space) {
+        scan(pp);
+        m->is_function = 1;
+        parse_params(pp, m);
     }
+    while (!at_line_end(pp))
+        append(&m->body, &m->nbody, scan(pp));
     old = find_macro(pp, m->name);
     if (old != NULL) {
-        if (!same_body(old, m))
+        if (!same_definition(old, m))
             pp_error(pp, m->name, "macro '%.*s' redefined differently", m->name.len, m->name.start);
         return;
     }
@@ -223,54 +282,57 @@ static int is_expanding(struct pp *pp, struct macro *m)
     return 0;
 }
 
-/*
- * Start expanding m, whose name is the token name: its body is read next.
- * The body's tokens are copied and placed where the name was, so an error in
- * them points at the use of the macro, and the first takes the name's flags,
- * so -E prints the expansion where the name was. An empty body hands the
- * name's flags to whichever token comes next.
- */
-static void expand(struct pp *pp, struct macro *m, struct token name)
+/* Read the n tokens toks before anything else: the expansion of m, or an argument if m is NULL. */
+static struct expansion *push_expansion(struct pp *pp, struct macro *m, struct token *toks, int n)
 {
     struct expansion *e;
-    int i;
 
-    if (m->nbody == 0) {
-        pp->pending_bol |= name.bol;
-        pp->pending_space |= name.space;
-        return;
-    }
     e = grow(NULL, sizeof(*e));
     e->macro = m;
-    e->toks = grow(NULL, m->nbody * sizeof(*e->toks));
-    for (i = 0; i < m->nbody; i++) {
-        e->toks[i] = m->body[i];
-        e->toks[i].line = name.line;
-        e->toks[i].col = name.col;
-    }
-    e->toks[0].bol = name.bol;
-    e->toks[0].space = name.space;
+    e->toks = toks;
+    e->ntoks = n;
     e->pos = 0;
     e->next = pp->expanding;
     pp->expanding = e;
+    return e;
+}
+
+/* The token that ends an argument being expanded on its own: see expand_argument. */
+static struct token end_of_argument(struct token where)
+{
+    struct token t;
+
+    t = where;
+    t.kind = TOK_EOF;
+    t.start = "";
+    t.len = 0;
+    return t;
 }
 
 /*
- * The next token, before macro expansion: from the innermost expansion in
- * progress, or from the file. An expansion that is used up ends here, not when
- * its last token is read, so that while that token is looked at, the macro
- * still counts as being expanded. A '#' that starts a line in the file begins
- * a directive, which is carried out and makes no token; a '#' anywhere else is
- * an ordinary token, for the parser to reject.
+ * The next token, before macro expansion: a token put back, or one from the
+ * innermost expansion in progress, or from the file. An expansion that is
+ * used up ends here, not when its last token is read, so that while that
+ * token is looked at, the macro still counts as being expanded. An argument's
+ * expansion doesn't end here but gives an end of file, for expand_argument to
+ * stop at. A '#' that starts a line in the file begins a directive, which is
+ * carried out and makes no token; a '#' anywhere else is an ordinary token,
+ * for the parser to reject.
  */
 static struct token unexpanded_token(struct pp *pp)
 {
     struct token t;
     struct expansion *e;
 
+    if (pp->has_peeked) {
+        pp->has_peeked = 0;
+        return pp->peeked;
+    }
     for (;;) {
         e = pp->expanding;
-        if (e != NULL && e->pos == e->macro->nbody) {
+        if (e != NULL && e->pos == e->ntoks) {
+            if (e->macro == NULL)
+                return end_of_argument(e->ntoks > 0 ? e->toks[e->ntoks - 1] : pp->next);
             pp->expanding = e->next;
             continue;
         }
@@ -284,14 +346,170 @@ static struct token unexpanded_token(struct pp *pp)
 }
 
 /*
+ * Is the next token a '('? The name of a function-like macro is a call only
+ * if one follows, perhaps on a later line; otherwise the name is left alone.
+ * The token is put back either way.
+ */
+static int next_is_lparen(struct pp *pp)
+{
+    pp->peeked = unexpanded_token(pp);
+    pp->has_peeked = 1;
+    return pp->peeked.kind == TOK_LPAREN;
+}
+
+/* The arguments of a call: one list of tokens each. */
+struct args {
+    struct token **toks;
+    int *ntoks;
+    int n;
+};
+
+/*
+ * The arguments of a call to m, after its '(', up to and including the ')'.
+ * They are split at the commas outside any inner parentheses, so f((a, b))
+ * has one argument. A call may go on over several lines. A macro with no
+ * parameters takes f(), which has one empty argument: that counts as none.
+ */
+static void collect_args(struct pp *pp, struct macro *m, struct token name, struct args *a)
+{
+    struct token t;
+    int depth = 0;
+
+    a->toks = grow(NULL, sizeof(*a->toks));
+    a->ntoks = grow(NULL, sizeof(*a->ntoks));
+    a->toks[0] = NULL;
+    a->ntoks[0] = 0;
+    a->n = 1;
+    for (;;) {
+        t = unexpanded_token(pp);
+        if (t.kind == TOK_EOF)
+            pp_error(pp, name, "unterminated call to macro '%.*s'", name.len, name.start);
+        if (t.kind == TOK_RPAREN && depth == 0)
+            break;
+        if (t.kind == TOK_COMMA && depth == 0) {
+            a->toks = grow(a->toks, (a->n + 1) * sizeof(*a->toks));
+            a->ntoks = grow(a->ntoks, (a->n + 1) * sizeof(*a->ntoks));
+            a->toks[a->n] = NULL;
+            a->ntoks[a->n] = 0;
+            a->n++;
+            continue;
+        }
+        if (t.kind == TOK_LPAREN)
+            depth++;
+        else if (t.kind == TOK_RPAREN)
+            depth--;
+        append(&a->toks[a->n - 1], &a->ntoks[a->n - 1], t);
+    }
+    if (m->nparams == 0 && a->n == 1 && a->ntoks[0] == 0)
+        a->n = 0;
+    if (a->n != m->nparams)
+        pp_error(pp, name, "macro '%.*s' takes %d argument%s, but %d %s given", name.len, name.start,
+            m->nparams, m->nparams == 1 ? "" : "s", a->n, a->n == 1 ? "was" : "were");
+}
+
+/*
+ * An argument, macro-expanded completely and on its own before it goes into
+ * the body (C99 6.10.3.1): as if it were the rest of the file, but stopping at
+ * its end. A function-like macro's name at its end is no call, even if the body
+ * puts a '(' after it; the rescan of the body sees that.
+ */
+static void expand_argument(struct pp *pp, struct token *toks, int n, struct token **out, int *nout)
+{
+    struct expansion *e;
+    struct token t;
+
+    *out = NULL;
+    *nout = 0;
+    e = push_expansion(pp, NULL, toks, n);
+    for (;;) {
+        t = pp_next_token(pp);
+        if (t.kind == TOK_EOF && pp->expanding == e)
+            break;
+        append(out, nout, t);
+    }
+    pp->expanding = e->next;
+}
+
+/* The index of the parameter of m named by t, or -1. */
+static int param_index(struct macro *m, struct token t)
+{
+    int i;
+
+    for (i = 0; i < m->nparams; i++) {
+        if (same_text(m->params[i], t))
+            return i;
+    }
+    return -1;
+}
+
+/*
+ * Expand m, whose name is the token name, and whose arguments are a (NULL for
+ * an object-like macro): its body is read next, with each parameter replaced
+ * by its argument, expanded. Each argument is expanded once, when its
+ * parameter is first met: an unused one isn't expanded at all. The tokens are placed where the name was, so an
+ * error in them points at the use of the macro. The first takes the name's
+ * flags, so -E prints the expansion where the name was, and an argument takes
+ * its parameter's space. An empty expansion hands the name's flags to
+ * whichever token comes next.
+ */
+static void expand(struct pp *pp, struct macro *m, struct token name, struct args *a)
+{
+    struct token *toks = NULL, *t;
+    struct token **expanded = NULL;     /* each argument once expanded */
+    int *nexpanded = NULL;              /* its length, or -1 until then */
+    int ntoks = 0, i, j, p;
+
+    if (a != NULL && a->n > 0) {
+        expanded = grow(NULL, a->n * sizeof(*expanded));
+        nexpanded = grow(NULL, a->n * sizeof(*nexpanded));
+        for (p = 0; p < a->n; p++)
+            nexpanded[p] = -1;
+    }
+    for (i = 0; i < m->nbody; i++) {
+        p = a != NULL ? param_index(m, m->body[i]) : -1;
+        if (p < 0) {
+            append(&toks, &ntoks, m->body[i]);
+            continue;
+        }
+        if (nexpanded[p] < 0)
+            expand_argument(pp, a->toks[p], a->ntoks[p], &expanded[p], &nexpanded[p]);
+        for (j = 0; j < nexpanded[p]; j++) {
+            append(&toks, &ntoks, expanded[p][j]);
+            t = &toks[ntoks - 1];
+            if (j == 0) {
+                t->bol = 0;
+                t->space = m->body[i].space;
+            }
+        }
+    }
+    if (ntoks == 0) {
+        pp->pending_bol |= name.bol;
+        pp->pending_space |= name.space;
+        return;
+    }
+    for (i = 0; i < ntoks; i++) {
+        toks[i].line = name.line;
+        toks[i].col = name.col;
+    }
+    toks[0].bol = name.bol;
+    toks[0].space = name.space;
+    push_expansion(pp, m, toks, ntoks);
+}
+
+/*
  * The next token of the program. A name of a macro is replaced by the
  * macro's body, which is then read in its turn, so a macro inside it is
- * expanded too.
+ * expanded too. A function-like macro's name is replaced only when a '('
+ * follows it. A name not replaced because its macro is being expanded is
+ * marked, and never replaced, even when an argument it is in is read again in
+ * the body of another macro (C99 6.10.3.4): #define x 2 * x makes f(x) 2 * x
+ * with #define f(a) a, not 2 * 2 * x.
  */
 struct token pp_next_token(struct pp *pp)
 {
     struct token t;
     struct macro *m;
+    struct args a;
 
     for (;;) {
         t = unexpanded_token(pp);
@@ -299,11 +517,23 @@ struct token pp_next_token(struct pp *pp)
         t.space |= pp->pending_space;
         pp->pending_bol = 0;
         pp->pending_space = 0;
-        if (t.kind == TOK_EOF || !is_identifier(t))
+        if (t.kind == TOK_EOF || t.noexpand || !is_identifier(t))
             return t;
         m = find_macro(pp, t);
-        if (m == NULL || is_expanding(pp, m))
+        if (m == NULL)
             return t;
-        expand(pp, m, t);
+        if (is_expanding(pp, m)) {
+            t.noexpand = 1;
+            return t;
+        }
+        if (!m->is_function) {
+            expand(pp, m, t, NULL);
+            continue;
+        }
+        if (!next_is_lparen(pp))
+            return t;
+        unexpanded_token(pp);   /* the '(' */
+        collect_args(pp, m, t, &a);
+        expand(pp, m, t, &a);
     }
 }

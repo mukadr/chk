@@ -105,6 +105,7 @@ struct token {
     int col;
     int bol;                /* 1 if the token is the first on its line, as a directive's '#' must be */
     int space;              /* 1 if whitespace, a newline or a comment comes before it */
+    int noexpand;           /* 1 for a macro's name that must never be expanded: see pp.c */
 };
 
 struct scanner {

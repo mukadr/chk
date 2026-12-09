@@ -4,31 +4,44 @@
 #include "scanner.h"
 
 /*
- * The preprocessor (C99 6.10): it sits between the scanner and the parser,
- * takes the scanner's tokens and gives the parser the tokens of the program,
- * with the directives carried out.
+ * A macro made by #define: its name, its parameters if it is function-like,
+ * and the tokens that replace it.
  */
-/* A macro made by #define: its name, and the tokens that replace it. */
 struct macro {
     struct token name;
+    int is_function;        /* 1 for #define f(x) ..., even with no parameters */
+    struct token *params;   /* the parameter names */
+    int nparams;
     struct token *body;     /* the replacement list, as written */
     int nbody;
     struct macro *next;
 };
 
-/* An expansion in progress: the tokens of a macro's body, as they are read. */
+/*
+ * An expansion in progress: tokens to be read before anything after them,
+ * the body of a macro with its arguments in place, or an argument being
+ * expanded on its own, which has no macro.
+ */
 struct expansion {
-    struct macro *macro;
-    struct token *toks;     /* a copy of the body, placed where the macro was used */
+    struct macro *macro;    /* the macro expanded, or NULL for an argument */
+    struct token *toks;     /* placed where the macro was used */
+    int ntoks;
     int pos;                /* the next one to read */
     struct expansion *next; /* the expansion this one is inside of, or NULL */
 };
 
+/*
+ * The preprocessor (C99 6.10): it sits between the scanner and the parser,
+ * takes the scanner's tokens and gives the parser the tokens of the program,
+ * with the directives carried out and the macros expanded.
+ */
 struct pp {
     struct scanner sc;
     struct token next;      /* the scanner's next token, read ahead: see pp.c */
     struct macro *macros;   /* the macros defined so far, newest first */
     struct expansion *expanding;    /* the innermost expansion in progress, or NULL */
+    struct token peeked;    /* a token read to look for a '(' and put back */
+    int has_peeked;
     int pending_bol;        /* flags of a macro that expanded to nothing, for the next token */
     int pending_space;
 };

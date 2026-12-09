@@ -566,6 +566,7 @@ struct token next_token(struct scanner *s)
 
     t.bol = s->at_start;
     t.space = 0;
+    t.noexpand = 0;
     s->at_start = 0;
     skip_whitespace(s, &t);
     s->spliced = 0;
