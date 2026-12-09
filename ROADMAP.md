@@ -556,6 +556,8 @@ today.
   block; a `static` function declared in a block; taking the address of a `register` variable; a
   name declared `extern` and then `static`, `extern int s; static int s;` (the other order is
   valid: a later `extern` takes the linkage of the earlier `static`)
+- `restrict` (C99) on anything but a pointer to an object: `restrict int x;`, or a pointer to a
+  function, `int (*restrict f)(void);`
 - `inline` (C99) on anything but a function: `inline int x;`, a parameter, or a typedef, where
   the parser drops it, `typedef inline int T;`; and `main` declared `inline`
 - a declaration in a `for` header (C99) declares only objects, with no storage class but `auto`

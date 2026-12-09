@@ -30,6 +30,7 @@ enum token_kind {
     TOK_INT,
     TOK_LONG,
     TOK_REGISTER,
+    TOK_RESTRICT,
     TOK_RETURN,
     TOK_SHORT,
     TOK_SIGNED,

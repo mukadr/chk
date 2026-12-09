@@ -1,0 +1,20 @@
+unit
+  var int *restrict p
+  var const char *restrict s
+  var int *const restrict q
+  var int *const volatile restrict r
+  func void copy
+    param char *restrict dst
+    param const char *restrict src
+    param unsigned long n
+  typedef int *IP
+  var int *restrict t
+  func int main
+    param void
+    block
+      var char *restrict *pp
+        number 0
+      return
+        cast int
+          unary sizeof
+            type int *restrict

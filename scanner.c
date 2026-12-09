@@ -30,6 +30,7 @@ static const struct {
     { "int", TOK_INT },
     { "long", TOK_LONG },
     { "register", TOK_REGISTER },
+    { "restrict", TOK_RESTRICT },
     { "return", TOK_RETURN },
     { "short", TOK_SHORT },
     { "signed", TOK_SIGNED },
@@ -642,6 +643,8 @@ const char *token_name(enum token_kind kind)
         return "'long'";
     case TOK_REGISTER:
         return "'register'";
+    case TOK_RESTRICT:
+        return "'restrict'";
     case TOK_RETURN:
         return "'return'";
     case TOK_SHORT:

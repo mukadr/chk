@@ -249,13 +249,24 @@ static void print_expr(const struct node *n)
     }
 }
 
-/* The qualifiers of a type, separated by a space: "const volatile". Returns whether it printed any. */
+/*
+ * The qualifiers of a type, separated by a space, in a fixed order whatever the
+ * source's: "const volatile restrict". Returns whether it printed any.
+ */
 static int print_quals(int quals)
 {
-    if (quals & Q_CONST)
-        printf("const");
-    if (quals & Q_VOLATILE)
-        printf((quals & Q_CONST) ? " volatile" : "volatile");
+    const char *sep = "";
+
+    if (quals & Q_CONST) {
+        printf("%sconst", sep);
+        sep = " ";
+    }
+    if (quals & Q_VOLATILE) {
+        printf("%svolatile", sep);
+        sep = " ";
+    }
+    if (quals & Q_RESTRICT)
+        printf("%srestrict", sep);
     return quals != 0;
 }
 

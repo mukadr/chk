@@ -34,15 +34,16 @@ enum type_kind {
     TY_ENUM
 };
 
-/* The type qualifiers, as flags: a type can be both const and volatile. */
+/* The type qualifiers, as flags: a type can have any of them together. restrict is C99. */
 enum {
     Q_CONST = 1,
-    Q_VOLATILE = 2
+    Q_VOLATILE = 2,
+    Q_RESTRICT = 4
 };
 
 struct type {
     enum type_kind kind;
-    int quals;              /* Q_CONST, Q_VOLATILE, or both */
+    int quals;              /* Q_CONST, Q_VOLATILE and Q_RESTRICT, ORed; 0 if none */
     struct type *base;      /* TY_PTR: the type pointed to; TY_ARRAY: the element type;
                                TY_FUNC: the return type */
     struct node *size;      /* TY_ARRAY: the size expression, or NULL for [] */

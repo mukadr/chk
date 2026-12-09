@@ -190,6 +190,8 @@ static int qualifier_flag(enum token_kind kind)
         return Q_CONST;
     case TOK_VOLATILE:
         return Q_VOLATILE;
+    case TOK_RESTRICT:
+        return Q_RESTRICT;
     default:
         return 0;
     }
@@ -327,7 +329,7 @@ static struct type *parse_tag_specifier(struct parser *p, struct node **def);
  *     'void' 'char' 'short' 'int' 'long' 'float' 'double' 'signed' 'unsigned'
  *
  * type-qualifier: one of
- *     'const' 'volatile'
+ *     'const' 'volatile' 'restrict'
  *
  * Any order is fine, but only the sets C89 lists. Every part of a valid set is
  * valid too, so the set is checked after each specifier and the error points
