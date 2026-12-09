@@ -1445,10 +1445,54 @@ static struct node *parse_typedef_declaration(struct parser *p)
     return with_definition(def, first);
 }
 
+static struct node *parse_initializer(struct parser *p);
+
+/*
+ * designation:
+ *     designator+ '='
+ * designator:
+ *     '[' constant-expression ']'
+ *     '.' identifier
+ *
+ * C99: a designation names the element or member that the initializer after
+ * it is for, { [2] = 1, .x = 2 }, and a chain of designators goes into nested
+ * ones, { .a[1].b = 3 }. Returns a designation node, with the designators as
+ * lhs and the initializer as rhs; or, without a designation, the initializer.
+ *
+ * Neither '.' nor '[' can start an expression (.5 is one number token), so
+ * either one at the start of a list item begins a designation.
+ */
+static struct node *parse_designated_initializer(struct parser *p)
+{
+    struct node *n, *d;
+    struct node **tail;     /* where the next designator goes */
+
+    if (p->tok.kind != TOK_DOT && p->tok.kind != TOK_LBRACKET)
+        return parse_initializer(p);
+    n = new_node(NODE_DESIGNATION);
+    tail = &n->lhs;
+    do {
+        d = new_node(NODE_DESIGNATOR);
+        if (accept(p, TOK_DOT)) {
+            expect(p, TOK_IDENT);
+            d->tok = p->prev;
+        } else {
+            expect(p, TOK_LBRACKET);
+            d->lhs = parse_conditional_expression(p);
+            expect(p, TOK_RBRACKET);
+        }
+        *tail = d;
+        tail = &d->next;
+    } while (p->tok.kind == TOK_DOT || p->tok.kind == TOK_LBRACKET);
+    expect(p, TOK_ASSIGN);
+    n->rhs = parse_initializer(p);
+    return n;
+}
+
 /*
  * initializer:
  *     assignment-expression
- *     '{' initializer (',' initializer)* ','? '}'
+ *     '{' designation? initializer (',' designation? initializer)* ','? '}'
  *
  * A brace list makes an init node, with the initializers as a list in lhs;
  * braces inside it make init nodes of their own. The parser doesn't match the
@@ -1456,10 +1500,8 @@ static struct node *parse_typedef_declaration(struct parser *p)
  * whether { { 1 } } fits an int[2] is for the semantic phase. A list needs at
  * least one initializer: { } is an error. A comma may follow the last one, so
  * that a list is easy to extend line by line; unlike after the last enumerator,
- * C89 allows it here.
- *
- * A designator, { .x = 1 } or { [0] = 1 }, is C99. Neither '.' nor '[' can
- * start an expression, so either one at the start of an item is a designator.
+ * C89 allows it here. A designation may come before each initializer in a
+ * list: see parse_designated_initializer.
  */
 static struct node *parse_initializer(struct parser *p)
 {
@@ -1471,9 +1513,7 @@ static struct node *parse_initializer(struct parser *p)
     n = new_node(NODE_INIT);
     tail = &n->lhs;
     do {
-        if (p->tok.kind == TOK_DOT || p->tok.kind == TOK_LBRACKET)
-            error(p, "designated initializers are not C89");
-        *tail = parse_initializer(p);
+        *tail = parse_designated_initializer(p);
         tail = &(*tail)->next;
     } while (accept(p, TOK_COMMA) && p->tok.kind != TOK_RBRACE);
     expect(p, TOK_RBRACE);

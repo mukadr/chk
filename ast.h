@@ -13,7 +13,12 @@
  *
  *     unit    lhs: external declarations
  *     var     type, tok: the name; lhs: the initializer, or NULL
- *     init    lhs: the initializers in a brace list, each an expression or an init node
+ *     init    lhs: the initializers in a brace list, each an expression, an init node or a
+ *             designation
+ *     designation
+ *             lhs: the designators, in order; rhs: the initializer (C99)
+ *     designator
+ *             tok: the member's name, for .x; or lhs: the index, for [i]
  *     func    type: the return type; tok: the name; lhs: parameters;
  *             rhs: block, or NULL for a declaration. Any declarator of function type.
  *     param   type, tok: the name, or len 0 if unnamed
@@ -72,6 +77,8 @@ enum node_kind {
     NODE_COND,
     NODE_CONTINUE,
     NODE_DEFAULT,
+    NODE_DESIGNATION,
+    NODE_DESIGNATOR,
     NODE_DOT,
     NODE_DO,
     NODE_EMPTY,

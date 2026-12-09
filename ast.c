@@ -65,6 +65,10 @@ static const char *node_name(enum node_kind kind)
         return "continue";
     case NODE_DEFAULT:
         return "default";
+    case NODE_DESIGNATION:
+        return "designation";
+    case NODE_DESIGNATOR:
+        return "designator";
     case NODE_DOT:
         return "dot";
     case NODE_DO:

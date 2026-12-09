@@ -1,0 +1,86 @@
+unit
+  struct Point
+    field int x
+    field int y
+  struct Line
+    field struct Point a[2]
+    field int width
+  var struct Point p
+    init
+      designation
+        designator y
+        number 1
+  var int squares[4]
+    init
+      designation
+        designator
+          number 1
+        number 1
+      designation
+        designator
+          number 3
+        number 9
+  var int m[2][2]
+    init
+      init
+        number 1
+        number 2
+      init
+        designation
+          designator
+            number 1
+          number 4
+  var struct Line l
+    init
+      designation
+        designator a
+        designator
+          number 1
+        designator y
+        number 5
+      designation
+        designator width
+        number 2
+  var struct Point mixed[2]
+    init
+      init
+        number 1
+        number 2
+      designation
+        designator
+          number 1
+        init
+          designation
+            designator x
+            number 3
+  var int next[3]
+    init
+      designation
+        designator
+          number 1
+        number 1
+      number 2
+  var int sized[]
+    init
+      designation
+        designator
+          binary +
+            number 2
+            number 1
+        number 0
+  func int main
+    param void
+    block
+      var struct Point q
+        init
+          designation
+            designator x
+            dot y
+              ident p
+          designation
+            designator y
+            unary -
+              number 1
+      return
+        dot x
+          ident q
