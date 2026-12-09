@@ -232,9 +232,13 @@ static int is_ident_char(char c)
  * integer-suffix:
  *     unsigned-suffix long-suffix?
  *     long-suffix unsigned-suffix?
+ * long-suffix:
+ *     'l' | 'L' | 'll' | 'LL'
  *
- * u or U, l or L, or one of each in either order. C89 has no ll. If a letter
- * or digit still follows, the whole suffix is reported, e.g. "abc" in 123abc.
+ * u or U, a long suffix, or one of each in either order. ll and LL are C99's
+ * long long; their two letters must have the same case, so lL is invalid. If a
+ * letter or digit still follows, the whole suffix is reported, e.g. "abc" in
+ * 123abc.
  */
 static void scan_int_suffix(struct scanner *s)
 {
@@ -246,12 +250,15 @@ static void scan_int_suffix(struct scanner *s)
     const char *end;
 
     for (;;) {
-        if (!u && (*s->cur == 'u' || *s->cur == 'U'))
+        if (!u && (*s->cur == 'u' || *s->cur == 'U')) {
             u = 1;
-        else if (!l && (*s->cur == 'l' || *s->cur == 'L'))
+        } else if (!l && (*s->cur == 'l' || *s->cur == 'L')) {
             l = 1;
-        else
+            if (s->cur[1] == s->cur[0])     /* ll or LL */
+                next_char(s);
+        } else {
             break;
+        }
         next_char(s);
     }
     if (is_ident_char(*s->cur)) {

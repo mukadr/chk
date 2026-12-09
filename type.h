@@ -21,6 +21,8 @@ enum type_kind {
     TY_UINT,
     TY_LONG,
     TY_ULONG,
+    TY_LLONG,
+    TY_ULLONG,
     TY_FLOAT,
     TY_DOUBLE,
     TY_LDOUBLE,

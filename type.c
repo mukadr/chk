@@ -120,6 +120,10 @@ const char *type_name(const struct type *t)
         return "long";
     case TY_ULONG:
         return "unsigned long";
+    case TY_LLONG:
+        return "long long";
+    case TY_ULLONG:
+        return "unsigned long long";
     case TY_FLOAT:
         return "float";
     case TY_DOUBLE:

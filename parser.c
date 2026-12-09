@@ -289,6 +289,14 @@ static struct type *type_of_specifiers(int spec)
     case SPEC_UNSIGNED + SPEC_LONG:
     case SPEC_UNSIGNED + SPEC_LONG + SPEC_INT:
         return type_basic(TY_ULONG);
+    case 2 * SPEC_LONG:                                 /* long long: C99 */
+    case 2 * SPEC_LONG + SPEC_INT:
+    case SPEC_SIGNED + 2 * SPEC_LONG:
+    case SPEC_SIGNED + 2 * SPEC_LONG + SPEC_INT:
+        return type_basic(TY_LLONG);
+    case SPEC_UNSIGNED + 2 * SPEC_LONG:
+    case SPEC_UNSIGNED + 2 * SPEC_LONG + SPEC_INT:
+        return type_basic(TY_ULLONG);
     case SPEC_FLOAT:
         return type_basic(TY_FLOAT);
     case SPEC_DOUBLE:
@@ -369,11 +377,8 @@ static struct type *parse_type_specifiers(struct parser *p, struct node **def, s
                 error(p, "invalid combination of type specifiers");
             spec += specifier_weight(p->tok.kind);
             type = type_of_specifiers(spec);
-            if (type == NULL) {
-                if ((spec & (3 * SPEC_LONG)) == 2 * SPEC_LONG)
-                    error(p, "'long long' is not C89");
+            if (type == NULL)
                 error(p, "invalid combination of type specifiers");
-            }
             advance(p);
         } else {
             break;

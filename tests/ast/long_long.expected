@@ -1,0 +1,42 @@
+unit
+  var long long a
+  var long long b
+  var long long c
+  var long long d
+  var unsigned long long e
+  var unsigned long long f
+  var const long long g
+  var long long *p
+  var long long arr[2]
+  func int main
+    param void
+    block
+      expr
+        assign =
+          ident e
+          number 1ULL
+      expr
+        assign =
+          ident a
+          binary +
+            number 1LL
+            number 2ll
+      expr
+        assign =
+          ident e
+          binary +
+            binary +
+              number 3uLL
+              number 4llu
+            number 5LLU
+      expr
+        assign =
+          ident e
+          binary +
+            number 0xffULL
+            number 017LL
+      return
+        cast int
+          cast long long
+            unary sizeof
+              type unsigned long long
