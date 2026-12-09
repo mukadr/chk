@@ -322,6 +322,8 @@ static void print_suffix(const struct type *t)
         for (param = t->params; param != NULL; param = param->next) {
             if (param != t->params)
                 printf(", ");
+            if (param->storage.len > 0)
+                printf("%.*s ", param->storage.len, param->storage.start);
             print_declarator(param->type, param->tok);
         }
         printf(")");

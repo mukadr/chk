@@ -1,0 +1,29 @@
+unit
+  func int sum
+    param register int n
+    param register const char *s
+  func int apply
+    param int (*f)(register int)
+    param int (register int)
+  func int sum
+    param register int n
+    param register const char *s
+    block
+      return
+        binary +
+          ident n
+          index
+            ident s
+            number 0
+  func int main
+    param void
+    block
+      return
+        binary +
+          call
+            ident sum
+            number 1
+            string "a"
+          cast int
+            cast int (*)(register int)
+              number 0

@@ -229,6 +229,12 @@ static int is_storage_class(enum token_kind kind)
     return kind == TOK_AUTO || kind == TOK_EXTERN || kind == TOK_REGISTER || kind == TOK_STATIC;
 }
 
+/* Does the current token start a parameter declaration: a type, or a storage class, register int n? */
+static int is_parameter_start(struct parser *p)
+{
+    return is_storage_class(p->tok.kind) || is_type_start(p);
+}
+
 /*
  * Does the current token start a declaration rather than a statement? A
  * typedef name followed by a ':' is a label, T: ;, since labels have a name
@@ -547,7 +553,7 @@ static struct type *parse_declarator_type(struct parser *p, struct type *base, s
         }
         return parse_declarator_suffixes(p, outer);
     }
-    if (rule != NAME_REQUIRED && (is_type_start(p) || p->tok.kind == TOK_RPAREN))
+    if (rule != NAME_REQUIRED && (is_parameter_start(p) || p->tok.kind == TOK_RPAREN))
         return parse_function_suffix(p, outer);
     inner = parse_declarator_type(p, &placeholder, name, rule);
     expect(p, TOK_RPAREN);
@@ -1643,13 +1649,17 @@ static struct node *parse_compound_statement(struct parser *p)
  * A parameter may have a name or not: char *argv[] or char *[]. A name is
  * declared at once, in the parameter scope, so in f(T T, T y) the second
  * parameter's T is no longer a type.
+ *
+ * The specifiers may hold a storage class, as a declaration's may. C89 allows
+ * only register on a parameter (6.7.1), but that is for the semantic phase.
  */
 static struct node *parse_parameter_declaration(struct parser *p)
 {
     struct node *param;
 
     param = new_node(NODE_PARAM);
-    param->type = parse_declarator_type(p, parse_type_specifiers(p, NULL, NULL), &param->tok, NAME_OPTIONAL);
+    param->type = parse_declarator_type(p, parse_type_specifiers(p, NULL, &param->storage), &param->tok,
+        NAME_OPTIONAL);
     if (param->tok.len > 0)
         declare(p, param);
     return param;

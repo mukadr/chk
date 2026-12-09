@@ -21,7 +21,7 @@
  *             tok: the member's name, for .x; or lhs: the index, for [i]
  *     func    type: the return type; tok: the name, storage; lhs: parameters;
  *             rhs: block, or NULL for a declaration. Any declarator of function type.
- *     param   type, tok: the name, or len 0 if unnamed
+ *     param   type, tok: the name, or len 0 if unnamed; storage
  *     typedef type: the type the name stands for; tok: the name
  *     struct, union
  *             tok: the tag, or len 0 if untagged; lhs: the fields of its body, or NULL for
@@ -114,7 +114,7 @@ struct node {
     enum node_kind kind;
     struct type *type;  /* var, func, param, typedef, type, cast; NULL for the rest */
     struct token tok;   /* name, number or operator */
-    struct token storage;   /* var, func: the storage-class keyword, e.g. static; len 0 if none */
+    struct token storage;   /* var, func, param: the storage-class keyword, e.g. static; len 0 if none */
     struct node *lhs;
     struct node *rhs;
     struct node *els;
