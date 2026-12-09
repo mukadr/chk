@@ -431,10 +431,53 @@ Done so far:
 
 The order of the rest is open.
 
+### Storage classes
+
+C89 has five storage-class specifiers, and chk reads only `typedef`, and only as the first word of
+a declaration. The grammar, from C89 6.5 and 6.5.1:
+
+```
+declaration-specifiers:
+    (storage-class-specifier | type-specifier | type-qualifier)+
+storage-class-specifier: one of
+    'typedef' 'extern' 'static' 'auto' 'register'
+```
+
+Design:
+
+- **A storage class is a specifier like the others**, in any position: `static int x`,
+  `int static x`, `const static int x`. (C89 calls a storage class that isn't first an obsolescent
+  feature, but it is valid.) `parse_type_specifiers` collects it the way it collects qualifiers,
+  apart from the type, and only where the caller allows one: declarations and parameters do;
+  type names and struct members don't, and there a storage class is no type, so
+  `sizeof (static int)` fails with `expected type, found 'static'`.
+- **At most one per declaration** (C89 6.5.1): `static extern int x;` is an error,
+  `multiple storage classes in declaration specifiers`, as `const const` is.
+- **The storage class is a field of the node**, `storage` in `struct node`, set on `var`, `func`
+  and `param` nodes. The dump puts it before the type, where C does: `var static int x`,
+  `func extern int f`, `param register int n`.
+- **`typedef` joins them.** It is a storage class in the grammar, which is why `int typedef T;` is
+  valid C89, rejected today with `expected identifier, found 'typedef'`. Once storage classes are
+  read among the specifiers, `parse_typedef_declaration` goes away: a declaration whose storage
+  class is `typedef` makes `typedef` nodes, takes no initializer and no body, and declares
+  typedef names. `typedef static int T;` becomes the "multiple storage classes" error.
+- **What stays for the semantic phase:** `auto` or `register` at file scope; a storage class other
+  than `register` on a parameter; `extern` with an initializer in a block; a `static` function
+  declared in a block; taking the address of a `register` variable; a name declared `static` and
+  then `extern`, or the other way round.
+
+Sketched steps:
+
+1. The four new keywords, `extern`, `static`, `auto` and `register`, in declarations at file
+   scope and in blocks, function definitions included: `static int f(void) { ... }`. The
+   `storage` field and the dump. err test: `static extern int x;`.
+2. Storage classes on parameters: `int f(register int n)`. err test: `sizeof (static int)`, a
+   type name takes none.
+3. `typedef` as a storage class: `int typedef T;`, `const typedef int T;`, and the end of
+   `parse_typedef_declaration`. err test: `typedef static int T;`.
+
 ### Later
 
-- storage classes: `static`, `extern`, `auto` and `register`, which C89 has and chk doesn't read
-  yet
 - semantic checks:
   - undeclared names
   - `void x;`
