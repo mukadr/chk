@@ -487,7 +487,32 @@ Done so far:
   of 2 in decimal digits, is required, so `0x1.8` is `hex floating constant has no exponent`: the
   `f` in `0x1.f` could be a digit or a suffix otherwise.
 
-Next, the C99 features with nothing to drop (listed above); their order is open.
+Sketched steps for the C99 features with nothing to drop, simplest first:
+
+1. `inline`, a function specifier (C99 6.7.4): one more word among the declaration specifiers,
+   in any position, as a storage class is. It can join one, `static inline int f(void)`, so it
+   needs a field of its own on the node, and the dump shows it after the storage class:
+   `func static inline int f`. A type name takes none, like a storage class. err test:
+   `sizeof (inline int)`.
+2. `restrict`, a third qualifier, `Q_RESTRICT`, wherever `const` and `volatile` go:
+   `int *restrict p`. That only a pointer to an object may be restrict is semantic. err test:
+   none natural, since `restrict` goes wherever `const` does; an ast test.
+3. `_Bool`, a basic type, `TY_BOOL`, with a specifier of its own that takes no other: err test
+   `unsigned _Bool b;`.
+4. Compound literals, `(struct P) { 1, 2 }` (C99 6.5.2.5): a `(` type-name `)` followed by a
+   brace list is a postfix expression, not a cast. A `compound` node has the type and the `init`
+   list, read by `parse_initializer`, and postfix operators may follow: `(int[]) { 1, 2 }[0]`.
+   `sizeof (int) { 1 }` is the size of a compound literal, so after `sizeof (` type-name `)`,
+   a `{` means an expression. err test: `(int) { }`, an empty list.
+5. Array parameters, `int a[static 3]`, `int a[const 3]`, `int a[*]` (C99 6.7.5.3): qualifiers
+   and `static` inside the brackets of a parameter's outermost array, kept on the array type and
+   dumped where C puts them. `static` needs a size. err test: `int a[static]`.
+6. `_Complex`, with `float`, `double` and `long double`: three new type kinds and the specifier
+   sets. err test: `int _Complex z;`.
+
+`__func__` and flexible array members, `struct S { int n; int a[]; };`, parse already: the one is
+a name, the other a member of array type with no size. What C99 asks of them is semantic (see
+"Semantic phase").
 
 ### Semantic phase
 
@@ -499,7 +524,8 @@ today.
 
 **Names and scopes**
 
-- an undeclared name: `return y;` with no `y`
+- an undeclared name: `return y;` with no `y`. `__func__` (C99) is declared in every function
+  body, as a `static const char` array holding the function's name
 - a name declared twice in one block, `{ int x; int x; }`, or a parameter named twice,
   `int f(int a, int a);` (at file scope, `int x; int x;` is valid: tentative definitions)
 - tags ("Struct, union and enum design"): linking `struct S` to its definition, incomplete
@@ -520,7 +546,8 @@ today.
 - types that can't exist ("Declarator design"): a function returning an array or a function,
   `int f(void)[3]`, `int f(void)(void)`, and an array of functions, `int a[3](void)`
 - parameter rules: `void` only alone, so `int f(void, int);` and `int f(int, void);` are errors
-- members ("Struct, union and enum design"): a member of function type; a bit-field's type
+- members ("Struct, union and enum design"): a member of function type; a flexible array member
+  (C99), `int a[];`, anywhere but last, or in a struct with no other member; a bit-field's type
   (`int`, `signed int` or `unsigned int` in C89) and width; a zero width only when unnamed
 - declarations that declare nothing usable: `struct { int x; };`, and `enum E;`, since C89 has no
   incomplete enums
