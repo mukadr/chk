@@ -438,6 +438,8 @@ struct token next_token(struct scanner *s)
         case '-':
             if (match(s, '-'))
                 t.kind = TOK_DEC;
+            else if (match(s, '>'))
+                t.kind = TOK_ARROW;
             else
                 t.kind = match(s, '=') ? TOK_MINUS_ASSIGN : TOK_MINUS;
             break;
@@ -595,6 +597,8 @@ const char *token_name(enum token_kind kind)
         return "':'";
     case TOK_DOT:
         return "'.'";
+    case TOK_ARROW:
+        return "'->'";
     case TOK_PLUS:
         return "'+'";
     case TOK_MINUS:

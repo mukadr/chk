@@ -49,11 +49,13 @@
  *     call    lhs: the function; rhs: arguments
  *     index   lhs: the array (or pointer); rhs: the index
  *     dot     tok: the member's name; lhs: the struct or union
+ *     arrow   tok: the member's name; lhs: the pointer to the struct or union
  *     cond    lhs: the condition; rhs: the "then" value; els: the "else" value
  *     cast    type: the type cast to; lhs: the operand
  */
 
 enum node_kind {
+    NODE_ARROW,
     NODE_ASSIGN,
     NODE_BINARY,
     NODE_BLOCK,

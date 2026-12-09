@@ -50,6 +50,7 @@ enum token_kind {
     TOK_QUESTION,
     TOK_COLON,
     TOK_DOT,
+    TOK_ARROW,
     TOK_PLUS,
     TOK_MINUS,
     TOK_INC,

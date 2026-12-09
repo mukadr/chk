@@ -1,0 +1,60 @@
+unit
+  struct Node
+    field int value
+    field struct Node *next
+  func struct Node *head
+    param void
+  func int main
+    param void
+    block
+      var struct Node n
+      var struct Node *p
+      var int x
+      expr
+        assign =
+          ident p
+          unary &
+            ident n
+      expr
+        assign =
+          arrow value
+            ident p
+          number 1
+      expr
+        assign =
+          arrow next
+            arrow next
+              ident p
+          dot next
+            unary *
+              ident p
+      expr
+        assign =
+          arrow value
+            call
+              ident head
+          number 2
+      expr
+        assign =
+          ident x
+          unary -
+            arrow value
+              ident p
+      while
+        binary >
+          postfix --
+            ident x
+          number 0
+        expr
+          assign -=
+            ident x
+            number 1
+      return
+        binary +
+          dot value
+            index
+              ident p
+              number 0
+          arrow value
+            unary &
+              ident n

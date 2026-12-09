@@ -41,6 +41,8 @@ struct node *new_op(enum node_kind kind, struct token op, struct node *lhs, stru
 static const char *node_name(enum node_kind kind)
 {
     switch (kind) {
+    case NODE_ARROW:
+        return "arrow";
     case NODE_ASSIGN:
         return "assign";
     case NODE_BINARY:
