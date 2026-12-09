@@ -48,6 +48,7 @@
  *     assign  tok: '=' or a compound operator such as '+='; lhs: the target; rhs: the value
  *     call    lhs: the function; rhs: arguments
  *     index   lhs: the array (or pointer); rhs: the index
+ *     dot     tok: the member's name; lhs: the struct or union
  *     cond    lhs: the condition; rhs: the "then" value; els: the "else" value
  *     cast    type: the type cast to; lhs: the operand
  */
@@ -64,6 +65,7 @@ enum node_kind {
     NODE_COND,
     NODE_CONTINUE,
     NODE_DEFAULT,
+    NODE_DOT,
     NODE_DO,
     NODE_EMPTY,
     NODE_EXPR,

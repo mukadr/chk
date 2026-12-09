@@ -425,6 +425,10 @@ struct token next_token(struct scanner *s)
         case ':':
             t.kind = TOK_COLON;
             break;
+        case '.':
+            /* a '.' before a digit starts a number, .5: that was scanned above */
+            t.kind = TOK_DOT;
+            break;
         case '+':
             if (match(s, '+'))
                 t.kind = TOK_INC;
@@ -589,6 +593,8 @@ const char *token_name(enum token_kind kind)
         return "'?'";
     case TOK_COLON:
         return "':'";
+    case TOK_DOT:
+        return "'.'";
     case TOK_PLUS:
         return "'+'";
     case TOK_MINUS:

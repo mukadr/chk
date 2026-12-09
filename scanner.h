@@ -49,6 +49,7 @@ enum token_kind {
     TOK_COMMA,
     TOK_QUESTION,
     TOK_COLON,
+    TOK_DOT,
     TOK_PLUS,
     TOK_MINUS,
     TOK_INC,

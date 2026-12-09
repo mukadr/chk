@@ -352,11 +352,22 @@ static struct type *parse_type_specifiers(struct parser *p, struct node **def)
 /*
  * An lvalue names an object, so it can be assigned to: a name, *p, the object
  * p points to, or a[i], an element. Parentheses make no node, so (x) and (*p)
- * are lvalues too.
+ * are lvalues too. A member s.x is an lvalue when s is one: the member of a
+ * struct a function returns, f().x, is not.
  */
 static int is_lvalue(const struct node *n)
 {
-    return n->kind == NODE_IDENT || n->kind == NODE_INDEX || (n->kind == NODE_UNARY && n->tok.kind == TOK_STAR);
+    switch (n->kind) {
+    case NODE_IDENT:
+    case NODE_INDEX:
+        return 1;
+    case NODE_UNARY:
+        return n->tok.kind == TOK_STAR;
+    case NODE_DOT:
+        return is_lvalue(n->lhs);
+    default:
+        return 0;
+    }
 }
 
 /*
@@ -734,11 +745,13 @@ static struct node *parse_argument_list(struct parser *p)
 
 /*
  * postfix-operators:
- *     ('[' expression ']' | '(' argument-list? ')' | '++' | '--')*
+ *     ('[' expression ']' | '(' argument-list? ')' | '.' identifier | '++' | '--')*
  *
  * The brackets enclose the index, so it may be any expression, commas and
  * all. a[i][j] indexes a[i]: like the others, these operators apply left to
- * right.
+ * right, so s.a[i].b takes b from the element a[i] of s. The name after a '.'
+ * is not looked up: each struct has its own members, and which struct s is
+ * is for the semantic phase to know.
  *
  * Applies the postfix operators that follow the operand n, which the caller
  * has already parsed. It is split out of parse_postfix_expression for a caller
@@ -764,6 +777,12 @@ static struct node *parse_postfix_operators(struct parser *p, struct node *n)
                 call->rhs = parse_argument_list(p);
             expect(p, TOK_RPAREN);
             n = call;
+        } else if (accept(p, TOK_DOT)) {
+            sub = new_node(NODE_DOT);
+            sub->lhs = n;
+            expect(p, TOK_IDENT);
+            sub->tok = p->prev;
+            n = sub;
         } else if (accept(p, TOK_INC) || accept(p, TOK_DEC)) {
             op = p->prev;
             check_lvalue_operand(p, op, n);

@@ -63,6 +63,8 @@ static const char *node_name(enum node_kind kind)
         return "continue";
     case NODE_DEFAULT:
         return "default";
+    case NODE_DOT:
+        return "dot";
     case NODE_DO:
         return "do";
     case NODE_EMPTY:

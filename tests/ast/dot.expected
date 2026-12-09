@@ -1,0 +1,52 @@
+unit
+  typedef int T
+  struct Point
+    field int x
+    field int y
+  struct Line
+    field struct Point a[2]
+    field int T
+  func struct Point origin
+    param void
+  func int main
+    param void
+    block
+      var struct Point p
+      var struct Line l
+      var int x
+      expr
+        assign =
+          dot x
+            ident p
+          number 1
+      expr
+        assign =
+          dot y
+            index
+              dot a
+                ident l
+              number 0
+          dot y
+            ident p
+      expr
+        assign =
+          dot T
+            ident l
+          ident x
+      expr
+        assign =
+          ident x
+          binary +
+            dot x
+              call
+                ident origin
+            unary -
+              dot y
+                ident p
+      expr
+        postfix ++
+          dot x
+            ident p
+      return
+        dot x
+          ident p
