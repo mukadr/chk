@@ -1,0 +1,24 @@
+unit
+  func inline int twice
+    param int x
+  func static inline int square
+    param int x
+    block
+      return
+        binary *
+          ident x
+          ident x
+  func static inline int cube
+    param int x
+  func extern inline long f
+    param void
+  var void (*fp)(inline int)
+  func int main
+    param void
+    block
+      func inline int local
+        param void
+      return
+        call
+          ident square
+          number 2

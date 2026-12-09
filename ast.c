@@ -326,6 +326,8 @@ static void print_suffix(const struct type *t)
                 printf(", ");
             if (param->storage.len > 0)
                 printf("%.*s ", param->storage.len, param->storage.start);
+            if (param->is_inline)
+                printf("inline ");
             print_declarator(param->type, param->tok);
         }
         printf(")");
@@ -372,6 +374,8 @@ static void dump_node(const struct node *n, int depth)
     printf("%*s%s", depth * 2, "", node_name(n->kind));
     if (n->storage.len > 0)
         printf(" %.*s", n->storage.len, n->storage.start);
+    if (n->is_inline)
+        printf(" inline");
     if (n->type != NULL) {
         printf(" ");
         print_declarator(n->type, n->tok);

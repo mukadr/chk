@@ -26,6 +26,7 @@ static const struct {
     { "for", TOK_FOR },
     { "goto", TOK_GOTO },
     { "if", TOK_IF },
+    { "inline", TOK_INLINE },
     { "int", TOK_INT },
     { "long", TOK_LONG },
     { "register", TOK_REGISTER },
@@ -633,6 +634,8 @@ const char *token_name(enum token_kind kind)
         return "'goto'";
     case TOK_IF:
         return "'if'";
+    case TOK_INLINE:
+        return "'inline'";
     case TOK_INT:
         return "'int'";
     case TOK_LONG:

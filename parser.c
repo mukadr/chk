@@ -228,6 +228,15 @@ static int is_storage_class(enum token_kind kind)
         kind == TOK_TYPEDEF;
 }
 
+/*
+ * Is kind a storage class or a function specifier: a declaration specifier
+ * that isn't part of the type? inline is C99's one function specifier.
+ */
+static int is_storage_or_inline(enum token_kind kind)
+{
+    return is_storage_class(kind) || kind == TOK_INLINE;
+}
+
 /* Is storage, the storage class read with a declaration's specifiers, typedef? */
 static int is_typedef(struct token storage)
 {
@@ -237,7 +246,7 @@ static int is_typedef(struct token storage)
 /* Does the current token start a parameter declaration: a type, or a storage class, register int n? */
 static int is_parameter_start(struct parser *p)
 {
-    return is_storage_class(p->tok.kind) || is_type_start(p);
+    return is_storage_or_inline(p->tok.kind) || is_type_start(p);
 }
 
 /*
@@ -249,7 +258,7 @@ static int is_declaration_start(struct parser *p)
 {
     if (typedef_type(p) != NULL && peek(p).kind == TOK_COLON)
         return 0;
-    return is_storage_class(p->tok.kind) || is_type_start(p);
+    return is_storage_or_inline(p->tok.kind) || is_type_start(p);
 }
 
 /* The type a set of specifiers names, or NULL if C89 doesn't allow that set. */
@@ -339,13 +348,20 @@ static struct type *parse_tag_specifier(struct parser *p, struct node **def);
  * caller passes NULL, in a type name or a struct member, none is allowed: a
  * storage class doesn't start a type, so sizeof (static int) is an error.
  *
+ * function-specifier:
+ *     'inline'
+ *
+ * inline (C99) is read where a storage class is, in any position, and sets
+ * *is_inline. It may repeat. That only a function may be inline is semantic.
+ *
  * A typedef name is a whole set by itself, so no specifier may come with it,
  * only qualifiers: const T and T const. It is only looked for while there is no
  * type yet: in unsigned T, the T is the declarator's name. A struct, union or
  * enum specifier is a whole set too, but it starts with a keyword, so unsigned
  * struct S is an error.
  */
-static struct type *parse_type_specifiers(struct parser *p, struct node **def, struct token *storage)
+static struct type *parse_type_specifiers(struct parser *p, struct node **def, struct token *storage,
+    int *is_inline)
 {
     int spec = 0;
     int quals = 0;
@@ -353,8 +369,10 @@ static struct type *parse_type_specifiers(struct parser *p, struct node **def, s
 
     if (def != NULL)
         *def = NULL;
-    if (storage != NULL)
+    if (storage != NULL) {
         storage->len = 0;
+        *is_inline = 0;
+    }
     for (;;) {
         if (qualifier_flag(p->tok.kind) != 0) {
             quals = add_qualifier(p, quals);
@@ -362,6 +380,9 @@ static struct type *parse_type_specifiers(struct parser *p, struct node **def, s
             if (storage->len > 0)
                 error(p, "multiple storage classes in declaration specifiers");
             *storage = p->tok;
+            advance(p);
+        } else if (storage != NULL && p->tok.kind == TOK_INLINE) {
+            *is_inline = 1;
             advance(p);
         } else if (type == NULL && typedef_type(p) != NULL) {
             type = typedef_type(p);
@@ -641,7 +662,7 @@ static struct node *parse_struct_declaration(struct parser *p)
     struct node *first, *last, *def;
     struct type *base;
 
-    base = parse_type_specifiers(p, &def, NULL);
+    base = parse_type_specifiers(p, &def, NULL, NULL);
     first = last = parse_struct_declarator(p, base);
     while (accept(p, TOK_COMMA))
         last = last->next = parse_struct_declarator(p, base);
@@ -789,7 +810,7 @@ static struct node *parse_type_name(struct parser *p)
     struct node *n;
 
     n = new_node(NODE_TYPE);
-    n->type = parse_declarator_type(p, parse_type_specifiers(p, NULL, NULL), NULL, NAME_NONE);
+    n->type = parse_declarator_type(p, parse_type_specifiers(p, NULL, NULL, NULL), NULL, NAME_NONE);
     return n;
 }
 
@@ -1603,14 +1624,17 @@ static struct node *parse_initializer(struct parser *p)
  * starts the next declarator, so int x = 1, y; declares two names. In a brace
  * list, the comma separates the initializers in the same way.
  *
- * The storage class of the declaration, if any, goes on each declarator's node.
+ * The storage class of the declaration, if any, and its inline go on each
+ * declarator's node.
  */
-static struct node *parse_init_declarator(struct parser *p, struct type *base, struct token storage)
+static struct node *parse_init_declarator(struct parser *p, struct type *base, struct token storage,
+    int is_inline)
 {
     struct node *var;
 
     var = parse_declarator(p, NODE_VAR, base);
     var->storage = storage;
+    var->is_inline = is_inline;
     if (var->kind == NODE_FUNC && p->tok.kind == TOK_ASSIGN)
         error(p, "a function can't be initialized");
     if (accept(p, TOK_ASSIGN))
@@ -1639,16 +1663,17 @@ static struct node *parse_declaration(struct parser *p)
     struct node *first, *last, *def;
     struct type *base;
     struct token storage;
+    int is_inline;
 
-    base = parse_type_specifiers(p, &def, &storage);
+    base = parse_type_specifiers(p, &def, &storage, &is_inline);
     if (is_typedef(storage))
         return parse_typedef_declarators(p, base, def);
     first = parse_tag_declaration(p, base, def);
     if (first != NULL)
         return first;
-    first = last = parse_init_declarator(p, base, storage);
+    first = last = parse_init_declarator(p, base, storage, is_inline);
     while (accept(p, TOK_COMMA))
-        last = last->next = parse_init_declarator(p, base, storage);
+        last = last->next = parse_init_declarator(p, base, storage, is_inline);
     if (last->kind == NODE_FUNC && p->tok.kind == TOK_LBRACE)
         error(p, "a function can't be defined inside another function");
     expect(p, TOK_SEMI);
@@ -1703,8 +1728,8 @@ static struct node *parse_parameter_declaration(struct parser *p)
     struct node *param;
 
     param = new_node(NODE_PARAM);
-    param->type = parse_declarator_type(p, parse_type_specifiers(p, NULL, &param->storage), &param->tok,
-        NAME_OPTIONAL);
+    param->type = parse_declarator_type(p, parse_type_specifiers(p, NULL, &param->storage,
+        &param->is_inline), &param->tok, NAME_OPTIONAL);
     if (param->tok.len > 0)
         declare(p, param);
     return param;
@@ -1749,15 +1774,16 @@ static struct node *parse_external_declaration(struct parser *p)
     struct node *first, *last, *param, *def;
     struct type *base;
     struct token storage;
+    int is_inline;
     struct symbol *outer;   /* the symbols visible before the parameters */
 
-    base = parse_type_specifiers(p, &def, &storage);
+    base = parse_type_specifiers(p, &def, &storage, &is_inline);
     if (is_typedef(storage))
         return parse_typedef_declarators(p, base, def);
     first = parse_tag_declaration(p, base, def);
     if (first != NULL)
         return first;
-    first = parse_init_declarator(p, base, storage);
+    first = parse_init_declarator(p, base, storage, is_inline);
     if (first->kind == NODE_FUNC && p->tok.kind != TOK_COMMA && p->tok.kind != TOK_SEMI) {
         outer = p->symbols;
         for (param = first->lhs; param != NULL; param = param->next) {
@@ -1770,7 +1796,7 @@ static struct node *parse_external_declaration(struct parser *p)
     }
     last = first;
     while (accept(p, TOK_COMMA))
-        last = last->next = parse_init_declarator(p, base, storage);
+        last = last->next = parse_init_declarator(p, base, storage, is_inline);
     expect(p, TOK_SEMI);
     return with_definition(def, first);
 }

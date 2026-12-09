@@ -12,16 +12,16 @@
  * The child pointers are reused per kind:
  *
  *     unit    lhs: external declarations
- *     var     type, tok: the name, storage; lhs: the initializer, or NULL
+ *     var     type, tok: the name, storage, is_inline; lhs: the initializer, or NULL
  *     init    lhs: the initializers in a brace list, each an expression, an init node or a
  *             designation
  *     designation
  *             lhs: the designators, in order; rhs: the initializer (C99)
  *     designator
  *             tok: the member's name, for .x; or lhs: the index, for [i]
- *     func    type: the return type; tok: the name, storage; lhs: parameters;
+ *     func    type: the return type; tok: the name, storage, is_inline; lhs: parameters;
  *             rhs: block, or NULL for a declaration. Any declarator of function type.
- *     param   type, tok: the name, or len 0 if unnamed; storage
+ *     param   type, tok: the name, or len 0 if unnamed; storage, is_inline
  *     typedef type: the type the name stands for; tok: the name
  *     struct, union
  *             tok: the tag, or len 0 if untagged; lhs: the fields of its body, or NULL for
@@ -118,6 +118,7 @@ struct node {
     struct type *type;  /* var, func, param, typedef, type, cast; NULL for the rest */
     struct token tok;   /* name, number or operator */
     struct token storage;   /* var, func, param: the storage-class keyword, e.g. static; len 0 if none */
+    int is_inline;          /* var, func, param: 1 if the specifiers had inline (C99) */
     struct node *lhs;
     struct node *rhs;
     struct node *els;

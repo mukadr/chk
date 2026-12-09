@@ -26,6 +26,7 @@ enum token_kind {
     TOK_FOR,
     TOK_GOTO,
     TOK_IF,
+    TOK_INLINE,
     TOK_INT,
     TOK_LONG,
     TOK_REGISTER,
