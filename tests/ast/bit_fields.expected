@@ -1,0 +1,30 @@
+unit
+  struct Flags
+    field unsigned int ready
+      number 1
+    field unsigned int mode
+      number 3
+    field int
+      number 0
+    field int delta
+      number 4
+    field unsigned int
+      binary +
+        number 2
+        number 1
+    field int count
+    field unsigned int a
+      number 2
+    field unsigned int b
+  func int main
+    param void
+    block
+      var struct Flags f
+      expr
+        assign =
+          dot mode
+            ident f
+          number 5
+      return
+        dot ready
+          ident f

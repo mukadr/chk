@@ -562,8 +562,31 @@ static struct node *with_definition(struct node *def, struct node *list)
 }
 
 /*
+ * struct-declarator:
+ *     declarator
+ *     declarator? ':' constant-expression
+ *
+ * A field node. A bit-field's width goes in lhs; it is a constant-expression,
+ * as in an array size, and is not evaluated. A bit-field with no name, int : 0;,
+ * is padding: it has no declarator at all, so its type is the specifiers'.
+ */
+static struct node *parse_struct_declarator(struct parser *p, struct type *base)
+{
+    struct node *n;
+
+    n = new_node(NODE_FIELD);
+    if (p->tok.kind == TOK_COLON)
+        n->type = base;
+    else
+        n->type = parse_declarator_type(p, base, &n->tok, NAME_REQUIRED);
+    if (accept(p, TOK_COLON))
+        n->lhs = parse_conditional_expression(p);
+    return n;
+}
+
+/*
  * struct-declaration:
- *     type-specifiers declarator (',' declarator)* ';'
+ *     type-specifiers struct-declarator (',' struct-declarator)* ';'
  *
  * Returns a list of field nodes, one per declarator. A member's name is not
  * declared in the name table: each struct has a name space of its own, so a
@@ -576,12 +599,9 @@ static struct node *parse_struct_declaration(struct parser *p)
     struct type *base;
 
     base = parse_type_specifiers(p, &def);
-    first = last = new_node(NODE_FIELD);
-    first->type = parse_declarator_type(p, base, &first->tok, NAME_REQUIRED);
-    while (accept(p, TOK_COMMA)) {
-        last = last->next = new_node(NODE_FIELD);
-        last->type = parse_declarator_type(p, base, &last->tok, NAME_REQUIRED);
-    }
+    first = last = parse_struct_declarator(p, base);
+    while (accept(p, TOK_COMMA))
+        last = last->next = parse_struct_declarator(p, base);
     expect(p, TOK_SEMI);
     return with_definition(def, first);
 }

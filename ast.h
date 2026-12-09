@@ -20,7 +20,8 @@
  *     struct, union
  *             tok: the tag, or len 0 if untagged; lhs: the fields of its body, or NULL for
  *             struct S;, which declares only the tag. A nested struct comes before its field.
- *     field   type, tok: the name
+ *     field   type, tok: the name, or len 0 for an unnamed bit-field; lhs: a bit-field's width,
+ *             or NULL
  *     type    type: the type a type-name names, e.g. in sizeof (int *)
  *     block   lhs: declarations, then statements
  *     empty   (the statement ';')
