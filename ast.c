@@ -259,6 +259,11 @@ static void print_expr(const struct node *n)
             printf("]");
         }
         break;
+    case NODE_DOT:
+    case NODE_ARROW:
+        print_operand(n->lhs);
+        printf(n->kind == NODE_DOT ? ".%.*s" : "->%.*s", n->tok.len, n->tok.start);
+        break;
     case NODE_INDEX:
         print_operand(n->lhs);
         printf("[");
