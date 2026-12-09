@@ -521,19 +521,33 @@ static struct type *parse_declarator_type(struct parser *p, struct type *base, s
 }
 
 /*
+ * The nodes of a declaration: the struct node of a body in its specifiers, if
+ * there is one, then the declarators' nodes. struct S { int x; } a; dumps the
+ * struct before the var that uses it.
+ */
+static struct node *with_definition(struct node *def, struct node *list)
+{
+    if (def == NULL)
+        return list;
+    def->next = list;
+    return def;
+}
+
+/*
  * struct-declaration:
  *     type-specifiers declarator (',' declarator)* ';'
  *
  * Returns a list of field nodes, one per declarator. A member's name is not
  * declared in the name table: each struct has a name space of its own, so a
  * member never hides a typedef name. In struct { T T; T *p; }, both are fields.
+ * A struct defined in the specifiers comes first, as in any declaration.
  */
 static struct node *parse_struct_declaration(struct parser *p)
 {
-    struct node *first, *last;
+    struct node *first, *last, *def;
     struct type *base;
 
-    base = parse_type_specifiers(p, NULL);
+    base = parse_type_specifiers(p, &def);
     first = last = new_node(NODE_FIELD);
     first->type = parse_declarator_type(p, base, &first->tok, NAME_REQUIRED);
     while (accept(p, TOK_COMMA)) {
@@ -541,28 +555,37 @@ static struct node *parse_struct_declaration(struct parser *p)
         last->type = parse_declarator_type(p, base, &last->tok, NAME_REQUIRED);
     }
     expect(p, TOK_SEMI);
-    return first;
+    return with_definition(def, first);
 }
 
 /*
  * struct-specifier:
- *     'struct' identifier ('{' struct-declaration+ '}')?
+ *     'struct' identifier? '{' struct-declaration+ '}'
+ *     'struct' identifier
  *
- * The tag is not looked up: see struct_type(). A body makes a struct node,
+ * The tag is not looked up: see struct_type(). Without a tag, the tag's token
+ * has length 0, like an unnamed parameter's, and a body must follow: nothing
+ * else could name the struct again. A body makes a struct node,
  * with the fields as lhs, which goes to *def; def is NULL where a definition
  * makes no node, as in a type name.
  */
 static struct type *parse_struct_specifier(struct parser *p, struct node **def)
 {
+    struct token tag;
     struct type *type;
     struct node *n;
     struct node **tail;     /* where the next field goes */
 
     expect(p, TOK_STRUCT);
-    expect(p, TOK_IDENT);
-    type = struct_type(p->prev);
-    if (!accept(p, TOK_LBRACE))
+    tag = p->tok;
+    if (!accept(p, TOK_IDENT))
+        tag.len = 0;
+    type = struct_type(tag);
+    if (!accept(p, TOK_LBRACE)) {
+        if (tag.len == 0)
+            expected(p, "identifier or '{'");
         return type;
+    }
     n = new_node(NODE_STRUCT);
     n->tok = type->tag;
     tail = &n->lhs;
@@ -1279,19 +1302,6 @@ static struct node *parse_tag_declaration(struct parser *p, struct type *base, s
     n = new_node(NODE_STRUCT);
     n->tok = base->tag;
     return n;
-}
-
-/*
- * The nodes of a declaration: the struct node of a body in its specifiers, if
- * there is one, then the declarators' nodes. struct S { int x; } a; dumps the
- * struct before the var that uses it.
- */
-static struct node *with_definition(struct node *def, struct node *list)
-{
-    if (def == NULL)
-        return list;
-    def->next = list;
-    return def;
 }
 
 /*

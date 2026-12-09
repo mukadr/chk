@@ -1,0 +1,31 @@
+unit
+  struct
+    field int x
+    field int y
+  var struct (anonymous) point
+  var struct (anonymous) *pp
+  struct
+    field char *s
+    field int n
+  typedef struct (anonymous) Str
+  var struct (anonymous) str
+  struct List
+    struct Node
+      field int value
+      field struct Node *next
+    field struct Node *head
+    struct
+      field int a
+      field int b
+    field struct (anonymous) pair
+    field struct Node *tail
+  func int main
+    param void
+    block
+      struct
+        field char c
+      var struct (anonymous) local
+      return
+        cast int
+          unary sizeof
+            type struct (anonymous)

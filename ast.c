@@ -322,8 +322,10 @@ static void print_declarator(const struct type *t, struct token name)
     if (print_quals(basic_of(t)->quals))
         printf(" ");
     printf("%s", type_name(basic_of(t)));
-    if (basic_of(t)->kind == TY_STRUCT)
+    if (basic_of(t)->kind == TY_STRUCT && basic_of(t)->tag.len > 0)
         printf(" %.*s", basic_of(t)->tag.len, basic_of(t)->tag.start);
+    else if (basic_of(t)->kind == TY_STRUCT)
+        printf(" (anonymous)");
     if (t != basic_of(t) || name.len > 0)
         printf(" ");
     if (print_prefix(t) && name.len > 0)

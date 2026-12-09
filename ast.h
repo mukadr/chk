@@ -17,8 +17,8 @@
  *             rhs: block, or NULL for a declaration. Any declarator of function type.
  *     param   type, tok: the name, or len 0 if unnamed
  *     typedef type: the type the name stands for; tok: the name
- *     struct  tok: the tag; lhs: the fields of its body, or NULL for struct S;, which declares
- *             only the tag
+ *     struct  tok: the tag, or len 0 if untagged; lhs: the fields of its body, or NULL for
+ *             struct S;, which declares only the tag. A nested struct comes before its field.
  *     field   type, tok: the name
  *     type    type: the type a type-name names, e.g. in sizeof (int *)
  *     block   lhs: declarations, then statements
