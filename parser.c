@@ -1449,19 +1449,18 @@ static struct node *parse_typedef_declaration(struct parser *p)
  * init-declarator:
  *     declarator ('=' assignment-expression)?
  *
- * Only in a block: a function declared here may not have a body.
+ * The same in a block and at file scope. A function can't have an initializer.
+ * C89 makes that a constraint, but the parser must decide it: a func node keeps
+ * its parameters in lhs, where a var keeps its initializer.
  *
- * Nor may a function have an initializer. C89 makes that a constraint, but the
- * parser must decide it: a func node keeps its parameters in lhs, where a var
- * keeps its initializer.
+ * The initializer is an assignment-expression, not an expression: a comma
+ * starts the next declarator, so int x = 1, y; declares two names.
  */
 static struct node *parse_init_declarator(struct parser *p, struct type *base)
 {
     struct node *var;
 
     var = parse_declarator(p, NODE_VAR, base);
-    if (var->kind == NODE_FUNC && p->tok.kind == TOK_LBRACE)
-        error(p, "a function can't be defined inside another function");
     if (var->kind == NODE_FUNC && p->tok.kind == TOK_ASSIGN)
         error(p, "a function can't be initialized");
     if (accept(p, TOK_ASSIGN))
@@ -1478,6 +1477,10 @@ static struct node *parse_init_declarator(struct parser *p, struct type *base)
  * Returns a list of var or typedef nodes, one per declarator, chained
  * through next. A declaration with no declarator must declare a tag, and makes
  * a struct node (see parse_tag_declaration).
+ *
+ * This is a declaration in a block, so a function declared here may not have a
+ * body. Any declarator followed by a '{' ends the list, so only the last one
+ * needs checking.
  */
 static struct node *parse_declaration(struct parser *p)
 {
@@ -1493,6 +1496,8 @@ static struct node *parse_declaration(struct parser *p)
     first = last = parse_init_declarator(p, base);
     while (accept(p, TOK_COMMA))
         last = last->next = parse_init_declarator(p, base);
+    if (last->kind == NODE_FUNC && p->tok.kind == TOK_LBRACE)
+        error(p, "a function can't be defined inside another function");
     expect(p, TOK_SEMI);
     return with_definition(def, first);
 }
@@ -1569,13 +1574,15 @@ static struct node *parse_parameter_list(struct parser *p)
  * external-declaration:
  *     typedef-declaration
  *     type-specifiers declarator compound-statement
- *     type-specifiers declarator (',' declarator)* ';'
+ *     type-specifiers init-declarator (',' init-declarator)* ';'
  *     type-specifiers ';'
  *
  * Returns a list of var, func or typedef nodes, or the node for a tag.
  * A body may follow only the first declarator, and only if it declares a
  * function: a func node, whose body goes in rhs. Unless a ',' or ';' follows
- * such a declarator, a body must.
+ * such a declarator, a body must. The first declarator is read as an
+ * init-declarator all the same: a variable's initializer comes right after it,
+ * and a function's '=' is reported there, before any body is looked for.
  *
  * The parameters' scope closed at their ')', but the body needs them, so they
  * are declared again in a scope that closes after the body.
@@ -1592,7 +1599,7 @@ static struct node *parse_external_declaration(struct parser *p)
     first = parse_tag_declaration(p, base, def);
     if (first != NULL)
         return first;
-    first = parse_declarator(p, NODE_VAR, base);
+    first = parse_init_declarator(p, base);
     if (first->kind == NODE_FUNC && p->tok.kind != TOK_COMMA && p->tok.kind != TOK_SEMI) {
         outer = p->symbols;
         for (param = first->lhs; param != NULL; param = param->next) {
@@ -1605,7 +1612,7 @@ static struct node *parse_external_declaration(struct parser *p)
     }
     last = first;
     while (accept(p, TOK_COMMA))
-        last = last->next = parse_declarator(p, NODE_VAR, base);
+        last = last->next = parse_init_declarator(p, base);
     expect(p, TOK_SEMI);
     return with_definition(def, first);
 }

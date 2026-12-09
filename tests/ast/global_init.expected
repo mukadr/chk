@@ -1,0 +1,33 @@
+unit
+  var int x
+    number 1
+  var int *p
+    unary &
+      ident x
+  var int n
+    number 2
+  func int f
+    param void
+  var int y
+    number 3
+  var char *s
+    string "text"
+  var char c
+    char 'c'
+  var long big
+    binary <<
+      number 1L
+      number 20
+  var int (*fp)(void)
+    ident f
+  var int t
+    binary ,
+      number 1
+      number 2
+  func int main
+    param void
+    block
+      return
+        binary +
+          ident x
+          ident y
