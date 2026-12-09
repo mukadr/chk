@@ -90,6 +90,11 @@ steps once we start it; the steps sketched below are a starting point, not a con
   - the `.` and `->` operators, as `dot` and `arrow` nodes
   - bit-fields, named and unnamed
   - enumerators as ordinary names, which can hide a typedef name
+- **Phase 17, steps 79–83: initializers** (see "Initializer design" below).
+  - a function can't be initialized, which also fixed an initializer replacing its parameters
+  - initializers on globals, read by the same `parse_init_declarator` as locals
+  - brace lists, as `init` nodes, nested and with a trailing comma
+  - designators rejected as C99 (to be accepted: see "Newer standards")
 
 ## AST design
 
@@ -349,14 +354,9 @@ postfix-expression:
   - indexing an array member of a struct that isn't an lvalue, `f().a[0] = 1;`: C89 lets only
     an lvalue array become a pointer
 
-## Planned
+## Initializer design
 
-The order of the phases below is still open.
-
-### Initializers
-
-Today only a local variable takes an initializer, and only a single expression. The full grammar,
-from C89 6.5.7:
+The grammar, from C89 6.5.7:
 
 ```
 init-declarator:
@@ -366,40 +366,34 @@ initializer:
     '{' initializer (',' initializer)* ','? '}'
 ```
 
-Design:
-
-- **Globals use `parse_init_declarator` too.** The external declaration reads its first declarator
-  itself, since a function body may follow it; after that, a global and a local are read alike.
-  `parse_init_declarator` loses its "only in a block" comment, and the check that a function in a
-  block has no body moves to where only a block declaration can reach it.
+- **Globals use `parse_init_declarator` too**, for every declarator, the first included: a
+  function's body is looked for after it, and a function's `=` is reported before that. The check
+  that a function in a block has no body moved to `parse_declaration`, after its declarator loop.
 - **A function can't be initialized:** `int f(void) = 1;` is an error. C89 makes it a constraint,
   but the parser has to decide it: a `func` node keeps its parameters in lhs, where a `var` keeps
-  its initializer. Today, in a block, the initializer silently replaces the parameters in the
-  tree.
+  its initializer. Before step 79, in a block, the initializer silently replaced the parameters in
+  the tree.
 - **An initializer is an assignment-expression**, not an expression: the comma separates
   declarators, so `int x = 1, y;` declares two names, as it already does in a block.
-- **A brace list is an `init` node** with the initializers as a list in lhs; each one is an
-  expression or another `init` node, so nesting shows in the dump. The parser doesn't match braces
-  to the shape of the type: `int x = { 1 };` is valid C89 and `int a[2] = { { 1 } };` parses too.
+- **A brace list is an `init` node** made by `parse_initializer`, with the initializers as a list
+  in lhs; each one is an expression or another `init` node, so nesting shows in the dump. The
+  parser doesn't match braces to the shape of the type: `int x = { 1 };` is valid C89 and
+  `int a[2] = { { 1 } };` parses too.
 - **A trailing comma is C89**, unlike after the last enumerator: `{ 1, 2, }` is fine, and the dump
   doesn't show it. An empty list, `{ }`, is an error (GNU C allows it, C23 too).
 - **Designators are C99.** `{ .x = 1 }` and `{ [0] = 1 }` are errors, with a message that says
-  so, as `long long` has: `designated initializers are not C89`.
+  so, as `long long` has: `designated initializers are not C89`. Neither `.` nor `[` can start an
+  expression (`.5` is one number token), so either one at the start of a list item is a
+  designator. This is to be revisited: see "Newer standards" under Planned.
 - **Typedefs and parameters take no initializer**, and need no new check: neither reads a `=`, so
   `typedef int T = 1;` already fails with `expected ';', found '='`.
 - **What stays for the semantic phase:** a global's initializer must be constant, as must every
   initializer of an aggregate; too many initializers for an array or struct; braces that don't
   fit the type.
 
-Sketched steps:
+## Planned
 
-1. A function can't be initialized, in a block: `int f(int a) = 1;`. err test with that line.
-2. Initializers on globals: `int x = 1;`, `int *p = &x, n = 2;`, `int f(void), y = 3;`. err
-   test: `int x = 1, 2;`, where the comma ends the initializer.
-3. Brace lists: `int a[3] = { 1, 2, 3 };`, nested `{ { 1, 2 }, { 3, 4 } }`, a struct's,
-   `int x = { 1 };`, in a block and at file scope. err test: `int a[2] = { };`.
-4. A trailing comma in a brace list: `{ 1, 2, }`. err test: `{ 1, , 2 }`.
-5. Designators rejected with a C89 message: `{ .x = 1 }`, `{ [0] = 1 }`.
+The order of the phases below is still open.
 
 ### Later
 
