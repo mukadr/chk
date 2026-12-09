@@ -1,0 +1,34 @@
+unit
+  union U
+  union Value
+    field int i
+    field double d
+    field char *s
+  struct Token
+    field int kind
+    union
+      field long n
+      struct
+        field char *start
+        field int len
+      field struct (anonymous) text
+    field union (anonymous) as
+  union
+    field float f
+    field unsigned int u
+  typedef union (anonymous) Bits
+  var const union Value *pv
+  func int main
+    param void
+    block
+      var union Value v
+      var union (anonymous) b
+      return
+        binary +
+          binary +
+            unary sizeof
+              type union U *
+            unary sizeof
+              ident v
+          unary sizeof
+            ident b

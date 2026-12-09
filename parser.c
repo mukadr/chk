@@ -210,10 +210,16 @@ static int add_qualifier(struct parser *p, int quals)
     return quals | q;
 }
 
+/* Does the current token start a struct or union specifier? */
+static int is_struct_start(struct parser *p)
+{
+    return p->tok.kind == TOK_STRUCT || p->tok.kind == TOK_UNION;
+}
+
 /* Does the current token start a type: a type specifier, a qualifier, a struct or a typedef name? */
 static int is_type_start(struct parser *p)
 {
-    return is_type_specifier(p) || qualifier_flag(p->tok.kind) != 0 || p->tok.kind == TOK_STRUCT ||
+    return is_type_specifier(p) || qualifier_flag(p->tok.kind) != 0 || is_struct_start(p) ||
         typedef_type(p) != NULL;
 }
 
@@ -319,7 +325,7 @@ static struct type *parse_type_specifiers(struct parser *p, struct node **def)
         } else if (type == NULL && typedef_type(p) != NULL) {
             type = typedef_type(p);
             advance(p);
-        } else if (p->tok.kind == TOK_STRUCT) {
+        } else if (is_struct_start(p)) {
             if (type != NULL)
                 error(p, "invalid combination of type specifiers");
             type = parse_struct_specifier(p, def);
@@ -520,6 +526,16 @@ static struct type *parse_declarator_type(struct parser *p, struct type *base, s
     return inner;
 }
 
+/* A struct or union node for a tagged type: a union node for a union. */
+static struct node *new_tag_node(struct type *type)
+{
+    struct node *n;
+
+    n = new_node(type->kind == TY_UNION ? NODE_UNION : NODE_STRUCT);
+    n->tok = type->tag;
+    return n;
+}
+
 /*
  * The nodes of a declaration: the struct node of a body in its specifiers, if
  * there is one, then the declarators' nodes. struct S { int x; } a; dumps the
@@ -560,10 +576,11 @@ static struct node *parse_struct_declaration(struct parser *p)
 
 /*
  * struct-specifier:
- *     'struct' identifier? '{' struct-declaration+ '}'
- *     'struct' identifier
+ *     ('struct' | 'union') identifier? '{' struct-declaration+ '}'
+ *     ('struct' | 'union') identifier
  *
- * The tag is not looked up: see struct_type(). Without a tag, the tag's token
+ * A union is read just like a struct: only the kind of type and node differ.
+ * The tag is not looked up: see tagged_type(). Without a tag, the tag's token
  * has length 0, like an unnamed parameter's, and a body must follow: nothing
  * else could name the struct again. A body makes a struct node,
  * with the fields as lhs, which goes to *def; def is NULL where a definition
@@ -571,23 +588,24 @@ static struct node *parse_struct_declaration(struct parser *p)
  */
 static struct type *parse_struct_specifier(struct parser *p, struct node **def)
 {
+    enum type_kind kind;
     struct token tag;
     struct type *type;
     struct node *n;
     struct node **tail;     /* where the next field goes */
 
-    expect(p, TOK_STRUCT);
+    kind = p->tok.kind == TOK_UNION ? TY_UNION : TY_STRUCT;
+    advance(p);             /* 'struct' or 'union': see is_struct_start() */
     tag = p->tok;
     if (!accept(p, TOK_IDENT))
         tag.len = 0;
-    type = struct_type(tag);
+    type = tagged_type(kind, tag);
     if (!accept(p, TOK_LBRACE)) {
         if (tag.len == 0)
             expected(p, "identifier or '{'");
         return type;
     }
-    n = new_node(NODE_STRUCT);
-    n->tok = type->tag;
+    n = new_tag_node(type);
     tail = &n->lhs;
     do {
         *tail = parse_struct_declaration(p);
@@ -1287,21 +1305,17 @@ static struct node *parse_statement(struct parser *p)
 
 /*
  * A declaration with no declarator, struct S; or struct S { ... };, declares
- * only a tag. Only a struct allows it: int; declares nothing, and is an error.
- * Returns the struct node for it: def, the node of the body, if there was one.
+ * only a tag. Only a struct or union allows it: int; declares nothing, and is
+ * an error. Returns the node for it: def, the node of the body, if there was one.
  * Returns NULL if a declarator follows.
  */
 static struct node *parse_tag_declaration(struct parser *p, struct type *base, struct node *def)
 {
-    struct node *n;
-
-    if (base->kind != TY_STRUCT || !accept(p, TOK_SEMI))
+    if (!is_tagged(base) || !accept(p, TOK_SEMI))
         return NULL;
     if (def != NULL)
         return def;
-    n = new_node(NODE_STRUCT);
-    n->tok = base->tag;
-    return n;
+    return new_tag_node(base);
 }
 
 /*

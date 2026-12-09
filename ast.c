@@ -105,6 +105,8 @@ static const char *node_name(enum node_kind kind)
         return "typedef";
     case NODE_UNARY:
         return "unary";
+    case NODE_UNION:
+        return "union";
     case NODE_UNIT:
         return "unit";
     case NODE_VAR:
@@ -322,9 +324,9 @@ static void print_declarator(const struct type *t, struct token name)
     if (print_quals(basic_of(t)->quals))
         printf(" ");
     printf("%s", type_name(basic_of(t)));
-    if (basic_of(t)->kind == TY_STRUCT && basic_of(t)->tag.len > 0)
+    if (is_tagged(basic_of(t)) && basic_of(t)->tag.len > 0)
         printf(" %.*s", basic_of(t)->tag.len, basic_of(t)->tag.start);
-    else if (basic_of(t)->kind == TY_STRUCT)
+    else if (is_tagged(basic_of(t)))
         printf(" (anonymous)");
     if (t != basic_of(t) || name.len > 0)
         printf(" ");

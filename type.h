@@ -27,7 +27,8 @@ enum type_kind {
     TY_PTR,         /* the kinds from here on are allocated: keep the basic ones above this */
     TY_ARRAY,
     TY_FUNC,
-    TY_STRUCT
+    TY_STRUCT,
+    TY_UNION
 };
 
 /* The type qualifiers, as flags: a type can be both const and volatile. */
@@ -43,7 +44,7 @@ struct type {
                                TY_FUNC: the return type */
     struct node *size;      /* TY_ARRAY: the size expression, or NULL for [] */
     struct node *params;    /* TY_FUNC: a list of param nodes, or NULL for () */
-    struct token tag;       /* TY_STRUCT: the tag's name */
+    struct token tag;       /* TY_STRUCT, TY_UNION: the tag's name, or len 0 if untagged */
 };
 
 struct type *type_basic(enum type_kind kind);
@@ -51,7 +52,8 @@ struct type *qualified(struct type *t, int quals);
 struct type *pointer_to(struct type *base);
 struct type *array_of(struct type *base, struct node *size);
 struct type *func_returning(struct type *base, struct node *params);
-struct type *struct_type(struct token tag);
+struct type *tagged_type(enum type_kind kind, struct token tag);
+int is_tagged(const struct type *t);
 const char *type_name(const struct type *t);
 
 #endif

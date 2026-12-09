@@ -73,16 +73,23 @@ struct type *func_returning(struct type *base, struct node *params)
 }
 
 /*
- * A struct type with the given tag. Every struct S makes a type of its own: the
- * parser doesn't link it to the definition of S. That is for the semantic phase.
+ * A struct or union type with the given tag. Every struct S makes a type of its
+ * own: the parser doesn't link it to the definition of S. That is for the
+ * semantic phase.
  */
-struct type *struct_type(struct token tag)
+struct type *tagged_type(enum type_kind kind, struct token tag)
 {
     struct type *t;
 
-    t = derived(TY_STRUCT, NULL);
+    t = derived(kind, NULL);
     t->tag = tag;
     return t;
+}
+
+/* Is t named by a tag: a struct or a union? */
+int is_tagged(const struct type *t)
+{
+    return t->kind == TY_STRUCT || t->kind == TY_UNION;
 }
 
 /*
@@ -127,6 +134,8 @@ const char *type_name(const struct type *t)
         return "function";
     case TY_STRUCT:
         return "struct";
+    case TY_UNION:
+        return "union";
     }
     return "?";
 }

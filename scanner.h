@@ -32,6 +32,7 @@ enum token_kind {
     TOK_STRUCT,
     TOK_SWITCH,
     TOK_TYPEDEF,
+    TOK_UNION,
     TOK_UNSIGNED,
     TOK_VOID,
     TOK_VOLATILE,

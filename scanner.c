@@ -32,6 +32,7 @@ static const struct {
     { "struct", TOK_STRUCT },
     { "switch", TOK_SWITCH },
     { "typedef", TOK_TYPEDEF },
+    { "union", TOK_UNION },
     { "unsigned", TOK_UNSIGNED },
     { "void", TOK_VOID },
     { "volatile", TOK_VOLATILE },
@@ -558,6 +559,8 @@ const char *token_name(enum token_kind kind)
         return "'switch'";
     case TOK_TYPEDEF:
         return "'typedef'";
+    case TOK_UNION:
+        return "'union'";
     case TOK_UNSIGNED:
         return "'unsigned'";
     case TOK_VOID:
