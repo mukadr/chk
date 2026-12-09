@@ -94,7 +94,7 @@ steps once we start it; the steps sketched below are a starting point, not a con
   - a function can't be initialized, which also fixed an initializer replacing its parameters
   - initializers on globals, read by the same `parse_init_declarator` as locals
   - brace lists, as `init` nodes, nested and with a trailing comma
-  - designators rejected as C99 (to be accepted: see "Newer standards")
+  - designators rejected as C99, then accepted in step 84 (see "Newer standards")
 
 ## AST design
 
@@ -384,7 +384,7 @@ initializer:
 - **Designators are C99.** `{ .x = 1 }` and `{ [0] = 1 }` are errors, with a message that says
   so, as `long long` has: `designated initializers are not C89`. Neither `.` nor `[` can start an
   expression (`.5` is one number token), so either one at the start of a list item is a
-  designator. This is to be revisited: see "Newer standards" under Planned.
+  designator. Step 84 dropped this check and reads designators instead: see "Newer standards".
 - **Typedefs and parameters take no initializer**, and need no new check: neither reads a `=`, so
   `typedef int T = 1;` already fails with `expected ';', found '='`.
 - **What stays for the semantic phase:** a global's initializer must be constant, as must every
@@ -408,7 +408,6 @@ Design:
   chk can accept the union, and a check that only C89 makes is dropped when its feature is added.
   An option to pick a standard can come later, if the semantic phase ever needs one.
 - **The C89-only checks to drop**, each with its C99 feature:
-  - `designated initializers are not C89` (step 83): designators, `{ .x = 1, [2] = 3 }`
   - `'long long' is not C89`: `long long`, and the `LL` and `ULL` suffixes
   - `declarations must come before statements in C89`: declarations mixed with statements, and
     a declaration in a `for` header, `for (int i = 0; ...)`
@@ -421,11 +420,14 @@ Design:
   parameter `int a[static 3]`, and `__func__`. Variable length arrays need no grammar: an array
   size is already any expression.
 
-Sketched steps:
+Done so far:
 
-1. Designated initializers, in place of step 83's error: `{ .x = 1 }`, `{ [2] = 3 }`, and a chain,
-   `{ .a[1].b = 4 }`. Each designated item is a `designation` node holding its designators and
-   the initializer. err test: a designator with no `=`, `{ .x 1 }`.
+- **Step 84: designated initializers** (C99 6.7.8), in place of step 83's error. An item of a
+  brace list may start with a designation, `designator+ '='`: `{ .x = 1 }`, `{ [2] = 3 }`, or a
+  chain, `{ .a[1].b = 4 }`. A `designation` node holds the designators (lhs) and the initializer
+  (rhs); a `designator` has the member's name in `tok`, or the index, a constant-expression, in
+  lhs. Matching them to the type, and what a plain item after a designated one is for, are for
+  the semantic phase.
 
 The order of the rest is open.
 
