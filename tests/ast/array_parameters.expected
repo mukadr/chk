@@ -1,0 +1,30 @@
+unit
+  func void a
+    param int x[static 3]
+  func void b
+    param int x[const 3]
+  func void c
+    param int x[static volatile 4]
+  func void d
+    param int x[static const restrict 5]
+  func void e
+    param int x[const]
+  func void f
+    param int n
+    param int x[*]
+  func void g
+    param int x[const *]
+  func void h
+    param int [static 2]
+  func void i
+    param int m[static 2][3]
+    param int *p[*p]
+  typedef int A[3]
+  func void j
+    param const int x[3]
+  typedef int B[const 3]
+  func void l
+    param volatile int x[const 3]
+  func void k
+    param int x[static 3]
+    block

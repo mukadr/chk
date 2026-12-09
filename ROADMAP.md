@@ -546,6 +546,9 @@ today.
 - types that can't exist ("Declarator design"): a function returning an array or a function,
   `int f(void)[3]`, `int f(void)(void)`, and an array of functions, `int a[3](void)`
 - parameter rules: `void` only alone, so `int f(void, int);` and `int f(int, void);` are errors
+- array brackets with `static`, qualifiers or `*` (C99) anywhere but a parameter's outermost
+  array: `int g[const 3];`, `void f(int m[2][static 3]);`; and `[*]` only in a prototype, not in a
+  function definition or outside a parameter list, `int a[*];`
 - members ("Struct, union and enum design"): a member of function type; a flexible array member
   (C99), `int a[];`, anywhere but last, or in a struct with no other member; a bit-field's type
   (`int`, `signed int` or `unsigned int` in C89) and width; a zero width only when unnamed

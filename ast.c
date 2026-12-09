@@ -364,6 +364,12 @@ static void print_suffix(const struct type *t)
         printf(")");
     if (t->kind == TY_ARRAY) {
         printf("[");
+        if (t->array_static)
+            printf("static ");
+        if (print_quals(t->array_quals) && (t->size != NULL || t->array_star))
+            printf(" ");
+        if (t->array_star)
+            printf("*");
         if (t->size != NULL)
             print_no_comma(t->size);
         printf("]");

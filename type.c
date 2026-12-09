@@ -36,13 +36,14 @@ struct type *qualified(struct type *t, int quals)
 {
     struct type *q;
 
-    if (t->kind == TY_ARRAY)
-        return array_of(qualified(t->base, quals), t->size);
-    if ((t->quals | quals) == t->quals)
+    if (t->kind != TY_ARRAY && (t->quals | quals) == t->quals)
         return t;
     q = derived(t->kind, t->base);
     *q = *t;
-    q->quals |= quals;
+    if (t->kind == TY_ARRAY)
+        q->base = qualified(t->base, quals);    /* the brackets' own fields stay as they are */
+    else
+        q->quals |= quals;
     return q;
 }
 

@@ -493,10 +493,22 @@ static struct type *parse_function_suffix(struct parser *p, struct type *type);
 
 /*
  * declarator-suffixes:
- *     ('[' constant-expression? ']' | '(' parameter-list? ')')*
+ *     ('[' array-size ']' | '(' parameter-list? ')')*
+ *
+ * array-size:
+ *     type-qualifier* constant-expression?
+ *     'static' type-qualifier* constant-expression
+ *     type-qualifier+ 'static' constant-expression
+ *     type-qualifier* '*'
  *
  * constant-expression:
  *     conditional-expression
+ *
+ * The qualifiers, static and [*] are C99, for a parameter of array type:
+ * int a[static const 3] is a const pointer to at least 3 ints, and [*] is an
+ * array of variable length, in a prototype that names no size. C99 allows them
+ * only on a parameter's outermost array, which is for the semantic phase to
+ * check. A '*' is [*] only when a ']' follows it: [*p] is a size.
  *
  * The first suffix is the outermost: int m[2][3] is an array of 2 arrays of 3
  * ints, and int *f(void) is a function returning a pointer. So each suffix
@@ -507,12 +519,30 @@ static struct type *parse_function_suffix(struct parser *p, struct type *type);
 static struct type *parse_declarator_suffixes(struct parser *p, struct type *type)
 {
     struct node *size = NULL;
+    int quals = 0;
+    int is_static, is_star = 0;
+    struct type *array;
 
     if (accept(p, TOK_LBRACKET)) {
-        if (p->tok.kind != TOK_RBRACKET)
+        is_static = accept(p, TOK_STATIC);
+        while (qualifier_flag(p->tok.kind) != 0)
+            quals = add_qualifier(p, quals);
+        if (!is_static && quals != 0)
+            is_static = accept(p, TOK_STATIC);
+        if (is_static) {        /* static needs a size */
             size = parse_conditional_expression(p);
+        } else if (p->tok.kind == TOK_STAR && peek(p).kind == TOK_RBRACKET) {
+            advance(p);
+            is_star = 1;
+        } else if (p->tok.kind != TOK_RBRACKET) {
+            size = parse_conditional_expression(p);
+        }
         expect(p, TOK_RBRACKET);
-        return array_of(parse_declarator_suffixes(p, type), size);
+        array = array_of(parse_declarator_suffixes(p, type), size);
+        array->array_quals = quals;
+        array->array_static = is_static;
+        array->array_star = is_star;
+        return array;
     }
     if (accept(p, TOK_LPAREN))
         return parse_function_suffix(p, type);

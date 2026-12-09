@@ -47,7 +47,10 @@ struct type {
     int quals;              /* any of Q_CONST, Q_VOLATILE and Q_RESTRICT, or 0 if none */
     struct type *base;      /* TY_PTR: the type pointed to; TY_ARRAY: the element type;
                                TY_FUNC: the return type */
-    struct node *size;      /* TY_ARRAY: the size expression, or NULL for [] */
+    struct node *size;      /* TY_ARRAY: the size expression, or NULL for [] and [*] */
+    int array_quals;        /* TY_ARRAY: the qualifiers inside the brackets, [const 3] (C99) */
+    int array_static;       /* TY_ARRAY: 1 for [static 3] (C99) */
+    int array_star;         /* TY_ARRAY: 1 for [*], a variable length array of unknown size (C99) */
     struct node *params;    /* TY_FUNC: a list of param nodes, or NULL for () */
     struct token tag;       /* TY_STRUCT, TY_UNION, TY_ENUM: the tag's name, or len 0 if untagged */
 };
