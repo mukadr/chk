@@ -4,7 +4,8 @@ Guidance for anyone (human or AI agent) working on chk.
 
 ## What chk is
 
-chk is a small C89 frontend, built as a **learning project**. It has two parts:
+chk is a small C frontend, built as a **learning project**. It started with C89 and is growing
+toward C99 and newer standards. It has two parts:
 
 - `scanner.c`: turns source text into tokens.
 - `parser.c`: a recursive-descent parser with one token of lookahead.
@@ -14,7 +15,11 @@ chk is a small C89 frontend, built as a **learning project**. It has two parts:
 
 Scope decisions:
 
-- chk is written in **C89** and *parses* C89. It is built with `-std=c89 -Wall -Wextra -pedantic`.
+- chk is written in **C89**, and is built with `-std=c89 -Wall -Wextra -pedantic`. That is about
+  chk's own code, and doesn't change.
+- chk *parses* C89, and newer standards as they are added: C99 first. It accepts one language,
+  with no option to pick a standard. A check that only C89 makes, such as `'long long' is not C89`,
+  goes away when its C99 feature is added. See ROADMAP.md, "Newer standards".
 - The input is assumed to be already preprocessed. There is no `#include` and no macro handling.
 - The parser is building up a tree (AST) step by step. See ROADMAP.md for the node design and which parts are covered so far.
 - The parser checks grammar only. Questions of meaning are left for a later semantic phase:
@@ -90,7 +95,7 @@ The style is also recorded in `.editorconfig`.
 - **Prefix operators and assignment:** these use right recursion, and so associate to the right.
 - **Expression nodes:** every `parse_*_expression` returns the node it built. Parentheses make no node of their own. `is_lvalue(node)` decides whether a node can be assigned to: an `ident`, a dereference (`unary *`) or an `index`.
 - **`parse_statement`:** a `switch` on the first token. A case that recognizes its keyword calls `advance()` itself. Expression statements are the `default:`.
-- **Error messages:** prefer a clear one when the parser knows what the user meant, e.g. `declarations must come before statements in C89`.
+- **Error messages:** prefer a clear one when the parser knows what the user meant, e.g. `a function can't be defined inside another function`.
 
 ## Tests
 

@@ -395,8 +395,44 @@ initializer:
 
 The order of the phases below is still open.
 
+### Newer standards
+
+chk started as a C89 frontend, and the goal is now wider: it should parse C99, and newer standards
+after it. C89 stays the base the phases above built, and each newer feature is added the same way,
+in baby steps.
+
+Design:
+
+- **One language, no `-std` option.** For the grammar, C99 only adds to C89. What it took away is
+  implicit int, which chk never accepted, and implicit function declarations, a semantic check. So
+  chk can accept the union, and a check that only C89 makes is dropped when its feature is added.
+  An option to pick a standard can come later, if the semantic phase ever needs one.
+- **The C89-only checks to drop**, each with its C99 feature:
+  - `designated initializers are not C89` (step 83): designators, `{ .x = 1, [2] = 3 }`
+  - `'long long' is not C89`: `long long`, and the `LL` and `ULL` suffixes
+  - `declarations must come before statements in C89`: declarations mixed with statements, and
+    a declaration in a `for` header, `for (int i = 0; ...)`
+  - `duplicate 'const'`: C99 allows a qualifier to repeat
+  - a trailing comma after the last enumerator, `enum { A, }`
+  - hexadecimal floating constants, `0x1.8p3`, now an invalid suffix
+  - `//` comments, now an unexpected `/`
+- **C99 features with nothing to drop:** `inline`, `restrict`, `_Bool`, `_Complex`, compound
+  literals `(struct P) { 1, 2 }`, flexible array members, `static` and qualifiers in an array
+  parameter `int a[static 3]`, and `__func__`. Variable length arrays need no grammar: an array
+  size is already any expression.
+
+Sketched steps:
+
+1. Designated initializers, in place of step 83's error: `{ .x = 1 }`, `{ [2] = 3 }`, and a chain,
+   `{ .a[1].b = 4 }`. Each designated item is a `designation` node holding its designators and
+   the initializer. err test: a designator with no `=`, `{ .x 1 }`.
+
+The order of the rest is open.
+
 ### Later
 
+- storage classes: `static`, `extern`, `auto` and `register`, which C89 has and chk doesn't read
+  yet
 - semantic checks:
   - undeclared names
   - `void x;`
