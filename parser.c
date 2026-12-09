@@ -635,6 +635,11 @@ static struct node *parse_struct_body(struct parser *p)
  *     identifier ('=' constant-expression)?
  *
  * The value is a constant-expression, as in a case label, kept as written.
+ *
+ * An enumerator is an ordinary name, like a variable, so it can hide a typedef
+ * name: after enum { T };, T * x; is a multiplication. Its scope begins after
+ * its value (C89 6.1.2.1), so it is declared last: in enum { T = sizeof (T) },
+ * the T in the sizeof is still the type.
  */
 static struct node *parse_enumerator(struct parser *p)
 {
@@ -645,6 +650,7 @@ static struct node *parse_enumerator(struct parser *p)
     n->tok = p->prev;
     if (accept(p, TOK_ASSIGN))
         n->lhs = parse_conditional_expression(p);
+    declare(p, n);
     return n;
 }
 
