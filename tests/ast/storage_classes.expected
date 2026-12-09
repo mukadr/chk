@@ -1,0 +1,44 @@
+unit
+  typedef int T
+  var extern int count
+  var static int hidden
+    number 1
+  var static int *ph
+    unary &
+      ident hidden
+  var static int late
+  var static const char *name
+  var static int t
+  var static int u
+  func static int helper
+    param void
+  var extern int (*handler)(int)
+  struct S
+    field int x
+  var static struct S s
+  func static int helper
+    param void
+    block
+      return
+        ident hidden
+  func int main
+    param void
+    block
+      var auto int a
+        number 1
+      var register int r
+      var static int calls
+      var extern int count
+      expr
+        assign =
+          ident r
+          ident a
+      return
+        binary +
+          binary +
+            binary +
+              ident r
+              ident calls
+            ident count
+          call
+            ident helper

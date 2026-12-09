@@ -366,6 +366,8 @@ static void dump_list(const struct node *n, int depth)
 static void dump_node(const struct node *n, int depth)
 {
     printf("%*s%s", depth * 2, "", node_name(n->kind));
+    if (n->storage.len > 0)
+        printf(" %.*s", n->storage.len, n->storage.start);
     if (n->type != NULL) {
         printf(" ");
         print_declarator(n->type, n->tok);

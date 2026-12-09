@@ -10,6 +10,7 @@ static const struct {
     const char *name;
     enum token_kind kind;
 } keywords[] = {
+    { "auto", TOK_AUTO },
     { "break", TOK_BREAK },
     { "case", TOK_CASE },
     { "char", TOK_CHAR },
@@ -20,16 +21,19 @@ static const struct {
     { "double", TOK_DOUBLE },
     { "else", TOK_ELSE },
     { "enum", TOK_ENUM },
+    { "extern", TOK_EXTERN },
     { "float", TOK_FLOAT },
     { "for", TOK_FOR },
     { "goto", TOK_GOTO },
     { "if", TOK_IF },
     { "int", TOK_INT },
     { "long", TOK_LONG },
+    { "register", TOK_REGISTER },
     { "return", TOK_RETURN },
     { "short", TOK_SHORT },
     { "signed", TOK_SIGNED },
     { "sizeof", TOK_SIZEOF },
+    { "static", TOK_STATIC },
     { "struct", TOK_STRUCT },
     { "switch", TOK_SWITCH },
     { "typedef", TOK_TYPEDEF },
@@ -522,6 +526,8 @@ const char *token_name(enum token_kind kind)
         return "character constant";
     case TOK_STRING:
         return "string literal";
+    case TOK_AUTO:
+        return "'auto'";
     case TOK_BREAK:
         return "'break'";
     case TOK_CASE:
@@ -542,6 +548,8 @@ const char *token_name(enum token_kind kind)
         return "'else'";
     case TOK_ENUM:
         return "'enum'";
+    case TOK_EXTERN:
+        return "'extern'";
     case TOK_FLOAT:
         return "'float'";
     case TOK_FOR:
@@ -554,6 +562,8 @@ const char *token_name(enum token_kind kind)
         return "'int'";
     case TOK_LONG:
         return "'long'";
+    case TOK_REGISTER:
+        return "'register'";
     case TOK_RETURN:
         return "'return'";
     case TOK_SHORT:
@@ -562,6 +572,8 @@ const char *token_name(enum token_kind kind)
         return "'signed'";
     case TOK_SIZEOF:
         return "'sizeof'";
+    case TOK_STATIC:
+        return "'static'";
     case TOK_STRUCT:
         return "'struct'";
     case TOK_SWITCH:

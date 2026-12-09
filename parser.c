@@ -223,6 +223,12 @@ static int is_type_start(struct parser *p)
         typedef_type(p) != NULL;
 }
 
+/* Is kind a storage-class specifier? (typedef is one in C's grammar, but chk reads it apart.) */
+static int is_storage_class(enum token_kind kind)
+{
+    return kind == TOK_AUTO || kind == TOK_EXTERN || kind == TOK_REGISTER || kind == TOK_STATIC;
+}
+
 /*
  * Does the current token start a declaration rather than a statement? A
  * typedef name followed by a ':' is a label, T: ;, since labels have a name
@@ -232,7 +238,7 @@ static int is_declaration_start(struct parser *p)
 {
     if (typedef_type(p) != NULL && peek(p).kind == TOK_COLON)
         return 0;
-    return p->tok.kind == TOK_TYPEDEF || is_type_start(p);
+    return p->tok.kind == TOK_TYPEDEF || is_storage_class(p->tok.kind) || is_type_start(p);
 }
 
 /* The type a set of specifiers names, or NULL if C89 doesn't allow that set. */
@@ -306,13 +312,21 @@ static struct type *parse_tag_specifier(struct parser *p, struct node **def);
  * A struct, union or enum with a body makes a node: it goes to *def, which is
  * set to NULL first. def itself may be NULL, where a definition makes no node.
  *
+ * storage-class-specifier: one of
+ *     'extern' 'static' 'auto' 'register'
+ *
+ * A storage class may come in any position too, int static x, and goes to
+ * *storage, which is emptied first. Only one is allowed (C89 6.5.1). Where the
+ * caller passes NULL, in a type name or a struct member, none is allowed: a
+ * storage class doesn't start a type, so sizeof (static int) is an error.
+ *
  * A typedef name is a whole set by itself, so no specifier may come with it,
  * only qualifiers: const T and T const. It is only looked for while there is no
  * type yet: in unsigned T, the T is the declarator's name. A struct, union or
  * enum specifier is a whole set too, but it starts with a keyword, so unsigned
  * struct S is an error.
  */
-static struct type *parse_type_specifiers(struct parser *p, struct node **def)
+static struct type *parse_type_specifiers(struct parser *p, struct node **def, struct token *storage)
 {
     int spec = 0;
     int quals = 0;
@@ -320,9 +334,16 @@ static struct type *parse_type_specifiers(struct parser *p, struct node **def)
 
     if (def != NULL)
         *def = NULL;
+    if (storage != NULL)
+        storage->len = 0;
     for (;;) {
         if (qualifier_flag(p->tok.kind) != 0) {
             quals = add_qualifier(p, quals);
+        } else if (storage != NULL && is_storage_class(p->tok.kind)) {
+            if (storage->len > 0)
+                error(p, "multiple storage classes in declaration specifiers");
+            *storage = p->tok;
+            advance(p);
         } else if (type == NULL && typedef_type(p) != NULL) {
             type = typedef_type(p);
             advance(p);
@@ -604,7 +625,7 @@ static struct node *parse_struct_declaration(struct parser *p)
     struct node *first, *last, *def;
     struct type *base;
 
-    base = parse_type_specifiers(p, &def);
+    base = parse_type_specifiers(p, &def, NULL);
     first = last = parse_struct_declarator(p, base);
     while (accept(p, TOK_COMMA))
         last = last->next = parse_struct_declarator(p, base);
@@ -752,7 +773,7 @@ static struct node *parse_type_name(struct parser *p)
     struct node *n;
 
     n = new_node(NODE_TYPE);
-    n->type = parse_declarator_type(p, parse_type_specifiers(p, NULL), NULL, NAME_NONE);
+    n->type = parse_declarator_type(p, parse_type_specifiers(p, NULL, NULL), NULL, NAME_NONE);
     return n;
 }
 
@@ -1437,7 +1458,7 @@ static struct node *parse_typedef_declaration(struct parser *p)
     struct type *base;
 
     expect(p, TOK_TYPEDEF);
-    base = parse_type_specifiers(p, &def);
+    base = parse_type_specifiers(p, &def, NULL);
     first = last = parse_declarator(p, NODE_TYPEDEF, base);
     while (accept(p, TOK_COMMA))
         last = last->next = parse_declarator(p, NODE_TYPEDEF, base);
@@ -1531,12 +1552,15 @@ static struct node *parse_initializer(struct parser *p)
  * An initializer is an assignment-expression, not an expression: a comma
  * starts the next declarator, so int x = 1, y; declares two names. In a brace
  * list, the comma separates the initializers in the same way.
+ *
+ * The storage class of the declaration, if any, goes on each declarator's node.
  */
-static struct node *parse_init_declarator(struct parser *p, struct type *base)
+static struct node *parse_init_declarator(struct parser *p, struct type *base, struct token storage)
 {
     struct node *var;
 
     var = parse_declarator(p, NODE_VAR, base);
+    var->storage = storage;
     if (var->kind == NODE_FUNC && p->tok.kind == TOK_ASSIGN)
         error(p, "a function can't be initialized");
     if (accept(p, TOK_ASSIGN))
@@ -1562,16 +1586,17 @@ static struct node *parse_declaration(struct parser *p)
 {
     struct node *first, *last, *def;
     struct type *base;
+    struct token storage;
 
     if (p->tok.kind == TOK_TYPEDEF)
         return parse_typedef_declaration(p);
-    base = parse_type_specifiers(p, &def);
+    base = parse_type_specifiers(p, &def, &storage);
     first = parse_tag_declaration(p, base, def);
     if (first != NULL)
         return first;
-    first = last = parse_init_declarator(p, base);
+    first = last = parse_init_declarator(p, base, storage);
     while (accept(p, TOK_COMMA))
-        last = last->next = parse_init_declarator(p, base);
+        last = last->next = parse_init_declarator(p, base, storage);
     if (last->kind == NODE_FUNC && p->tok.kind == TOK_LBRACE)
         error(p, "a function can't be defined inside another function");
     expect(p, TOK_SEMI);
@@ -1624,7 +1649,7 @@ static struct node *parse_parameter_declaration(struct parser *p)
     struct node *param;
 
     param = new_node(NODE_PARAM);
-    param->type = parse_declarator_type(p, parse_type_specifiers(p, NULL), &param->tok, NAME_OPTIONAL);
+    param->type = parse_declarator_type(p, parse_type_specifiers(p, NULL, NULL), &param->tok, NAME_OPTIONAL);
     if (param->tok.len > 0)
         declare(p, param);
     return param;
@@ -1667,15 +1692,16 @@ static struct node *parse_external_declaration(struct parser *p)
 {
     struct node *first, *last, *param, *def;
     struct type *base;
+    struct token storage;
     struct symbol *outer;   /* the symbols visible before the parameters */
 
     if (p->tok.kind == TOK_TYPEDEF)
         return parse_typedef_declaration(p);
-    base = parse_type_specifiers(p, &def);
+    base = parse_type_specifiers(p, &def, &storage);
     first = parse_tag_declaration(p, base, def);
     if (first != NULL)
         return first;
-    first = parse_init_declarator(p, base);
+    first = parse_init_declarator(p, base, storage);
     if (first->kind == NODE_FUNC && p->tok.kind != TOK_COMMA && p->tok.kind != TOK_SEMI) {
         outer = p->symbols;
         for (param = first->lhs; param != NULL; param = param->next) {
@@ -1688,7 +1714,7 @@ static struct node *parse_external_declaration(struct parser *p)
     }
     last = first;
     while (accept(p, TOK_COMMA))
-        last = last->next = parse_init_declarator(p, base);
+        last = last->next = parse_init_declarator(p, base, storage);
     expect(p, TOK_SEMI);
     return with_definition(def, first);
 }
