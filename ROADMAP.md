@@ -429,7 +429,8 @@ storage-class-specifier: one of
 - **What stays for the semantic phase:** `auto` or `register` at file scope; a storage class other
   than `register` on a parameter, `typedef` included; `extern` with an initializer in a block; a
   `static` function declared in a block; taking the address of a `register` variable; a name
-  declared `static` and then `extern`, or the other way round.
+  declared `extern` and then `static`, `extern int s; static int s;` (the other order is valid:
+  a later `extern` takes the linkage of the earlier `static`).
 
 ## Planned
 
@@ -471,11 +472,80 @@ Done so far:
 
 The order of the rest is open.
 
-### Later
+### Semantic phase
 
-- semantic checks:
-  - undeclared names
-  - `void x;`
-  - `break` outside a loop
-  - parameter rules
-  - type checking
+A pass over the tree after parsing, with a symbol table (the parser's name table, grown up), a tag
+table and types. It reports what the grammar allows but C doesn't. The parser defers each of these
+on purpose: AGENTS.md keeps it to grammar. Every check the phase owes, by topic; a design section
+named in a heading explains why the parser leaves that group. Each was checked to be accepted
+today.
+
+**Names and scopes**
+
+- an undeclared name: `return y;` with no `y`
+- a name declared twice in one block, `{ int x; int x; }`, or a parameter named twice,
+  `int f(int a, int a);` (at file scope, `int x; int x;` is valid: tentative definitions)
+- tags ("Struct, union and enum design"): linking `struct S` to its definition, incomplete
+  types, a redefinition, and a tag declared again in an inner scope
+- a duplicate member in a struct or union
+- labels ("Statement label design"): a duplicate label, and a `goto` to a label that doesn't
+  exist
+
+**Statements in context** ("Statement label design")
+
+- `break` outside a loop or a switch, and `continue` outside a loop
+- `case` and `default` outside a switch, two `default`s in one switch, and two `case`s with the
+  same value
+
+**Declarations**
+
+- an object of type void: `void x;`
+- types that can't exist ("Declarator design"): a function returning an array or a function,
+  `int f(void)[3]`, `int f(void)(void)`, and an array of functions, `int a[3](void)`
+- parameter rules: `void` only alone, so `int f(void, int);` and `int f(int, void);` are errors
+- members ("Struct, union and enum design"): a member of function type; a bit-field's type
+  (`int`, `signed int` or `unsigned int` in C89) and width; a zero width only when unnamed
+- declarations that declare nothing usable: `struct { int x; };`, and `enum E;`, since C89 has no
+  incomplete enums
+- storage classes ("Storage class design"): `auto` or `register` at file scope; a storage class
+  other than `register` on a parameter, `typedef` included; `extern` with an initializer in a
+  block; a `static` function declared in a block; taking the address of a `register` variable; a
+  name declared `extern` and then `static`, `extern int s; static int s;` (the other order is
+  valid: a later `extern` takes the linkage of the earlier `static`)
+- a qualifier repeated through a typedef, `typedef const int CI; const CI x;` ("Qualifier
+  design"). Only C89 forbids it: with C99 accepted (see "Newer standards") the check goes away.
+
+**Constant expressions**
+
+Nothing is evaluated today; every one of these is kept as written.
+
+- an array size must be a positive constant, so `int a[-1];` is an error ("Declarator design");
+  C99 lets an array in a block have a size that isn't constant
+- case values, enumerator values, bit-field widths and designator indexes must be constant
+- a global's initializer must be constant, as must each initializer of an aggregate in C89
+  ("Initializer design")
+
+**Initializers** ("Initializer design")
+
+- too many initializers for an array or a struct, and braces that don't fit the type
+- designators that don't fit the type, and which element or member a plain item after a
+  designated one is for
+
+**Lvalues** ("Struct, union and enum design", "Qualifier design")
+
+`is_lvalue` looks only at a node's shape. These need types, or what a name is:
+
+- assigning to a const object, `cs.x = 1;`, or to an array, `s.a = t.a;`
+- assigning to an enumerator, `RED = 1;`
+- taking the address of a bit-field, `&s.b`
+- indexing an array member of a struct that isn't an lvalue, `f().a[0] = 1;`, in C89
+
+**Types**
+
+- the operands of every operator: `*` on a pointer, `%` on integers, `.` and `->` on a struct or a
+  pointer to one, and so on
+- calls: calling something that isn't a function, `int x; x();`, and the number and types of the
+  arguments against a prototype
+- a `return` value against the function's type, and a condition (`if`, `while`, `for`, `?:`) of
+  scalar type
+- assignments and initializers between types that don't convert

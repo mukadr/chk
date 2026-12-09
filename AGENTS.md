@@ -22,11 +22,9 @@ Scope decisions:
   goes away when its C99 feature is added. See ROADMAP.md, "Newer standards".
 - The input is assumed to be already preprocessed. There is no `#include` and no macro handling.
 - The parser is building up a tree (AST) step by step. See ROADMAP.md for the node design and which parts are covered so far.
-- The parser checks grammar only. Questions of meaning are left for a later semantic phase:
-  - undeclared names
-  - `void x;`
-  - `break` outside a loop
-  - type checking
+- The parser checks grammar only. Questions of meaning, such as undeclared names or `break` outside a
+  loop, are left for a later semantic phase. ROADMAP.md, "Semantic phase", lists every check it owes:
+  when a step leaves a check for that phase, add it there.
 
 ## The baby-step workflow
 
