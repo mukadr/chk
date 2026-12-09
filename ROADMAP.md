@@ -18,7 +18,7 @@ steps once we start it; the steps sketched below are a starting point, not a con
 - **Phase 3, steps 10–15: expressions.** One precedence level per step:
   `+ -`, `* / %`, parentheses, unary `- + ! ~`, relational and equality operators, `&& ||`.
 - **Phase 4, steps 16–21: variables and control flow.**
-  - local declarations (only before statements, as C89 requires)
+  - local declarations (only before statements, as C89 requires; mixed since step 90)
   - identifiers in expressions, assignment with an lvalue check
   - expression statements and blocks
   - `if`/`else`, `while`, `do`/`while`, `for`, `break`/`continue`
@@ -218,10 +218,11 @@ Design:
 - **The scanner knows only after the digits.** A `.` or an exponent after them makes the constant
   floating. So `08` is a bad octal constant, but `08.5` and `08e1` are fine: the octal check waits
   until the end of the digits. A `.` followed by a digit starts a constant too: `.5`.
-- **Each kind has its own suffix scanner.** An integer takes `u` and `l`, one of each; a floating
-  constant at most one `f` or `l`. Anything else after the number is reported whole, e.g.
-  `invalid suffix "u" on floating constant` for `1.5u`.
-- **Hexadecimal floating constants are C99.** `0x1.5` is rejected: it scans as `0x1` and then `.5`.
+- **Each kind has its own suffix scanner.** An integer takes `u` and `l` (or `ll`, since step 89),
+  one of each; a floating constant at most one `f` or `l`. Anything else after the number is
+  reported whole, e.g. `invalid suffix "u" on floating constant` for `1.5u`.
+- **Hexadecimal floating constants are C99.** `0x1.5` was rejected: it scanned as `0x1` and then
+  `.5`. Step 94 reads them instead: see "Newer standards".
 
 ## Qualifier design
 
@@ -232,7 +233,8 @@ Design:
 - **Qualifiers in the specifiers are collected apart from the specifier sum.** They combine with
   any type and may come in any position, `const int` or `int const`, so the parser gathers them in
   their own mask and qualifies the type once the specifiers end. In C89 the same qualifier may not
-  appear twice in one list, so `const const int` is an error (C99 allows it).
+  appear twice in one list, so `const const int` was an error. Step 93 dropped it: C99 allows the
+  repeat.
 - **Qualifiers after a `*` belong to that pointer:**
   ```
   pointer:
@@ -245,7 +247,7 @@ Design:
 - **The dump spells qualifiers where C puts them:** before the basic type and after a star,
   `const char *volatile *pp`. A typedef name is printed resolved, as always.
 - **What stays for the semantic phase:** assigning to a const object (`is_lvalue` stays a grammar
-  check), and a qualifier repeated through a typedef: `typedef const int CI; const CI x;`.
+  check).
 
 ## Statement label design
 
@@ -344,7 +346,8 @@ postfix-expression:
 - **Member access is two postfix operators**, `.` and `->`, as `dot` and `arrow` nodes: the member
   name in `tok`, the operand in lhs. `p->x` is always an lvalue; `s.x` is one when `s` is.
 - **Errors the grammar catches:** a struct with no members, `struct S {}` (C89 needs at least
-  one), and a trailing comma after the last enumerator, `enum { A, }` (C99 allows it).
+  one), and an enum with no enumerators, `enum { }`. A trailing comma after the last enumerator,
+  `enum { A, }`, was an error too, until step 92: C99 allows it.
 - **What stays for the semantic phase:** tags (see above), duplicate members, a member of function
   type, a bit-field's type and width, an enumerator value that isn't constant, and a `.` or `->` on
   something that isn't a struct or a pointer to one. Also two declarations that parse but declare
@@ -384,7 +387,7 @@ initializer:
   in lhs; each one is an expression or another `init` node, so nesting shows in the dump. The
   parser doesn't match braces to the shape of the type: `int x = { 1 };` is valid C89 and
   `int a[2] = { { 1 } };` parses too.
-- **A trailing comma is C89**, unlike after the last enumerator: `{ 1, 2, }` is fine, and the dump
+- **A trailing comma is C89**, while an enum got one only in C99: `{ 1, 2, }` is fine, and the dump
   doesn't show it. An empty list, `{ }`, is an error (GNU C allows it, C23 too).
 - **Designators are C99.** `{ .x = 1 }` and `{ [0] = 1 }` are errors, with a message that says
   so, as `long long` has: `designated initializers are not C89`. Neither `.` nor `[` can start an
@@ -448,14 +451,8 @@ Design:
   implicit int, which chk never accepted, and implicit function declarations, a semantic check. So
   chk can accept the union, and a check that only C89 makes is dropped when its feature is added.
   An option to pick a standard can come later, if the semantic phase ever needs one.
-- **The C89-only checks to drop**, each with its C99 feature:
-  - `'long long' is not C89`: `long long`, and the `LL` and `ULL` suffixes
-  - `declarations must come before statements in C89`: declarations mixed with statements, and
-    a declaration in a `for` header, `for (int i = 0; ...)`
-  - `duplicate 'const'`: C99 allows a qualifier to repeat
-  - a trailing comma after the last enumerator, `enum { A, }`
-  - hexadecimal floating constants, `0x1.8p3`, now an invalid suffix
-  - `//` comments, now an unexpected `/`
+- **The C89-only checks are all dropped** (steps 84, 88–94), each with its C99 feature. chk no
+  longer rejects anything only because C89 does.
 - **C99 features with nothing to drop:** `inline`, `restrict`, `_Bool`, `_Complex`, compound
   literals `(struct P) { 1, 2 }`, flexible array members, `static` and qualifiers in an array
   parameter `int a[static 3]`, and `__func__`. Variable length arrays need no grammar: an array
@@ -469,29 +466,28 @@ Done so far:
   (rhs); a `designator` has the member's name in `tok`, or the index, a constant-expression, in
   lhs. Matching them to the type, and what a plain item after a designated one is for, are for
   the semantic phase.
+- **Step 88: `//` comments**, in the scanner. They run to the end of the line, or of the input.
+  They change the meaning of some C89 code: `a //* c */ b` was `a / b`, and is now `a` and a
+  comment. Inside a string or a `/* */` comment, `//` is text.
+- **Step 89: `long long`** and `unsigned long long`, two new type kinds, `TY_LLONG` and
+  `TY_ULLONG`: the specifier sum already counted two `long`s apart, so only the valid sets were
+  new. The `ll` and `LL` suffixes, before or after `u`; `lL` is invalid, as C99 says.
+- **Step 90: declarations mixed with statements.** A block reads a declaration or a statement at
+  each item and keeps one list, in source order. A declaration is still no statement: where one is
+  required, after a label or as the body of an `if` or a loop, a declaration is the error
+  `expected a statement, found a declaration`. So `out: int x;` stays an error (C23 allows it),
+  and `if (c) T * x;`, with `T` a type, is no longer misread as a multiplication.
+- **Step 91: a declaration in a `for` header**, `for (int i = 0; ...)`. Its nodes go in a `decl`
+  node, in the slot of the first part, since a declaration can make several. The header is a
+  scope, and the body is inside it.
+- **Step 92: a trailing comma after the last enumerator**, `enum { A, B, }`. One enumerator is
+  still needed.
+- **Step 93: a repeated qualifier**, `const const int`, is the same as one.
+- **Step 94: hexadecimal floating constants**, `0x1.8p3`, `0x.8p-1f`. The `p` exponent, a power
+  of 2 in decimal digits, is required, so `0x1.8` is `hex floating constant has no exponent`: the
+  `f` in `0x1.f` could be a digit or a suffix otherwise.
 
-Sketched steps, the C89-only checks first, one each:
-
-1. `//` comments, in the scanner. They change the meaning of some C89 code: `a //* c */ b` is
-   `a / b` in C89, but `a` and a comment in C99. chk follows C99. err test: none natural; an ok
-   test with `//` at the end of a line, alone on a line, and inside a `/* */` comment.
-2. `long long`, `unsigned long long`, and the `LL` and `ULL` suffixes in either case and order:
-   two new type kinds, `TY_LLONG` and `TY_ULLONG`, and the specifier sets with two `long`s. err
-   test: `long long long x;`.
-3. Declarations mixed with statements in a block: `parse_compound_statement` reads either one at
-   each item. The block stays one list in source order. A label can't come right before a
-   declaration in C99 (it labels a statement, and a declaration is one only from C23), so
-   `out: int x;` stays an error. err test: that line.
-4. A declaration in a `for` header, `for (int i = 0; i < n; i++)`: the first part may be a
-   declaration, as a `var` list where an `expr` node or `empty` stands today, and the header opens
-   a scope that closes after the body. err test: `for (int i = 0, ; ...)`.
-5. A trailing comma after the last enumerator, `enum { A, B, }`; still at least one enumerator.
-6. A repeated qualifier, `const const int x;`: the same as one. The `duplicate 'const'` error goes,
-   and with it the semantic phase's typedef case.
-7. Hexadecimal floating constants, `0x1.8p3`, `0x.8p-1f`: a binary exponent with `p` is
-   required. err test: `0x1.8;` with no exponent.
-
-The C99 features with nothing to drop come after; their order is open.
+Next, the C99 features with nothing to drop (listed above); their order is open.
 
 ### Semantic phase
 
