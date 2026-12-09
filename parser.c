@@ -1932,7 +1932,7 @@ static struct node *parse_translation_unit(struct parser *p)
     return unit;
 }
 
-struct node *parse(const char *filename, const char *src)
+struct node *parse(const char *filename, char *src)
 {
     struct parser p;
 

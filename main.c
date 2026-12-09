@@ -40,7 +40,7 @@ static char *read_file(const char *path)
  * own, with one space between two tokens that had whitespace between them. The
  * spacing of the file is not kept, nor its blank lines and comments.
  */
-static void print_tokens(const char *path, const char *src)
+static void print_tokens(const char *path, char *src)
 {
     struct scanner s;
     struct token t;

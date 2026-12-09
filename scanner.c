@@ -48,7 +48,7 @@ static const struct {
     { "while", TOK_WHILE },
 };
 
-/* malloc, but chk stops if memory runs out. Like nodes and types, the text is never freed. */
+/* malloc, but chk stops if memory runs out. Like nodes and types, what it gives is never freed. */
 static void *alloc(size_t size)
 {
     void *p;
@@ -74,28 +74,32 @@ static int splice_length(const char *p)
 }
 
 /*
- * A copy of src with each backslash at the end of a line taken out, with its
- * newline, so the two lines become one (C99 5.1.1.2, translation phase 2). It
- * happens before anything else, so a line may be split anywhere, even inside a
- * name or a string: a token's text, which points into the copy, is whole. Where
- * each splice was is kept in s->splices, for next_char to count the lines.
+ * Take each backslash at the end of a line out of src, with its newline, so
+ * the two lines become one (C99 5.1.1.2, translation phase 2). It happens
+ * before anything else, so a line may be split anywhere, even inside a name or
+ * a string, and a token's text is whole. The text only gets shorter, so this
+ * is done in place. Where each splice was is kept in s->splices, for next_char
+ * to count the lines. Most files have no splice, and then nothing changes.
  */
-static char *splice_lines(struct scanner *s, const char *src)
+static void splice_lines(struct scanner *s, char *src)
 {
-    char *text, *out;
-    const char *in;
+    char *first, *in, *out;
     int n;
 
+    s->splices = NULL;
     s->nsplices = 0;
-    for (in = src; *in != '\0'; in++) {
+    for (first = src; *first != '\0' && splice_length(first) == 0; first++)
+        ;
+    if (*first == '\0')
+        return;
+    for (in = first; *in != '\0'; in++) {
         if (splice_length(in) > 0)
             s->nsplices++;
     }
-    s->splices = alloc((s->nsplices + 1) * sizeof(*s->splices));
-    text = alloc(strlen(src) + 1);
-    out = text;
+    s->splices = alloc(s->nsplices * sizeof(*s->splices));
     n = 0;
-    for (in = src; *in != '\0'; ) {
+    out = first;
+    for (in = first; *in != '\0'; ) {
         if (splice_length(in) > 0) {
             in += splice_length(in);
             s->splices[n++] = out;
@@ -104,7 +108,6 @@ static char *splice_lines(struct scanner *s, const char *src)
         }
     }
     *out = '\0';
-    return text;
 }
 
 /* If cur has reached a splice, it is at the start of the next line as written. */
@@ -117,11 +120,16 @@ static void pass_splices(struct scanner *s)
     }
 }
 
-/* Scan src, the text of the file filename. The scanner keeps a spliced copy of it. */
-void scanner_init(struct scanner *s, const char *filename, const char *src)
+/*
+ * Scan src, the text of the file filename. The lines of src are spliced in
+ * place, so it must be writable, and it must last as long as the tokens: their
+ * text points into it.
+ */
+void scanner_init(struct scanner *s, const char *filename, char *src)
 {
     s->filename = filename;
-    s->cur = splice_lines(s, src);
+    splice_lines(s, src);
+    s->cur = src;
     s->line = 1;
     s->col = 1;
     s->next_splice = 0;
