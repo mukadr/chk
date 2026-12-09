@@ -69,6 +69,8 @@ static const char *node_name(enum node_kind kind)
         return "empty";
     case NODE_EXPR:
         return "expr";
+    case NODE_FIELD:
+        return "field";
     case NODE_FOR:
         return "for";
     case NODE_FUNC:

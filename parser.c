@@ -275,18 +275,7 @@ static struct type *type_of_specifiers(int spec)
     }
 }
 
-/*
- * struct-specifier:
- *     'struct' identifier
- *
- * The tag is not looked up: see struct_type().
- */
-static struct type *parse_struct_specifier(struct parser *p)
-{
-    expect(p, TOK_STRUCT);
-    expect(p, TOK_IDENT);
-    return struct_type(p->prev);
-}
+static struct type *parse_struct_specifier(struct parser *p, struct node **def);
 
 /*
  * type-specifiers:
@@ -308,17 +297,22 @@ static struct type *parse_struct_specifier(struct parser *p)
  * Qualifiers go with any set, so they are kept apart from the sum, and the
  * type is qualified once the specifiers end. C89 allows each one only once.
  *
+ * A struct with a body makes a struct node: it goes to *def, which is set to
+ * NULL first. def itself may be NULL, where a definition makes no node.
+ *
  * A typedef name is a whole set by itself, so no specifier may come with it,
  * only qualifiers: const T and T const. It is only looked for while there is no
  * type yet: in unsigned T, the T is the declarator's name. A struct specifier
  * is a whole set too, but struct is a keyword, so unsigned struct S is an error.
  */
-static struct type *parse_type_specifiers(struct parser *p)
+static struct type *parse_type_specifiers(struct parser *p, struct node **def)
 {
     int spec = 0;
     int quals = 0;
     struct type *type = NULL;
 
+    if (def != NULL)
+        *def = NULL;
     for (;;) {
         if (qualifier_flag(p->tok.kind) != 0) {
             quals = add_qualifier(p, quals);
@@ -328,7 +322,7 @@ static struct type *parse_type_specifiers(struct parser *p)
         } else if (p->tok.kind == TOK_STRUCT) {
             if (type != NULL)
                 error(p, "invalid combination of type specifiers");
-            type = parse_struct_specifier(p);
+            type = parse_struct_specifier(p, def);
         } else if (is_type_specifier(p)) {
             if (type != NULL && spec == 0)     /* the type came from a typedef name or a struct */
                 error(p, "invalid combination of type specifiers");
@@ -527,6 +521,63 @@ static struct type *parse_declarator_type(struct parser *p, struct type *base, s
 }
 
 /*
+ * struct-declaration:
+ *     type-specifiers declarator (',' declarator)* ';'
+ *
+ * Returns a list of field nodes, one per declarator. A member's name is not
+ * declared in the name table: each struct has a name space of its own, so a
+ * member never hides a typedef name. In struct { T T; T *p; }, both are fields.
+ */
+static struct node *parse_struct_declaration(struct parser *p)
+{
+    struct node *first, *last;
+    struct type *base;
+
+    base = parse_type_specifiers(p, NULL);
+    first = last = new_node(NODE_FIELD);
+    first->type = parse_declarator_type(p, base, &first->tok, NAME_REQUIRED);
+    while (accept(p, TOK_COMMA)) {
+        last = last->next = new_node(NODE_FIELD);
+        last->type = parse_declarator_type(p, base, &last->tok, NAME_REQUIRED);
+    }
+    expect(p, TOK_SEMI);
+    return first;
+}
+
+/*
+ * struct-specifier:
+ *     'struct' identifier ('{' struct-declaration+ '}')?
+ *
+ * The tag is not looked up: see struct_type(). A body makes a struct node,
+ * with the fields as lhs, which goes to *def; def is NULL where a definition
+ * makes no node, as in a type name.
+ */
+static struct type *parse_struct_specifier(struct parser *p, struct node **def)
+{
+    struct type *type;
+    struct node *n;
+    struct node **tail;     /* where the next field goes */
+
+    expect(p, TOK_STRUCT);
+    expect(p, TOK_IDENT);
+    type = struct_type(p->prev);
+    if (!accept(p, TOK_LBRACE))
+        return type;
+    n = new_node(NODE_STRUCT);
+    n->tok = type->tag;
+    tail = &n->lhs;
+    do {
+        *tail = parse_struct_declaration(p);
+        while (*tail != NULL)
+            tail = &(*tail)->next;
+    } while (p->tok.kind != TOK_RBRACE && p->tok.kind != TOK_EOF);   /* C89 wants at least one */
+    expect(p, TOK_RBRACE);
+    if (def != NULL)
+        *def = n;
+    return type;
+}
+
+/*
  * Makes a node of the given kind (var or typedef) for one declarator, and
  * declares the name at once, before an initializer or the next declarator.
  * base is the type the specifiers named; each declarator adds its own stars
@@ -563,7 +614,7 @@ static struct node *parse_type_name(struct parser *p)
     struct node *n;
 
     n = new_node(NODE_TYPE);
-    n->type = parse_declarator_type(p, parse_type_specifiers(p), NULL, NAME_NONE);
+    n->type = parse_declarator_type(p, parse_type_specifiers(p, NULL), NULL, NAME_NONE);
     return n;
 }
 
@@ -1212,6 +1263,38 @@ static struct node *parse_statement(struct parser *p)
 }
 
 /*
+ * A declaration with no declarator, struct S; or struct S { ... };, declares
+ * only a tag. Only a struct allows it: int; declares nothing, and is an error.
+ * Returns the struct node for it: def, the node of the body, if there was one.
+ * Returns NULL if a declarator follows.
+ */
+static struct node *parse_tag_declaration(struct parser *p, struct type *base, struct node *def)
+{
+    struct node *n;
+
+    if (base->kind != TY_STRUCT || !accept(p, TOK_SEMI))
+        return NULL;
+    if (def != NULL)
+        return def;
+    n = new_node(NODE_STRUCT);
+    n->tok = base->tag;
+    return n;
+}
+
+/*
+ * The nodes of a declaration: the struct node of a body in its specifiers, if
+ * there is one, then the declarators' nodes. struct S { int x; } a; dumps the
+ * struct before the var that uses it.
+ */
+static struct node *with_definition(struct node *def, struct node *list)
+{
+    if (def == NULL)
+        return list;
+    def->next = list;
+    return def;
+}
+
+/*
  * typedef-declaration:
  *     'typedef' type-specifiers declarator (',' declarator)* ';'
  *
@@ -1221,16 +1304,16 @@ static struct node *parse_statement(struct parser *p)
  */
 static struct node *parse_typedef_declaration(struct parser *p)
 {
-    struct node *first, *last;
+    struct node *first, *last, *def;
     struct type *base;
 
     expect(p, TOK_TYPEDEF);
-    base = parse_type_specifiers(p);
+    base = parse_type_specifiers(p, &def);
     first = last = parse_declarator(p, NODE_TYPEDEF, base);
     while (accept(p, TOK_COMMA))
         last = last->next = parse_declarator(p, NODE_TYPEDEF, base);
     expect(p, TOK_SEMI);
-    return first;
+    return with_definition(def, first);
 }
 
 /*
@@ -1252,22 +1335,6 @@ static struct node *parse_init_declarator(struct parser *p, struct type *base)
 }
 
 /*
- * A declaration with no declarator, struct S;, declares only a tag. Only a
- * struct allows it: int; declares nothing, and is an error. Returns the struct
- * node for it, or NULL if a declarator follows.
- */
-static struct node *parse_tag_declaration(struct parser *p, struct type *base)
-{
-    struct node *n;
-
-    if (base->kind != TY_STRUCT || !accept(p, TOK_SEMI))
-        return NULL;
-    n = new_node(NODE_STRUCT);
-    n->tok = base->tag;
-    return n;
-}
-
-/*
  * declaration:
  *     typedef-declaration
  *     type-specifiers init-declarator (',' init-declarator)* ';'
@@ -1279,20 +1346,20 @@ static struct node *parse_tag_declaration(struct parser *p, struct type *base)
  */
 static struct node *parse_declaration(struct parser *p)
 {
-    struct node *first, *last;
+    struct node *first, *last, *def;
     struct type *base;
 
     if (p->tok.kind == TOK_TYPEDEF)
         return parse_typedef_declaration(p);
-    base = parse_type_specifiers(p);
-    first = parse_tag_declaration(p, base);
+    base = parse_type_specifiers(p, &def);
+    first = parse_tag_declaration(p, base, def);
     if (first != NULL)
         return first;
     first = last = parse_init_declarator(p, base);
     while (accept(p, TOK_COMMA))
         last = last->next = parse_init_declarator(p, base);
     expect(p, TOK_SEMI);
-    return first;
+    return with_definition(def, first);
 }
 
 /*
@@ -1341,7 +1408,7 @@ static struct node *parse_parameter_declaration(struct parser *p)
     struct node *param;
 
     param = new_node(NODE_PARAM);
-    param->type = parse_declarator_type(p, parse_type_specifiers(p), &param->tok, NAME_OPTIONAL);
+    param->type = parse_declarator_type(p, parse_type_specifiers(p, NULL), &param->tok, NAME_OPTIONAL);
     if (param->tok.len > 0)
         declare(p, param);
     return param;
@@ -1380,14 +1447,14 @@ static struct node *parse_parameter_list(struct parser *p)
  */
 static struct node *parse_external_declaration(struct parser *p)
 {
-    struct node *first, *last, *param;
+    struct node *first, *last, *param, *def;
     struct type *base;
     struct symbol *outer;   /* the symbols visible before the parameters */
 
     if (p->tok.kind == TOK_TYPEDEF)
         return parse_typedef_declaration(p);
-    base = parse_type_specifiers(p);
-    first = parse_tag_declaration(p, base);
+    base = parse_type_specifiers(p, &def);
+    first = parse_tag_declaration(p, base, def);
     if (first != NULL)
         return first;
     first = parse_declarator(p, NODE_VAR, base);
@@ -1399,13 +1466,13 @@ static struct node *parse_external_declaration(struct parser *p)
         }
         first->rhs = parse_compound_statement(p);
         p->symbols = outer;
-        return first;
+        return with_definition(def, first);
     }
     last = first;
     while (accept(p, TOK_COMMA))
         last = last->next = parse_declarator(p, NODE_VAR, base);
     expect(p, TOK_SEMI);
-    return first;
+    return with_definition(def, first);
 }
 
 /*
