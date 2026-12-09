@@ -76,6 +76,13 @@ steps once we start it; the steps sketched below are a starting point, not a con
   - qualifiers after a `*` belong to that pointer: `char *const p`, also in abstract declarators
   - qualifiers on typedef names, before or after: `const T`, `T const`; with `typedef int *P;`,
     `const P p` is `int *const p`, and a qualified array typedef qualifies its elements
+- **Phase 15, steps 65–69: switch, case, default and goto** (see "Statement label design" below).
+  - `switch`, built like `while`
+  - `case` and `default` labels, each holding the next statement; a case value is a
+    constant-expression
+  - `goto`, with the label's name
+  - labeled statements, recognized with a second token of lookahead, `peek(p)`
+  - typedef names as labels
 
 ## AST design
 
@@ -223,13 +230,7 @@ Design:
 - **What stays for the semantic phase:** assigning to a const object (`is_lvalue` stays a grammar
   check), and a qualifier repeated through a typedef: `typedef const int CI; const CI x;`.
 
-## Planned
-
-The order of the phases below is still open.
-
-### switch, case, default and goto
-
-The remaining C89 statements:
+## Statement label design
 
 ```
 statement:
@@ -240,8 +241,6 @@ statement:
     'goto' identifier ';'
     identifier ':' statement
 ```
-
-Design:
 
 - **Four new keywords:** `case`, `default`, `goto` and `switch`, in the three places a keyword goes.
 - **A `case` or `default` label is a statement that holds the next one**, as the grammar says:
@@ -256,27 +255,21 @@ Design:
   expression and then checking for a lone `ident` before a `:` would take `(x): ;` for a label,
   so instead the parser gets `peek(p)`: it scans the next token from a copy of the scanner, which
   is a small struct, and leaves the real one where it was. The rest of the parser keeps one token
-  of lookahead.
+  of lookahead. `peek` came with labels, its first use: on its own it would have been an unused
+  function, which `-Wall` warns about.
 - **Labels are a name space of their own**, with function scope: a label never hides a typedef
   name or a variable, so labels stay out of the typedef table. A typedef name can be a label too:
-  `T: ;`. At the start of a block, a name followed by `:` begins a statement, not a declaration.
+  `T: ;`. A typedef name followed by `:` begins a statement, not a declaration
+  (`is_declaration_start`), so a label also ends a block's declarations.
 - **`goto` is a `goto` node** with the label's name in `tok`; a label is a `label` node with the
   name in `tok` and the statement in lhs.
 - **What stays for the semantic phase:** `case` and `default` outside a switch (like `break`
   outside a loop), two `default`s in one switch, a duplicate label, and a `goto` to a label that
   doesn't exist.
 
-Sketched steps:
+## Planned
 
-1. `switch`, with a body like any loop's: `switch (x) { x = 1; break; }`, no labels yet.
-2. `case` and `default`, including stacked labels, `case 1: case 2:`, and a label that is not the
-   first statement of the body. err test: `case x = 1:`, an assignment is not a
-   constant-expression.
-3. `goto`. Without labels it is already grammatical: `goto out;`. err test: `goto 1;`.
-4. `peek(p)`, a tooling step: the second token of lookahead, with no use yet beyond a comment.
-5. Labeled statements, `out: return 0;`, a label on an empty statement, `out: ;`, a typedef
-   name as a label, and a label as the first statement of a block. err test: a label with no
-   statement, `{ out: }`.
+The order of the phases below is still open.
 
 ### Later
 
