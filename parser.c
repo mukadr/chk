@@ -1450,6 +1450,10 @@ static struct node *parse_typedef_declaration(struct parser *p)
  *     declarator ('=' assignment-expression)?
  *
  * Only in a block: a function declared here may not have a body.
+ *
+ * Nor may a function have an initializer. C89 makes that a constraint, but the
+ * parser must decide it: a func node keeps its parameters in lhs, where a var
+ * keeps its initializer.
  */
 static struct node *parse_init_declarator(struct parser *p, struct type *base)
 {
@@ -1458,6 +1462,8 @@ static struct node *parse_init_declarator(struct parser *p, struct type *base)
     var = parse_declarator(p, NODE_VAR, base);
     if (var->kind == NODE_FUNC && p->tok.kind == TOK_LBRACE)
         error(p, "a function can't be defined inside another function");
+    if (var->kind == NODE_FUNC && p->tok.kind == TOK_ASSIGN)
+        error(p, "a function can't be initialized");
     if (accept(p, TOK_ASSIGN))
         var->lhs = parse_assignment_expression(p);
     return var;

@@ -1,0 +1,10 @@
+unit
+  func void g
+    param void
+    block
+      func int f
+        param int a
+      var int x
+        number 1
+      var int (*fp)(int)
+        ident f
