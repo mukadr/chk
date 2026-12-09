@@ -19,6 +19,7 @@ enum token_kind {
     TOK_DO,
     TOK_DOUBLE,
     TOK_ELSE,
+    TOK_ENUM,
     TOK_FLOAT,
     TOK_FOR,
     TOK_GOTO,

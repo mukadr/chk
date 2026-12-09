@@ -1,0 +1,50 @@
+unit
+  enum Color
+    enumerator RED
+    enumerator GREEN
+      number 5
+    enumerator BLUE
+      binary +
+        ident GREEN
+        number 1
+  var enum Color c
+  enum
+    enumerator LOW
+    enumerator HIGH
+  var enum (anonymous) level
+  enum Color
+  enum
+    enumerator NO
+    enumerator YES
+  typedef enum (anonymous) Bool
+  var const enum Color *pc
+  struct Light
+    enum
+      enumerator OFF
+      enumerator ON
+    field enum (anonymous) state
+    field unsigned int brightness
+      number 7
+  func enum Color pick
+    param enum Color
+    param enum (anonymous)
+  func int main
+    param void
+    block
+      enum Dir
+        enumerator UP
+          unary -
+            number 1
+        enumerator DOWN
+          number 1
+      var enum Dir d
+      expr
+        assign =
+          ident d
+          cast enum Dir
+            number 1
+      return
+        binary +
+          unary sizeof
+            type enum Color
+          ident d

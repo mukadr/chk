@@ -19,6 +19,7 @@ static const struct {
     { "do", TOK_DO },
     { "double", TOK_DOUBLE },
     { "else", TOK_ELSE },
+    { "enum", TOK_ENUM },
     { "float", TOK_FLOAT },
     { "for", TOK_FOR },
     { "goto", TOK_GOTO },
@@ -539,6 +540,8 @@ const char *token_name(enum token_kind kind)
         return "'double'";
     case TOK_ELSE:
         return "'else'";
+    case TOK_ENUM:
+        return "'enum'";
     case TOK_FLOAT:
         return "'float'";
     case TOK_FOR:

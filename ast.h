@@ -20,6 +20,9 @@
  *     struct, union
  *             tok: the tag, or len 0 if untagged; lhs: the fields of its body, or NULL for
  *             struct S;, which declares only the tag. A nested struct comes before its field.
+ *     enum    tok: the tag, or len 0 if untagged; lhs: the enumerators of its body, or NULL
+ *     enumerator
+ *             tok: the name; lhs: the value, or NULL
  *     field   type, tok: the name, or len 0 for an unnamed bit-field; lhs: a bit-field's width,
  *             or NULL
  *     type    type: the type a type-name names, e.g. in sizeof (int *)
@@ -71,6 +74,8 @@ enum node_kind {
     NODE_DOT,
     NODE_DO,
     NODE_EMPTY,
+    NODE_ENUM,
+    NODE_ENUMERATOR,
     NODE_EXPR,
     NODE_FIELD,
     NODE_FOR,

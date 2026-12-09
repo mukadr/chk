@@ -28,7 +28,8 @@ enum type_kind {
     TY_ARRAY,
     TY_FUNC,
     TY_STRUCT,
-    TY_UNION
+    TY_UNION,
+    TY_ENUM
 };
 
 /* The type qualifiers, as flags: a type can be both const and volatile. */
@@ -44,7 +45,7 @@ struct type {
                                TY_FUNC: the return type */
     struct node *size;      /* TY_ARRAY: the size expression, or NULL for [] */
     struct node *params;    /* TY_FUNC: a list of param nodes, or NULL for () */
-    struct token tag;       /* TY_STRUCT, TY_UNION: the tag's name, or len 0 if untagged */
+    struct token tag;       /* TY_STRUCT, TY_UNION, TY_ENUM: the tag's name, or len 0 if untagged */
 };
 
 struct type *type_basic(enum type_kind kind);

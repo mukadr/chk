@@ -210,16 +210,16 @@ static int add_qualifier(struct parser *p, int quals)
     return quals | q;
 }
 
-/* Does the current token start a struct or union specifier? */
-static int is_struct_start(struct parser *p)
+/* Does the current token start a struct, union or enum specifier? */
+static int is_tag_start(struct parser *p)
 {
-    return p->tok.kind == TOK_STRUCT || p->tok.kind == TOK_UNION;
+    return p->tok.kind == TOK_STRUCT || p->tok.kind == TOK_UNION || p->tok.kind == TOK_ENUM;
 }
 
 /* Does the current token start a type: a type specifier, a qualifier, a struct or a typedef name? */
 static int is_type_start(struct parser *p)
 {
-    return is_type_specifier(p) || qualifier_flag(p->tok.kind) != 0 || is_struct_start(p) ||
+    return is_type_specifier(p) || qualifier_flag(p->tok.kind) != 0 || is_tag_start(p) ||
         typedef_type(p) != NULL;
 }
 
@@ -281,7 +281,7 @@ static struct type *type_of_specifiers(int spec)
     }
 }
 
-static struct type *parse_struct_specifier(struct parser *p, struct node **def);
+static struct type *parse_tag_specifier(struct parser *p, struct node **def);
 
 /*
  * type-specifiers:
@@ -303,13 +303,14 @@ static struct type *parse_struct_specifier(struct parser *p, struct node **def);
  * Qualifiers go with any set, so they are kept apart from the sum, and the
  * type is qualified once the specifiers end. C89 allows each one only once.
  *
- * A struct with a body makes a struct node: it goes to *def, which is set to
- * NULL first. def itself may be NULL, where a definition makes no node.
+ * A struct, union or enum with a body makes a node: it goes to *def, which is
+ * set to NULL first. def itself may be NULL, where a definition makes no node.
  *
  * A typedef name is a whole set by itself, so no specifier may come with it,
  * only qualifiers: const T and T const. It is only looked for while there is no
- * type yet: in unsigned T, the T is the declarator's name. A struct specifier
- * is a whole set too, but struct is a keyword, so unsigned struct S is an error.
+ * type yet: in unsigned T, the T is the declarator's name. A struct, union or
+ * enum specifier is a whole set too, but it starts with a keyword, so unsigned
+ * struct S is an error.
  */
 static struct type *parse_type_specifiers(struct parser *p, struct node **def)
 {
@@ -325,12 +326,12 @@ static struct type *parse_type_specifiers(struct parser *p, struct node **def)
         } else if (type == NULL && typedef_type(p) != NULL) {
             type = typedef_type(p);
             advance(p);
-        } else if (is_struct_start(p)) {
+        } else if (is_tag_start(p)) {
             if (type != NULL)
                 error(p, "invalid combination of type specifiers");
-            type = parse_struct_specifier(p, def);
+            type = parse_tag_specifier(p, def);
         } else if (is_type_specifier(p)) {
-            if (type != NULL && spec == 0)     /* the type came from a typedef name or a struct */
+            if (type != NULL && spec == 0)     /* the type came from a typedef name or a tag */
                 error(p, "invalid combination of type specifiers");
             spec += specifier_weight(p->tok.kind);
             type = type_of_specifiers(spec);
@@ -538,12 +539,17 @@ static struct type *parse_declarator_type(struct parser *p, struct type *base, s
     return inner;
 }
 
-/* A struct or union node for a tagged type: a union node for a union. */
+/* A struct, union or enum node for a tagged type, to match its kind. */
 static struct node *new_tag_node(struct type *type)
 {
     struct node *n;
 
-    n = new_node(type->kind == TY_UNION ? NODE_UNION : NODE_STRUCT);
+    if (type->kind == TY_ENUM)
+        n = new_node(NODE_ENUM);
+    else if (type->kind == TY_UNION)
+        n = new_node(NODE_UNION);
+    else
+        n = new_node(NODE_STRUCT);
     n->tok = type->tag;
     return n;
 }
@@ -607,27 +613,85 @@ static struct node *parse_struct_declaration(struct parser *p)
 }
 
 /*
+ * The body of a struct or union, between its braces: struct-declaration+.
+ * Returns the list of fields, and of the structs defined among them.
+ */
+static struct node *parse_struct_body(struct parser *p)
+{
+    struct node *first;
+    struct node **tail;     /* where the next field goes */
+
+    tail = &first;
+    do {
+        *tail = parse_struct_declaration(p);
+        while (*tail != NULL)
+            tail = &(*tail)->next;
+    } while (p->tok.kind != TOK_RBRACE && p->tok.kind != TOK_EOF);   /* C89 wants at least one */
+    return first;
+}
+
+/*
+ * enumerator:
+ *     identifier ('=' constant-expression)?
+ *
+ * The value is a constant-expression, as in a case label, kept as written.
+ */
+static struct node *parse_enumerator(struct parser *p)
+{
+    struct node *n;
+
+    n = new_node(NODE_ENUMERATOR);
+    expect(p, TOK_IDENT);
+    n->tok = p->prev;
+    if (accept(p, TOK_ASSIGN))
+        n->lhs = parse_conditional_expression(p);
+    return n;
+}
+
+/*
+ * The body of an enum, between its braces: enumerator (',' enumerator)*.
+ * A comma after the last enumerator is C99, so after a comma another one must
+ * come: enum { A, } is an error.
+ */
+static struct node *parse_enum_body(struct parser *p)
+{
+    struct node *first, *last;
+
+    first = last = parse_enumerator(p);
+    while (accept(p, TOK_COMMA))
+        last = last->next = parse_enumerator(p);
+    return first;
+}
+
+/*
  * struct-specifier:
  *     ('struct' | 'union') identifier? '{' struct-declaration+ '}'
  *     ('struct' | 'union') identifier
+ * enum-specifier:
+ *     'enum' identifier? '{' enumerator (',' enumerator)* '}'
+ *     'enum' identifier
  *
- * A union is read just like a struct: only the kind of type and node differ.
- * The tag is not looked up: see tagged_type(). Without a tag, the tag's token
- * has length 0, like an unnamed parameter's, and a body must follow: nothing
- * else could name the struct again. A body makes a struct node,
- * with the fields as lhs, which goes to *def; def is NULL where a definition
- * makes no node, as in a type name.
+ * The three are read alike: only the body and the kind of type and node
+ * differ. The tag is not looked up: see tagged_type(). Without a tag, the
+ * tag's token has length 0, like an unnamed parameter's, and a body must
+ * follow: nothing else could name the type again. A body makes a struct, union
+ * or enum node, with the fields or enumerators as lhs, which goes to *def; def
+ * is NULL where a definition makes no node, as in a type name.
  */
-static struct type *parse_struct_specifier(struct parser *p, struct node **def)
+static struct type *parse_tag_specifier(struct parser *p, struct node **def)
 {
     enum type_kind kind;
     struct token tag;
     struct type *type;
     struct node *n;
-    struct node **tail;     /* where the next field goes */
 
-    kind = p->tok.kind == TOK_UNION ? TY_UNION : TY_STRUCT;
-    advance(p);             /* 'struct' or 'union': see is_struct_start() */
+    if (p->tok.kind == TOK_ENUM)
+        kind = TY_ENUM;
+    else if (p->tok.kind == TOK_UNION)
+        kind = TY_UNION;
+    else
+        kind = TY_STRUCT;
+    advance(p);             /* the keyword: see is_tag_start() */
     tag = p->tok;
     if (!accept(p, TOK_IDENT))
         tag.len = 0;
@@ -638,12 +702,7 @@ static struct type *parse_struct_specifier(struct parser *p, struct node **def)
         return type;
     }
     n = new_tag_node(type);
-    tail = &n->lhs;
-    do {
-        *tail = parse_struct_declaration(p);
-        while (*tail != NULL)
-            tail = &(*tail)->next;
-    } while (p->tok.kind != TOK_RBRACE && p->tok.kind != TOK_EOF);   /* C89 wants at least one */
+    n->lhs = kind == TY_ENUM ? parse_enum_body(p) : parse_struct_body(p);
     expect(p, TOK_RBRACE);
     if (def != NULL)
         *def = n;
@@ -1345,8 +1404,8 @@ static struct node *parse_statement(struct parser *p)
 
 /*
  * A declaration with no declarator, struct S; or struct S { ... };, declares
- * only a tag. Only a struct or union allows it: int; declares nothing, and is
- * an error. Returns the node for it: def, the node of the body, if there was one.
+ * only a tag. Only a struct, union or enum allows it: int; declares nothing,
+ * and is an error. Returns the node for it: def, the node of the body, if there was one.
  * Returns NULL if a declarator follows.
  */
 static struct node *parse_tag_declaration(struct parser *p, struct type *base, struct node *def)
@@ -1501,7 +1560,7 @@ static struct node *parse_parameter_list(struct parser *p)
  *     type-specifiers declarator (',' declarator)* ';'
  *     type-specifiers ';'
  *
- * Returns a list of var, func or typedef nodes, or a struct node for a tag.
+ * Returns a list of var, func or typedef nodes, or the node for a tag.
  * A body may follow only the first declarator, and only if it declares a
  * function: a func node, whose body goes in rhs. Unless a ',' or ';' follows
  * such a declarator, a body must.
