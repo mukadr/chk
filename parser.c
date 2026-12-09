@@ -1448,13 +1448,15 @@ static struct node *parse_typedef_declaration(struct parser *p)
 /*
  * initializer:
  *     assignment-expression
- *     '{' initializer (',' initializer)* '}'
+ *     '{' initializer (',' initializer)* ','? '}'
  *
  * A brace list makes an init node, with the initializers as a list in lhs;
  * braces inside it make init nodes of their own. The parser doesn't match the
  * braces to the type being initialized: int x = { 1 }; is valid C89, and
  * whether { { 1 } } fits an int[2] is for the semantic phase. A list needs at
- * least one initializer: { } is an error.
+ * least one initializer: { } is an error. A comma may follow the last one, so
+ * that a list is easy to extend line by line; unlike after the last enumerator,
+ * C89 allows it here.
  */
 static struct node *parse_initializer(struct parser *p)
 {
@@ -1464,7 +1466,7 @@ static struct node *parse_initializer(struct parser *p)
         return parse_assignment_expression(p);
     n = new_node(NODE_INIT);
     n->lhs = last = parse_initializer(p);
-    while (accept(p, TOK_COMMA))
+    while (accept(p, TOK_COMMA) && p->tok.kind != TOK_RBRACE)
         last = last->next = parse_initializer(p);
     expect(p, TOK_RBRACE);
     return n;

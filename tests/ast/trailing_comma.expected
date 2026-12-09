@@ -1,0 +1,17 @@
+unit
+  var int a[3]
+    init
+      number 1
+      number 2
+      number 3
+  var int m[2][2]
+    init
+      init
+        number 1
+        number 2
+      init
+        number 3
+        number 4
+  var int one[1]
+    init
+      number 1
