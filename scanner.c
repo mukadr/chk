@@ -125,6 +125,7 @@ void scanner_init(struct scanner *s, const char *filename, const char *src)
     s->line = 1;
     s->col = 1;
     s->next_splice = 0;
+    s->at_start = 1;
     pass_splices(s);
 }
 
@@ -182,14 +183,22 @@ static void skip_line_comment(struct scanner *s)
         next_char(s);
 }
 
-/* Comments are whitespace too: the standard replaces each with a space. */
-static void skip_whitespace(struct scanner *s)
+/*
+ * Skip the whitespace before a token, and note in t what was skipped: t->bol
+ * if a newline was, t->space if anything was. Comments are whitespace too: the
+ * standard replaces each with one space, so a newline inside a comment doesn't
+ * start a line. The preprocessor needs both flags: a directive is a '#' that
+ * starts a line, and #define f(x) differs from #define f (x).
+ */
+static void skip_whitespace(struct scanner *s, struct token *t)
 {
     for (;;) {
         switch (*s->cur) {
+        case '\n':
+            t->bol = 1;
+            /* fall through */
         case ' ':
         case '\t':
-        case '\n':
         case '\r':
         case '\v':
         case '\f':
@@ -206,6 +215,7 @@ static void skip_whitespace(struct scanner *s)
         default:
             return;
         }
+        t->space = 1;
     }
 }
 
@@ -529,7 +539,10 @@ struct token next_token(struct scanner *s)
     struct token t;
     char c;
 
-    skip_whitespace(s);
+    t.bol = s->at_start;
+    t.space = 0;
+    s->at_start = 0;
+    skip_whitespace(s, &t);
 
     /* Remember where the token starts before consuming it. */
     t.start = s->cur;

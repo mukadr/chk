@@ -102,6 +102,8 @@ struct token {
     int len;
     int line;
     int col;
+    int bol;                /* 1 if the token is the first on its line, as a directive's '#' must be */
+    int space;              /* 1 if whitespace, a newline or a comment comes before it */
 };
 
 struct scanner {
@@ -112,6 +114,7 @@ struct scanner {
     const char **splices;   /* where each backslash-newline was taken out of the text, in order */
     int nsplices;
     int next_splice;        /* the first of them that cur hasn't reached */
+    int at_start;           /* 1 until the first token: it starts a line too */
 };
 
 void scanner_init(struct scanner *s, const char *filename, const char *src);
