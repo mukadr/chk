@@ -17,6 +17,7 @@
  *             rhs: block, or NULL for a declaration. Any declarator of function type.
  *     param   type, tok: the name, or len 0 if unnamed
  *     typedef type: the type the name stands for; tok: the name
+ *     struct  tok: the tag, e.g. for struct S;, which declares only the tag
  *     type    type: the type a type-name names, e.g. in sizeof (int *)
  *     block   lhs: declarations, then statements
  *     empty   (the statement ';')
@@ -75,6 +76,7 @@ enum node_kind {
     NODE_POSTFIX,
     NODE_RETURN,
     NODE_STRING,
+    NODE_STRUCT,
     NODE_SWITCH,
     NODE_TYPE,
     NODE_TYPEDEF,

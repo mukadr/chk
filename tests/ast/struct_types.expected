@@ -1,0 +1,30 @@
+unit
+  typedef int U
+  struct S
+  var struct S *p
+  var struct S s
+  var struct S *ps[2]
+  var const struct S cs
+  var volatile struct S vs
+  typedef struct S S
+  var struct S *t
+  func struct T f
+    param struct S *
+    param struct T x
+  func int main
+    param void
+    block
+      struct S
+      var struct S U
+      var struct S *q
+      expr
+        assign =
+          ident q
+          cast struct S *
+            number 0
+      return
+        binary +
+          unary sizeof
+            type struct S
+          unary sizeof
+            ident q

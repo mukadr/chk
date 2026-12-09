@@ -93,6 +93,8 @@ static const char *node_name(enum node_kind kind)
         return "return";
     case NODE_STRING:
         return "string";
+    case NODE_STRUCT:
+        return "struct";
     case NODE_SWITCH:
         return "switch";
     case NODE_TYPE:
@@ -318,6 +320,8 @@ static void print_declarator(const struct type *t, struct token name)
     if (print_quals(basic_of(t)->quals))
         printf(" ");
     printf("%s", type_name(basic_of(t)));
+    if (basic_of(t)->kind == TY_STRUCT)
+        printf(" %.*s", basic_of(t)->tag.len, basic_of(t)->tag.start);
     if (t != basic_of(t) || name.len > 0)
         printf(" ");
     if (print_prefix(t) && name.len > 0)

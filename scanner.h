@@ -29,6 +29,7 @@ enum token_kind {
     TOK_SHORT,
     TOK_SIGNED,
     TOK_SIZEOF,
+    TOK_STRUCT,
     TOK_SWITCH,
     TOK_TYPEDEF,
     TOK_UNSIGNED,

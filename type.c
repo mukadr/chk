@@ -73,6 +73,19 @@ struct type *func_returning(struct type *base, struct node *params)
 }
 
 /*
+ * A struct type with the given tag. Every struct S makes a type of its own: the
+ * parser doesn't link it to the definition of S. That is for the semantic phase.
+ */
+struct type *struct_type(struct token tag)
+{
+    struct type *t;
+
+    t = derived(TY_STRUCT, NULL);
+    t->tag = tag;
+    return t;
+}
+
+/*
  * The canonical spelling of a basic type: long unsigned int and unsigned long
  * both print as "unsigned long". The dump spells pointers, arrays and
  * functions itself, the way C declares them.
@@ -112,6 +125,8 @@ const char *type_name(const struct type *t)
         return "array";
     case TY_FUNC:
         return "function";
+    case TY_STRUCT:
+        return "struct";
     }
     return "?";
 }

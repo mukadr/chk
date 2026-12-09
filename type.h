@@ -1,6 +1,8 @@
 #ifndef TYPE_H
 #define TYPE_H
 
+#include "scanner.h"
+
 /*
  * Types. A node with no type has a NULL type pointer. Types are never freed.
  * char, signed char and unsigned char are three different types in C.
@@ -22,9 +24,10 @@ enum type_kind {
     TY_FLOAT,
     TY_DOUBLE,
     TY_LDOUBLE,
-    TY_PTR,         /* the derived kinds: keep the basic ones above this */
+    TY_PTR,         /* the kinds from here on are allocated: keep the basic ones above this */
     TY_ARRAY,
-    TY_FUNC
+    TY_FUNC,
+    TY_STRUCT
 };
 
 /* The type qualifiers, as flags: a type can be both const and volatile. */
@@ -40,6 +43,7 @@ struct type {
                                TY_FUNC: the return type */
     struct node *size;      /* TY_ARRAY: the size expression, or NULL for [] */
     struct node *params;    /* TY_FUNC: a list of param nodes, or NULL for () */
+    struct token tag;       /* TY_STRUCT: the tag's name */
 };
 
 struct type *type_basic(enum type_kind kind);
@@ -47,6 +51,7 @@ struct type *qualified(struct type *t, int quals);
 struct type *pointer_to(struct type *base);
 struct type *array_of(struct type *base, struct node *size);
 struct type *func_returning(struct type *base, struct node *params);
+struct type *struct_type(struct token tag);
 const char *type_name(const struct type *t);
 
 #endif

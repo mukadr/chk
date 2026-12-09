@@ -1,0 +1,22 @@
+/* struct S names a type by its tag. The tag is not looked up, so S needs no definition yet. */
+typedef int U;
+
+struct S;                   /* declares only the tag: a struct node */
+struct S *p;
+struct S s, *ps[2];
+const struct S cs;          /* qualifiers go with a struct, before or after it */
+struct S volatile vs;
+typedef struct S S;         /* tags and typedef names don't clash */
+S *t;
+
+struct T f(struct S *, struct T x);
+
+int main(void)
+{
+    struct S;
+    struct S U;             /* after a struct, a name is declared: U hides the typedef */
+    struct S *q;
+
+    q = (struct S *) 0;
+    return sizeof (struct S) + sizeof q;
+}

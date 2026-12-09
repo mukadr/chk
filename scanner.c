@@ -29,6 +29,7 @@ static const struct {
     { "short", TOK_SHORT },
     { "signed", TOK_SIGNED },
     { "sizeof", TOK_SIZEOF },
+    { "struct", TOK_STRUCT },
     { "switch", TOK_SWITCH },
     { "typedef", TOK_TYPEDEF },
     { "unsigned", TOK_UNSIGNED },
@@ -551,6 +552,8 @@ const char *token_name(enum token_kind kind)
         return "'signed'";
     case TOK_SIZEOF:
         return "'sizeof'";
+    case TOK_STRUCT:
+        return "'struct'";
     case TOK_SWITCH:
         return "'switch'";
     case TOK_TYPEDEF:

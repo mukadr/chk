@@ -210,10 +210,11 @@ static int add_qualifier(struct parser *p, int quals)
     return quals | q;
 }
 
-/* Does the current token start a type: a type specifier, a qualifier or a typedef name? */
+/* Does the current token start a type: a type specifier, a qualifier, a struct or a typedef name? */
 static int is_type_start(struct parser *p)
 {
-    return is_type_specifier(p) || qualifier_flag(p->tok.kind) != 0 || typedef_type(p) != NULL;
+    return is_type_specifier(p) || qualifier_flag(p->tok.kind) != 0 || p->tok.kind == TOK_STRUCT ||
+        typedef_type(p) != NULL;
 }
 
 /*
@@ -275,8 +276,22 @@ static struct type *type_of_specifiers(int spec)
 }
 
 /*
+ * struct-specifier:
+ *     'struct' identifier
+ *
+ * The tag is not looked up: see struct_type().
+ */
+static struct type *parse_struct_specifier(struct parser *p)
+{
+    expect(p, TOK_STRUCT);
+    expect(p, TOK_IDENT);
+    return struct_type(p->prev);
+}
+
+/*
  * type-specifiers:
  *     type-qualifier* typedef-name type-qualifier*
+ *     type-qualifier* struct-specifier type-qualifier*
  *     (type-specifier | type-qualifier)+
  *
  * type-specifier: one of
@@ -295,7 +310,8 @@ static struct type *type_of_specifiers(int spec)
  *
  * A typedef name is a whole set by itself, so no specifier may come with it,
  * only qualifiers: const T and T const. It is only looked for while there is no
- * type yet: in unsigned T, the T is the declarator's name.
+ * type yet: in unsigned T, the T is the declarator's name. A struct specifier
+ * is a whole set too, but struct is a keyword, so unsigned struct S is an error.
  */
 static struct type *parse_type_specifiers(struct parser *p)
 {
@@ -309,8 +325,12 @@ static struct type *parse_type_specifiers(struct parser *p)
         } else if (type == NULL && typedef_type(p) != NULL) {
             type = typedef_type(p);
             advance(p);
+        } else if (p->tok.kind == TOK_STRUCT) {
+            if (type != NULL)
+                error(p, "invalid combination of type specifiers");
+            type = parse_struct_specifier(p);
         } else if (is_type_specifier(p)) {
-            if (type != NULL && spec == 0)     /* the type came from a typedef name */
+            if (type != NULL && spec == 0)     /* the type came from a typedef name or a struct */
                 error(p, "invalid combination of type specifiers");
             spec += specifier_weight(p->tok.kind);
             type = type_of_specifiers(spec);
@@ -1232,12 +1252,30 @@ static struct node *parse_init_declarator(struct parser *p, struct type *base)
 }
 
 /*
+ * A declaration with no declarator, struct S;, declares only a tag. Only a
+ * struct allows it: int; declares nothing, and is an error. Returns the struct
+ * node for it, or NULL if a declarator follows.
+ */
+static struct node *parse_tag_declaration(struct parser *p, struct type *base)
+{
+    struct node *n;
+
+    if (base->kind != TY_STRUCT || !accept(p, TOK_SEMI))
+        return NULL;
+    n = new_node(NODE_STRUCT);
+    n->tok = base->tag;
+    return n;
+}
+
+/*
  * declaration:
  *     typedef-declaration
  *     type-specifiers init-declarator (',' init-declarator)* ';'
+ *     type-specifiers ';'
  *
  * Returns a list of var or typedef nodes, one per declarator, chained
- * through next.
+ * through next. A declaration with no declarator must declare a tag, and makes
+ * a struct node (see parse_tag_declaration).
  */
 static struct node *parse_declaration(struct parser *p)
 {
@@ -1247,6 +1285,9 @@ static struct node *parse_declaration(struct parser *p)
     if (p->tok.kind == TOK_TYPEDEF)
         return parse_typedef_declaration(p);
     base = parse_type_specifiers(p);
+    first = parse_tag_declaration(p, base);
+    if (first != NULL)
+        return first;
     first = last = parse_init_declarator(p, base);
     while (accept(p, TOK_COMMA))
         last = last->next = parse_init_declarator(p, base);
@@ -1327,11 +1368,12 @@ static struct node *parse_parameter_list(struct parser *p)
  *     typedef-declaration
  *     type-specifiers declarator compound-statement
  *     type-specifiers declarator (',' declarator)* ';'
+ *     type-specifiers ';'
  *
- * Returns a list of var, func or typedef nodes. A body may follow only the
- * first declarator, and only if it declares a function: a func node, whose
- * body goes in rhs. Unless a ',' or ';' follows such a declarator, a body
- * must.
+ * Returns a list of var, func or typedef nodes, or a struct node for a tag.
+ * A body may follow only the first declarator, and only if it declares a
+ * function: a func node, whose body goes in rhs. Unless a ',' or ';' follows
+ * such a declarator, a body must.
  *
  * The parameters' scope closed at their ')', but the body needs them, so they
  * are declared again in a scope that closes after the body.
@@ -1345,6 +1387,9 @@ static struct node *parse_external_declaration(struct parser *p)
     if (p->tok.kind == TOK_TYPEDEF)
         return parse_typedef_declaration(p);
     base = parse_type_specifiers(p);
+    first = parse_tag_declaration(p, base);
+    if (first != NULL)
+        return first;
     first = parse_declarator(p, NODE_VAR, base);
     if (first->kind == NODE_FUNC && p->tok.kind != TOK_COMMA && p->tok.kind != TOK_SEMI) {
         outer = p->symbols;
