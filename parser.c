@@ -1446,15 +1446,41 @@ static struct node *parse_typedef_declaration(struct parser *p)
 }
 
 /*
+ * initializer:
+ *     assignment-expression
+ *     '{' initializer (',' initializer)* '}'
+ *
+ * A brace list makes an init node, with the initializers as a list in lhs;
+ * braces inside it make init nodes of their own. The parser doesn't match the
+ * braces to the type being initialized: int x = { 1 }; is valid C89, and
+ * whether { { 1 } } fits an int[2] is for the semantic phase. A list needs at
+ * least one initializer: { } is an error.
+ */
+static struct node *parse_initializer(struct parser *p)
+{
+    struct node *n, *last;
+
+    if (!accept(p, TOK_LBRACE))
+        return parse_assignment_expression(p);
+    n = new_node(NODE_INIT);
+    n->lhs = last = parse_initializer(p);
+    while (accept(p, TOK_COMMA))
+        last = last->next = parse_initializer(p);
+    expect(p, TOK_RBRACE);
+    return n;
+}
+
+/*
  * init-declarator:
- *     declarator ('=' assignment-expression)?
+ *     declarator ('=' initializer)?
  *
  * The same in a block and at file scope. A function can't have an initializer.
  * C89 makes that a constraint, but the parser must decide it: a func node keeps
  * its parameters in lhs, where a var keeps its initializer.
  *
- * The initializer is an assignment-expression, not an expression: a comma
- * starts the next declarator, so int x = 1, y; declares two names.
+ * An initializer is an assignment-expression, not an expression: a comma
+ * starts the next declarator, so int x = 1, y; declares two names. In a brace
+ * list, the comma separates the initializers in the same way.
  */
 static struct node *parse_init_declarator(struct parser *p, struct type *base)
 {
@@ -1464,7 +1490,7 @@ static struct node *parse_init_declarator(struct parser *p, struct type *base)
     if (var->kind == NODE_FUNC && p->tok.kind == TOK_ASSIGN)
         error(p, "a function can't be initialized");
     if (accept(p, TOK_ASSIGN))
-        var->lhs = parse_assignment_expression(p);
+        var->lhs = parse_initializer(p);
     return var;
 }
 

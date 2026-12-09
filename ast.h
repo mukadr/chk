@@ -13,6 +13,7 @@
  *
  *     unit    lhs: external declarations
  *     var     type, tok: the name; lhs: the initializer, or NULL
+ *     init    lhs: the initializers in a brace list, each an expression or an init node
  *     func    type: the return type; tok: the name; lhs: parameters;
  *             rhs: block, or NULL for a declaration. Any declarator of function type.
  *     param   type, tok: the name, or len 0 if unnamed
@@ -84,6 +85,7 @@ enum node_kind {
     NODE_IDENT,
     NODE_IF,
     NODE_INDEX,
+    NODE_INIT,
     NODE_LABEL,
     NODE_NUMBER,
     NODE_PARAM,
