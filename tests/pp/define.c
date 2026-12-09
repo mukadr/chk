@@ -1,4 +1,4 @@
-/* #define and #undef make no tokens; macros are kept, not yet expanded. */
+/* #define and #undef make no tokens themselves. */
 #define ONE 1
 #define EMPTY
 #define SUM a + b

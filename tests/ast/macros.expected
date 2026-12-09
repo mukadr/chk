@@ -1,0 +1,10 @@
+unit
+  var int table[10]
+  var int *p
+  func int main
+    param void
+    block
+      return
+        binary *
+          number 10
+          number 2

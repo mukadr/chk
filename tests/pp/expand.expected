@@ -1,0 +1,8 @@
+int i = 1 + 1;
+int j = (1);
+int k;
+int l = x + 1;
+int m = a, n = b;
+int o = ONE;
+char *s = "ONE";
+int ONEs;

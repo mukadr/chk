@@ -16,10 +16,21 @@ struct macro {
     struct macro *next;
 };
 
+/* An expansion in progress: the tokens of a macro's body, as they are read. */
+struct expansion {
+    struct macro *macro;
+    struct token *toks;     /* a copy of the body, placed where the macro was used */
+    int pos;                /* the next one to read */
+    struct expansion *next; /* the expansion this one is inside of, or NULL */
+};
+
 struct pp {
     struct scanner sc;
     struct token next;      /* the scanner's next token, read ahead: see pp.c */
     struct macro *macros;   /* the macros defined so far, newest first */
+    struct expansion *expanding;    /* the innermost expansion in progress, or NULL */
+    int pending_bol;        /* flags of a macro that expanded to nothing, for the next token */
+    int pending_space;
 };
 
 void pp_init(struct pp *pp, const char *filename, const char *src);

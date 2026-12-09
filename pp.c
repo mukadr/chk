@@ -10,6 +10,9 @@ void pp_init(struct pp *pp, const char *filename, const char *src)
     scanner_init(&pp->sc, filename, src);
     pp->next = next_token(&pp->sc);
     pp->macros = NULL;
+    pp->expanding = NULL;
+    pp->pending_bol = 0;
+    pp->pending_space = 0;
 }
 
 /* realloc, but chk stops if memory runs out. */
@@ -205,18 +208,102 @@ static void directive(struct pp *pp)
 }
 
 /*
- * The next token of the program. A '#' that starts a line begins a
- * directive, which is carried out, and makes no token; a '#' anywhere else is
+ * Is macro m being expanded, so that its name is not expanded again? That
+ * holds inside its body, and inside any expansion its body led to, which is
+ * how #define x x + 1 ends after one round (C99 6.10.3.4).
+ */
+static int is_expanding(struct pp *pp, struct macro *m)
+{
+    struct expansion *e;
+
+    for (e = pp->expanding; e != NULL; e = e->next) {
+        if (e->macro == m)
+            return 1;
+    }
+    return 0;
+}
+
+/*
+ * Start expanding m, whose name is the token name: its body is read next.
+ * The body's tokens are copied and placed where the name was, so an error in
+ * them points at the use of the macro, and the first takes the name's flags,
+ * so -E prints the expansion where the name was. An empty body hands the
+ * name's flags to whichever token comes next.
+ */
+static void expand(struct pp *pp, struct macro *m, struct token name)
+{
+    struct expansion *e;
+    int i;
+
+    if (m->nbody == 0) {
+        pp->pending_bol |= name.bol;
+        pp->pending_space |= name.space;
+        return;
+    }
+    e = grow(NULL, sizeof(*e));
+    e->macro = m;
+    e->toks = grow(NULL, m->nbody * sizeof(*e->toks));
+    for (i = 0; i < m->nbody; i++) {
+        e->toks[i] = m->body[i];
+        e->toks[i].line = name.line;
+        e->toks[i].col = name.col;
+    }
+    e->toks[0].bol = name.bol;
+    e->toks[0].space = name.space;
+    e->pos = 0;
+    e->next = pp->expanding;
+    pp->expanding = e;
+}
+
+/*
+ * The next token, before macro expansion: from the innermost expansion in
+ * progress, or from the file. An expansion that is used up ends here, not when
+ * its last token is read, so that while that token is looked at, the macro
+ * still counts as being expanded. A '#' that starts a line in the file begins
+ * a directive, which is carried out and makes no token; a '#' anywhere else is
  * an ordinary token, for the parser to reject.
  */
-struct token pp_next_token(struct pp *pp)
+static struct token unexpanded_token(struct pp *pp)
 {
     struct token t;
+    struct expansion *e;
 
     for (;;) {
+        e = pp->expanding;
+        if (e != NULL && e->pos == e->macro->nbody) {
+            pp->expanding = e->next;
+            continue;
+        }
+        if (e != NULL)
+            return e->toks[e->pos++];
         t = scan(pp);
         if (t.kind != TOK_HASH || !t.bol)
             return t;
         directive(pp);
+    }
+}
+
+/*
+ * The next token of the program. A name of a macro is replaced by the
+ * macro's body, which is then read in its turn, so a macro inside it is
+ * expanded too.
+ */
+struct token pp_next_token(struct pp *pp)
+{
+    struct token t;
+    struct macro *m;
+
+    for (;;) {
+        t = unexpanded_token(pp);
+        t.bol |= pp->pending_bol;
+        t.space |= pp->pending_space;
+        pp->pending_bol = 0;
+        pp->pending_space = 0;
+        if (t.kind == TOK_EOF || !is_identifier(t))
+            return t;
+        m = find_macro(pp, t);
+        if (m == NULL || is_expanding(pp, m))
+            return t;
+        expand(pp, m, t);
     }
 }
