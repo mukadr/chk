@@ -147,7 +147,8 @@ enum {
     SPEC_SIGNED = 1 << 10,
     SPEC_UNSIGNED = 1 << 12,
     SPEC_FLOAT = 1 << 14,
-    SPEC_DOUBLE = 1 << 16
+    SPEC_DOUBLE = 1 << 16,
+    SPEC_BOOL = 1 << 18
 };
 
 /* The weight of a type specifier token, or 0 if the token is not one. */
@@ -172,6 +173,8 @@ static int specifier_weight(enum token_kind kind)
         return SPEC_FLOAT;
     case TOK_DOUBLE:
         return SPEC_DOUBLE;
+    case TOK_BOOL:
+        return SPEC_BOOL;
     default:
         return 0;
     }
@@ -269,6 +272,8 @@ static struct type *type_of_specifiers(int spec)
     switch (spec) {
     case SPEC_VOID:
         return type_basic(TY_VOID);
+    case SPEC_BOOL:                     /* C99: alone, like void */
+        return type_basic(TY_BOOL);
     case SPEC_CHAR:
         return type_basic(TY_CHAR);
     case SPEC_SIGNED + SPEC_CHAR:
@@ -326,7 +331,7 @@ static struct type *parse_tag_specifier(struct parser *p, struct node **def);
  *     (type-specifier | type-qualifier)+
  *
  * type-specifier: one of
- *     'void' 'char' 'short' 'int' 'long' 'float' 'double' 'signed' 'unsigned'
+ *     'void' 'char' 'short' 'int' 'long' 'float' 'double' 'signed' 'unsigned' '_Bool'
  *
  * type-qualifier: one of
  *     'const' 'volatile' 'restrict'

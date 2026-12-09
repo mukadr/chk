@@ -1,0 +1,25 @@
+unit
+  var _Bool done
+  var const _Bool yes
+    number 1
+  var _Bool *flags
+  var _Bool table[4]
+  func _Bool is_even
+    param int n
+  func int main
+    param void
+    block
+      var _Bool b
+        call
+          ident is_even
+          number 4
+      return
+        binary +
+          binary +
+            cast int
+              ident b
+            cast int
+              unary sizeof
+                type _Bool
+          cast _Bool
+            number 2

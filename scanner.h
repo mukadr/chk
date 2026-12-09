@@ -10,6 +10,7 @@ enum token_kind {
     TOK_STRING,
 
     /* keywords */
+    TOK_BOOL,       /* _Bool (C99) */
     TOK_AUTO,
     TOK_BREAK,
     TOK_CASE,

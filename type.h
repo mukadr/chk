@@ -12,6 +12,7 @@ struct node;    /* an array's size and a function's parameters are nodes, see as
 
 enum type_kind {
     TY_VOID,
+    TY_BOOL,        /* _Bool (C99) */
     TY_CHAR,
     TY_SCHAR,
     TY_UCHAR,
@@ -43,7 +44,7 @@ enum {
 
 struct type {
     enum type_kind kind;
-    int quals;              /* Q_CONST, Q_VOLATILE and Q_RESTRICT, ORed; 0 if none */
+    int quals;              /* any of Q_CONST, Q_VOLATILE and Q_RESTRICT, or 0 if none */
     struct type *base;      /* TY_PTR: the type pointed to; TY_ARRAY: the element type;
                                TY_FUNC: the return type */
     struct node *size;      /* TY_ARRAY: the size expression, or NULL for [] */

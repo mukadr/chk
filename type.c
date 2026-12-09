@@ -102,6 +102,8 @@ const char *type_name(const struct type *t)
     switch (t->kind) {
     case TY_VOID:
         return "void";
+    case TY_BOOL:
+        return "_Bool";
     case TY_CHAR:
         return "char";
     case TY_SCHAR:

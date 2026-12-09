@@ -10,6 +10,7 @@ static const struct {
     const char *name;
     enum token_kind kind;
 } keywords[] = {
+    { "_Bool", TOK_BOOL },
     { "auto", TOK_AUTO },
     { "break", TOK_BREAK },
     { "case", TOK_CASE },
@@ -603,6 +604,8 @@ const char *token_name(enum token_kind kind)
         return "character constant";
     case TOK_STRING:
         return "string literal";
+    case TOK_BOOL:
+        return "'_Bool'";
     case TOK_AUTO:
         return "'auto'";
     case TOK_BREAK:
