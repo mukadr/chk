@@ -1,0 +1,17 @@
+unit
+  typedef int T
+  typedef int U
+  func int main
+    param void
+    block
+      label T
+        goto U
+      block
+        var int x
+        label U
+          expr
+            assign =
+              ident x
+              number 1
+      return
+        number 0

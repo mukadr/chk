@@ -216,9 +216,15 @@ static int is_type_start(struct parser *p)
     return is_type_specifier(p) || qualifier_flag(p->tok.kind) != 0 || typedef_type(p) != NULL;
 }
 
-/* Does the current token start a declaration rather than a statement? */
+/*
+ * Does the current token start a declaration rather than a statement? A
+ * typedef name followed by a ':' is a label, T: ;, since labels have a name
+ * space of their own. A declaration never has a ':' right after its type.
+ */
 static int is_declaration_start(struct parser *p)
 {
+    if (typedef_type(p) != NULL && peek(p).kind == TOK_COLON)
+        return 0;
     return p->tok.kind == TOK_TYPEDEF || is_type_start(p);
 }
 
@@ -1070,6 +1076,7 @@ static struct node *parse_for_part(struct parser *p, enum token_kind end)
  *
  * A name can start a label or an expression: out: ... or out = 1;. Only the
  * token after the name tells them apart, so this is where peek() is needed.
+ * A typedef name can be a label too: is_declaration_start leaves it to us.
  */
 static struct node *parse_statement(struct parser *p)
 {
