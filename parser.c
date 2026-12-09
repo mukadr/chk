@@ -1457,17 +1457,25 @@ static struct node *parse_typedef_declaration(struct parser *p)
  * least one initializer: { } is an error. A comma may follow the last one, so
  * that a list is easy to extend line by line; unlike after the last enumerator,
  * C89 allows it here.
+ *
+ * A designator, { .x = 1 } or { [0] = 1 }, is C99. Neither '.' nor '[' can
+ * start an expression, so either one at the start of an item is a designator.
  */
 static struct node *parse_initializer(struct parser *p)
 {
-    struct node *n, *last;
+    struct node *n;
+    struct node **tail;     /* where the next initializer goes */
 
     if (!accept(p, TOK_LBRACE))
         return parse_assignment_expression(p);
     n = new_node(NODE_INIT);
-    n->lhs = last = parse_initializer(p);
-    while (accept(p, TOK_COMMA) && p->tok.kind != TOK_RBRACE)
-        last = last->next = parse_initializer(p);
+    tail = &n->lhs;
+    do {
+        if (p->tok.kind == TOK_DOT || p->tok.kind == TOK_LBRACKET)
+            error(p, "designated initializers are not C89");
+        *tail = parse_initializer(p);
+        tail = &(*tail)->next;
+    } while (accept(p, TOK_COMMA) && p->tok.kind != TOK_RBRACE);
     expect(p, TOK_RBRACE);
     return n;
 }

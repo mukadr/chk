@@ -1,0 +1,28 @@
+unit
+  struct Point
+    field int x
+    field int y
+  var struct Point p
+  var int a[2]
+  var double d[2]
+    init
+      number .5
+      number 1.5
+  func int main
+    param void
+    block
+      var int v[3]
+        init
+          dot x
+            ident p
+          index
+            ident a
+            number 1
+          unary sizeof
+            index
+              ident a
+              number 0
+      return
+        index
+          ident v
+          number 0
