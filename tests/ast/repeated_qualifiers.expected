@@ -1,0 +1,14 @@
+unit
+  var const int a
+  var const int b
+  var const volatile int c
+  var int *const p
+  typedef const int CI
+  var const int d
+  func int main
+    param void
+    block
+      return
+        cast int
+          unary sizeof
+            type const char *volatile

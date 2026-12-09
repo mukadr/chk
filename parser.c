@@ -196,16 +196,14 @@ static int qualifier_flag(enum token_kind kind)
 }
 
 /*
- * Consume the current token, a type qualifier, and add it to quals. C89
- * allows each qualifier only once in a list: const const int is an error.
+ * Consume the current token, a type qualifier, and add it to quals. A repeated
+ * qualifier is the same as one (C99): const const int is const int.
  */
 static int add_qualifier(struct parser *p, int quals)
 {
     int q;
 
     q = qualifier_flag(p->tok.kind);
-    if (quals & q)
-        error(p, "duplicate '%.*s'", p->tok.len, p->tok.start);
     advance(p);
     return quals | q;
 }

@@ -536,8 +536,6 @@ today.
 - a declaration in a `for` header (C99) declares only objects, with no storage class but `auto`
   or `register`: `for (static int i = 0; ;)`, `for (typedef int T; ;)` and
   `for (struct S { int x; } s; ;)`, which declares the tag S, are errors
-- a qualifier repeated through a typedef, `typedef const int CI; const CI x;` ("Qualifier
-  design"). Only C89 forbids it: with C99 accepted (see "Newer standards") the check goes away.
 
 **Constant expressions**
 
