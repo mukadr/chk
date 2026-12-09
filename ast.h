@@ -45,7 +45,9 @@
  *     case    lhs: the value; rhs: the statement the label is on
  *     default lhs: the statement the label is on
  *     do      lhs: the body; rhs: the condition (source order)
- *     for     lhs: init, condition, step, each an expr or empty node; rhs: the body
+ *     for     lhs: init, condition, step, each an expr or empty node, and init may be a
+ *             decl node (C99); rhs: the body
+ *     decl    lhs: the nodes of a declaration in a for header, as a block lists them
  *
  *     ident   tok: the name
  *     number  tok: the number, as written
@@ -76,6 +78,7 @@ enum node_kind {
     NODE_CHAR,
     NODE_COND,
     NODE_CONTINUE,
+    NODE_DECL,
     NODE_DEFAULT,
     NODE_DESIGNATION,
     NODE_DESIGNATOR,

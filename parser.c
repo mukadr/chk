@@ -1290,6 +1290,7 @@ static struct node *parse_expression(struct parser *p)
 }
 
 static struct node *parse_compound_statement(struct parser *p);
+static struct node *parse_declaration(struct parser *p);
 
 /*
  * for-part:
@@ -1313,13 +1314,33 @@ static struct node *parse_for_part(struct parser *p, enum token_kind end)
 }
 
 /*
+ * for-init:
+ *     declaration
+ *     for-part
+ *
+ * The first part of a for header may be a declaration (C99): for (int i = 0;
+ * ...). It reads its own ';'. Its nodes go in a decl node, so the header keeps
+ * its three parts.
+ */
+static struct node *parse_for_init(struct parser *p)
+{
+    struct node *n;
+
+    if (!is_declaration_start(p))
+        return parse_for_part(p, TOK_SEMI);
+    n = new_node(NODE_DECL);
+    n->lhs = parse_declaration(p);
+    return n;
+}
+
+/*
  * statement:
  *     compound-statement
  *     ';'
  *     'if' '(' expression ')' statement ('else' statement)?
  *     'while' '(' expression ')' statement
  *     'do' statement 'while' '(' expression ')' ';'
- *     'for' '(' for-part for-part for-part ')' statement
+ *     'for' '(' for-init for-part for-part ')' statement
  *     'switch' '(' expression ')' statement
  *     'case' constant-expression ':' statement
  *     'default' ':' statement
@@ -1341,6 +1362,7 @@ static struct node *parse_for_part(struct parser *p, enum token_kind end)
 static struct node *parse_statement(struct parser *p)
 {
     struct node *n;
+    struct symbol *outer;   /* the symbols visible before a for header */
 
     if (is_declaration_start(p))
         error(p, "expected a statement, found a declaration");
@@ -1384,11 +1406,13 @@ static struct node *parse_statement(struct parser *p)
     case TOK_FOR:
         advance(p);
         n = new_node(NODE_FOR);
+        outer = p->symbols;     /* the header is a scope, which the body is inside */
         expect(p, TOK_LPAREN);
-        n->lhs = parse_for_part(p, TOK_SEMI);
+        n->lhs = parse_for_init(p);
         n->lhs->next = parse_for_part(p, TOK_SEMI);
         n->lhs->next->next = parse_for_part(p, TOK_RPAREN);
         n->rhs = parse_statement(p);
+        p->symbols = outer;
         break;
     case TOK_SWITCH:
         advance(p);

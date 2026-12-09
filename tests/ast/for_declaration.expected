@@ -1,0 +1,85 @@
+unit
+  typedef int T
+  func int main
+    param void
+    block
+      var int sum
+        number 0
+      for
+        decl
+          var int i
+            number 0
+        expr
+          binary <
+            ident i
+            number 3
+        expr
+          postfix ++
+            ident i
+        expr
+          assign +=
+            ident sum
+            ident i
+      for
+        decl
+          var int i
+            number 0
+          var int j
+            number 10
+        expr
+          binary <
+            ident i
+            ident j
+        expr
+          binary ,
+            postfix ++
+              ident i
+            postfix --
+              ident j
+        empty
+      for
+        decl
+          var const unsigned long n
+            number 2
+        empty
+        empty
+        break
+      for
+        decl
+          var int T
+            number 0
+        expr
+          binary <
+            ident T
+            number 3
+        expr
+          postfix ++
+            ident T
+        expr
+          assign =
+            ident sum
+            binary *
+              ident sum
+              ident T
+      var int x
+        ident sum
+      for
+        decl
+          var int k
+            number 0
+        expr
+          binary <
+            ident k
+            number 2
+        expr
+          postfix ++
+            ident k
+        block
+          var int k2
+            ident k
+          expr
+            assign +=
+              ident sum
+              ident k2
+      return
+        ident x

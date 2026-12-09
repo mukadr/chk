@@ -63,6 +63,8 @@ static const char *node_name(enum node_kind kind)
         return "cond";
     case NODE_CONTINUE:
         return "continue";
+    case NODE_DECL:
+        return "decl";
     case NODE_DEFAULT:
         return "default";
     case NODE_DESIGNATION:
