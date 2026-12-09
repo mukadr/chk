@@ -1,0 +1,27 @@
+unit
+  enum color
+    enumerator RED
+    enumerator GREEN
+    enumerator BLUE
+  enum
+    enumerator ONE
+      number 1
+  enum flags
+    enumerator READ
+      number 1
+    enumerator WRITE
+      number 2
+    enumerator EXEC
+      number 4
+  func int main
+    param void
+    block
+      enum
+        enumerator A
+        enumerator B
+      var enum (anonymous) x
+        ident B
+      return
+        binary +
+          ident x
+          ident EXEC

@@ -694,16 +694,16 @@ static struct node *parse_enumerator(struct parser *p)
 }
 
 /*
- * The body of an enum, between its braces: enumerator (',' enumerator)*.
- * A comma after the last enumerator is C99, so after a comma another one must
- * come: enum { A, } is an error.
+ * The body of an enum, between its braces: enumerator (',' enumerator)* ','?.
+ * A comma may follow the last enumerator (C99): enum { A, B, }. There must
+ * still be one enumerator at least, so enum { } and enum { , } are errors.
  */
 static struct node *parse_enum_body(struct parser *p)
 {
     struct node *first, *last;
 
     first = last = parse_enumerator(p);
-    while (accept(p, TOK_COMMA))
+    while (accept(p, TOK_COMMA) && p->tok.kind != TOK_RBRACE)
         last = last->next = parse_enumerator(p);
     return first;
 }
@@ -713,7 +713,7 @@ static struct node *parse_enum_body(struct parser *p)
  *     ('struct' | 'union') identifier? '{' struct-declaration+ '}'
  *     ('struct' | 'union') identifier
  * enum-specifier:
- *     'enum' identifier? '{' enumerator (',' enumerator)* '}'
+ *     'enum' identifier? '{' enumerator (',' enumerator)* ','? '}'
  *     'enum' identifier
  *
  * The three are read alike: only the body and the kind of type and node
