@@ -83,6 +83,13 @@ steps once we start it; the steps sketched below are a starting point, not a con
   - `goto`, with the label's name
   - labeled statements, recognized with a second token of lookahead, `peek(p)`
   - typedef names as labels
+- **Phase 16, steps 70–78: structs, unions and enums** (see "Struct, union and enum design" below).
+  - `struct S` as a type, and `struct S;`, a declaration with no declarator
+  - struct bodies, as `struct` nodes with `field` nodes; untagged and nested structs
+  - `union`, and `enum` with its enumerators, all read by one specifier function
+  - the `.` and `->` operators, as `dot` and `arrow` nodes
+  - bit-fields, named and unnamed
+  - enumerators as ordinary names, which can hide a typedef name
 
 ## AST design
 
@@ -267,11 +274,7 @@ statement:
   outside a loop), two `default`s in one switch, a duplicate label, and a `goto` to a label that
   doesn't exist.
 
-## Planned
-
-The order of the phases below is still open.
-
-### Structs, unions and enums
+## Struct, union and enum design
 
 The grammar, from C89 6.5.2.1 and 6.5.2.2:
 
@@ -295,59 +298,60 @@ postfix-expression:
     postfix-expression '->' identifier
 ```
 
-Design:
-
 - **A struct, union or enum specifier is a whole set by itself**, like a typedef name: no type
   specifier may come with it, only qualifiers. `const struct S s` is fine, `unsigned struct S`
   is an error. After it, a name is the declarator's: in `struct S T;`, T is declared even if it
   is a typedef name.
-- **Three new type kinds:** `TY_STRUCT`, `TY_UNION` and `TY_ENUM`, each with the tag's name as a
-  token (empty when there is none) and, when the specifier has a body, its members or enumerators
-  as a list of nodes. The dump spells the type as C does, `struct S *p`, and an untagged one as
+- **Three new type kinds:** `TY_STRUCT`, `TY_UNION` and `TY_ENUM`, made by `tagged_type()`, each
+  with the tag's name as a token (length 0 when there is none). The type doesn't keep the members:
+  nothing reads them yet, and the node of the body holds them. The semantic phase will add them to
+  the type. The dump spells the type as C does, `struct S *p`, and an untagged one as
   `struct (anonymous)`.
 - **The parser doesn't resolve tags.** Each `struct S` makes a type with the name S. Tags don't
   change the grammar, unlike typedef names, so they stay out of the name table. Linking a use to
   its definition, incomplete types, a redefinition and a tag declared again in an inner scope are
   all for the semantic phase, which will keep a tag table of its own.
 - **A specifier with a body becomes a node of its own** in the tree: `struct`, `union` or `enum`,
-  with the type and the members (`field` nodes) or enumerators (`enumerator` nodes) as children.
-  It comes before the declarators' nodes, so `struct S { int x; } a;` dumps as a `struct S` node
-  with its fields, then `var struct S a`. A struct defined inside a struct comes before the field
-  that uses it. In a type name or a parameter, `sizeof (struct S { int x; })`, the body is kept in
-  the type but makes no node.
+  with the tag in `tok` and the members (`field` nodes) or enumerators (`enumerator` nodes) as
+  children. `parse_type_specifiers` hands it out through `def`, and it comes before the
+  declarators' nodes, so `struct S { int x; } a;` dumps as a `struct S` node with its fields, then
+  `var struct S a`. A struct defined inside a struct comes before the field that uses it. In a
+  type name or a parameter, `sizeof (struct S { int x; })`, the body is parsed but makes no node.
+- **One specifier function reads all three** (`parse_tag_specifier`): keyword, optional tag,
+  optional body. Only the body differs, read by `parse_struct_body` or `parse_enum_body`.
 - **A declaration needs no declarator when it has a struct, union or enum specifier:**
-  `struct S;`, `struct S { int x; };`, `enum { A };`. Without one, `int;` stays an error. (C89
+  `struct S;`, `struct S { int x; };`, `enum { A };`. Such a declaration makes the node of its
+  body, or, for `struct S;`, a node with only the tag. Without one, `int;` stays an error. (C89
   makes both a constraint, but only the tagged ones declare anything.) A typedef still needs a
   name.
 - **A member is a `field` node:** the type, the name, and for a bit-field the width as lhs. A
   bit-field may have no name, `int : 0;`. Member names are a name space per struct, so they stay
   out of the name table: in `struct { T T; }` the first T is a type and the second the member.
 - **An enumerator is an ordinary name.** It goes in the name table, so it can hide a typedef name:
-  after `enum { T };` in a block, `T * x;` is a multiplication. The value, when there is one, is a
-  constant-expression and is kept as written.
+  after `enum { T };` in a block, `T * x;` is a multiplication. Its scope begins after its value
+  (C89 6.1.2.1): in `enum { T = sizeof (T) }`, the second T is still the type. The value, when
+  there is one, is a constant-expression and is kept as written.
 - **Member access is two postfix operators**, `.` and `->`, as `dot` and `arrow` nodes: the member
   name in `tok`, the operand in lhs. `p->x` is always an lvalue; `s.x` is one when `s` is.
 - **Errors the grammar catches:** a struct with no members, `struct S {}` (C89 needs at least
   one), and a trailing comma after the last enumerator, `enum { A, }` (C99 allows it).
 - **What stays for the semantic phase:** tags (see above), duplicate members, a member of function
   type, a bit-field's type and width, an enumerator value that isn't constant, and a `.` or `->` on
-  something that isn't a struct or a pointer to one.
+  something that isn't a struct or a pointer to one. Also two declarations that parse but declare
+  nothing usable: `struct { int x; };`, with no tag and no declarator, and `enum E;`, since C89 has
+  no incomplete enums.
+- **Lvalues the grammar can't judge:** `is_lvalue` looks only at a node's shape, so these parse
+  and wait for the semantic phase, which knows types and what each name is:
+  - assigning to an enumerator, `RED = 1;`: it is a constant, not an object, but its node is an
+    `ident` like a variable's (the name table records only typedef or ordinary)
+  - taking the address of a bit-field, `&s.b`
+  - assigning to an array member, `s.a = t.a;`, or to a member of a const struct, `cs.x = 1;`
+  - indexing an array member of a struct that isn't an lvalue, `f().a[0] = 1;`: C89 lets only
+    an lvalue array become a pointer
 
-Sketched steps:
+## Planned
 
-1. `struct S` as a type, without a body: `struct S *p;`, `struct S;`, `typedef struct S S;`
-   (tags and typedef names don't clash), `sizeof (struct S)`. err test: `unsigned struct S x;`.
-2. A struct body: `struct S { int x; char *p; };` makes a `struct` node with `field` nodes, and a
-   declaration with a body and declarators, `struct S { int x; } a, *b;`. err test:
-   `struct S {};`.
-3. Untagged structs, `struct { int x; } v;`, and structs nested in a struct's body.
-4. `union`, sharing everything with struct.
-5. The `.` operator: the token, the `dot` node, the lvalue rule.
-6. The `->` operator, a two-character token after `-`.
-7. Bit-fields, named and unnamed: `unsigned a : 3;`, `int : 0;`.
-8. `enum`, with enumerators and values: `enum E { A, B = 2 };`, `enum E e;`. err test:
-   `enum { A, };`.
-9. Enumerators are ordinary names: one hides a typedef name in a block.
+The order of the phases below is still open.
 
 ### Later
 
