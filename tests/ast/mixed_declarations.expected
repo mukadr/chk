@@ -1,0 +1,55 @@
+unit
+  typedef int T
+  typedef int U
+  func int main
+    param void
+    block
+      var int x
+        number 1
+      expr
+        assign =
+          ident x
+          binary +
+            ident x
+            number 1
+      var int y
+        binary *
+          ident x
+          number 2
+      expr
+        postfix ++
+          ident y
+      var int *p
+      expr
+        assign =
+          ident p
+          unary &
+            ident y
+      struct S
+        field int a
+      var struct S s
+      expr
+        assign =
+          dot a
+            ident s
+          unary *
+            ident p
+      block
+        expr
+          assign =
+            ident x
+            number 0
+        var int z
+          ident x
+        expr
+          postfix --
+            ident z
+      label T
+        empty
+      var int u
+        number 0
+      return
+        binary +
+          ident u
+          dot a
+            ident s

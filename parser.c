@@ -1333,11 +1333,17 @@ static struct node *parse_for_part(struct parser *p, enum token_kind end)
  * A name can start a label or an expression: out: ... or out = 1;. Only the
  * token after the name tells them apart, so this is where peek() is needed.
  * A typedef name can be a label too: is_declaration_start leaves it to us.
+ *
+ * A declaration is not a statement, even in C99, where it may stand in a block
+ * among statements. Where a statement is required, after a label or as the body
+ * of an if or a loop, a declaration is an error: out: int x; and if (c) int x;.
  */
 static struct node *parse_statement(struct parser *p)
 {
     struct node *n;
 
+    if (is_declaration_start(p))
+        error(p, "expected a statement, found a declaration");
     switch (p->tok.kind) {
     case TOK_LBRACE:
         n = parse_compound_statement(p);
@@ -1629,9 +1635,11 @@ static struct node *parse_declaration(struct parser *p)
 
 /*
  * compound-statement:
- *     '{' declaration* statement* '}'
+ *     '{' (declaration | statement)* '}'
  *
  * A block is a scope: the names declared in it are forgotten at its '}'.
+ * Declarations and statements may come in any order (C99); C89 wanted the
+ * declarations first. The block keeps them in one list, in source order.
  */
 static struct node *parse_compound_statement(struct parser *p)
 {
@@ -1643,16 +1651,13 @@ static struct node *parse_compound_statement(struct parser *p)
     block = new_node(NODE_BLOCK);
     tail = &block->lhs;
     expect(p, TOK_LBRACE);
-    while (is_declaration_start(p)) {
-        *tail = parse_declaration(p);
-        while (*tail != NULL)   /* a declaration may bring several nodes */
-            tail = &(*tail)->next;
-    }
     while (p->tok.kind != TOK_RBRACE && p->tok.kind != TOK_EOF) {
         if (is_declaration_start(p))
-            error(p, "declarations must come before statements in C89");
-        *tail = parse_statement(p);
-        tail = &(*tail)->next;
+            *tail = parse_declaration(p);
+        else
+            *tail = parse_statement(p);
+        while (*tail != NULL)   /* a declaration may bring several nodes */
+            tail = &(*tail)->next;
     }
     expect(p, TOK_RBRACE);
     p->symbols = outer;
