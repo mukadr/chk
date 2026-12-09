@@ -517,7 +517,7 @@ a name, the other a member of array type with no size. What C99 asks of them is 
 
 ## Planned
 
-The order of the phases below is still open.
+The preprocessor comes next, then the semantic phase. Newer standards wait.
 
 ### Newer standards
 
@@ -525,6 +525,69 @@ C99 is parsed (Phase 19, see "C99 design"). C11 would be next, when we choose to
 `_Noreturn`, `_Alignas` and `_Alignof`, `_Generic`, anonymous structs and unions, `_Atomic`,
 `_Thread_local`, and the `u`, `U` and `u8` prefixes of character constants and strings. Not
 planned yet.
+
+### Preprocessor
+
+chk reads only preprocessed input today: a `#` is an error. This phase makes it read C source as
+written, with its directives and macros (C99 6.10), so that a program and its own headers can be
+checked without running `cpp` first.
+
+Design:
+
+- **A layer between the scanner and the parser**, in a new `pp.c`, not inside the scanner: macro
+  expansion works on tokens, not on characters. Expanding `MAX(a, b)` collects the argument
+  tokens, puts them in the body and scans the result again. The preprocessor takes tokens from
+  the scanner and gives tokens to the parser, through a `next_token` of its own, so the parser
+  hardly changes.
+- **The parser's `peek()` becomes a lookahead buffer.** It copies the scanner today, which can't
+  work once there is macro state and a stack of files: the parser keeps the next token instead.
+- **The scanner learns what the preprocessor needs:**
+  - a backslash at the end of a line joins it to the next (C99 5.1.1.2, phase 2), anywhere,
+    even inside a name or a string
+  - each token knows whether it starts a line, since a directive is a `#` that starts one and
+    ends where the next line starts, and whether a space came before it, since
+    `#define f(x)` is a function-like macro and `#define f (x)` an object-like one
+  - a header name, `<stdio.h>`, is one token after `#include`
+  - each token knows its file, for errors in an included file
+- **Macros are expanded once inside themselves.** A macro's name in its own expansion is not
+  expanded again, so `#define x x + 1` ends, and that name stays unexpanded for good, as C
+  requires (C99 6.10.3.4).
+- **New text, made by `#` and `##`, is scanned from a buffer of its own:** the scanner reads a
+  string as well as a file.
+- **`#if` computes a value**, the first time chk evaluates anything: integer constant expressions
+  on the tokens of the line, after `defined` and macro expansion, with any name left over as 0.
+  chk's own code is C89, so the arithmetic is in `long` and `unsigned long`.
+- **A new kind of corpus test**, `tests/pp/NAME.c` with `NAME.expected`: `chk -E` prints the
+  tokens after preprocessing, one source line per line, and the output must match.
+- **No GCC extensions.** A system header such as `<stdio.h>` uses `__attribute__`, `__asm__`,
+  `__extension__` and `__builtin_va_list`, which chk doesn't parse, so including one will fail
+  even when the preprocessor works. Reading system headers would be a phase of its own.
+
+Sketched steps:
+
+1. Line splicing, in the scanner. ast test: a name and a string split by backslash-newline.
+2. The flags on tokens, start of line and space before, and `chk -E` with the `tests/pp` corpus,
+   still without directives.
+3. `pp.c` between the scanner and the parser, and `peek()` as a buffer. A `#` alone on a line,
+   the null directive, is skipped; another word after `#` is
+   `invalid preprocessing directive`.
+4. `#define` and `#undef` of object-like macros, kept in a table, not yet expanded. A
+   redefinition must be the same as the first (C99 6.10.3): err test.
+5. Expanding object-like macros, a macro inside a macro, and the no-recursion rule.
+6. Function-like macros: parameters, arguments split at top-level commas, each argument
+   expanded before it is put in the body, and the rescan. A macro name with no `(` after it is
+   left alone. err test: the wrong number of arguments.
+7. `#`, which makes a string of an argument.
+8. `##`, which pastes two tokens into one; an invalid result is an error.
+9. Variadic macros, `...` and `__VA_ARGS__` (C99).
+10. `#ifdef`, `#ifndef`, `#else` and `#endif`, with skipped groups. err test: a missing `#endif`.
+11. `#if` and `#elif`, with `defined` and the constant expression evaluator. err test: division
+    by zero in `#if`.
+12. `#include "file"`: a stack of files, the name looked up next to the including file. Include
+    guards work through `#ifndef`.
+13. `-I` options and `#include <file>`.
+14. The predefined macros, `__FILE__`, `__LINE__`, `__STDC__`, `__STDC_VERSION__` (`199901L`),
+    `__DATE__` and `__TIME__`; then `#line`, `#error`, `#pragma` (ignored) and `_Pragma` (C99).
 
 ### Semantic phase
 
