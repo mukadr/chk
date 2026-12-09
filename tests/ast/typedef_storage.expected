@@ -1,0 +1,22 @@
+unit
+  typedef int T
+  typedef const char *S
+  typedef unsigned long U
+  typedef unsigned long *PU
+  struct P
+    field int x
+  typedef struct P P
+  func int main
+    param void
+    block
+      typedef long L
+      var int t
+      var const char *s
+      var unsigned long u
+      var long l
+      expr
+        assign =
+          ident t
+          number 1
+      return
+        ident t

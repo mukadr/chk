@@ -223,10 +223,17 @@ static int is_type_start(struct parser *p)
         typedef_type(p) != NULL;
 }
 
-/* Is kind a storage-class specifier? (typedef is one in C's grammar, but chk reads it apart.) */
+/* Is kind a storage-class specifier? typedef is one too, in C's grammar. */
 static int is_storage_class(enum token_kind kind)
 {
-    return kind == TOK_AUTO || kind == TOK_EXTERN || kind == TOK_REGISTER || kind == TOK_STATIC;
+    return kind == TOK_AUTO || kind == TOK_EXTERN || kind == TOK_REGISTER || kind == TOK_STATIC ||
+        kind == TOK_TYPEDEF;
+}
+
+/* Is storage, the storage class read with a declaration's specifiers, typedef? */
+static int is_typedef(struct token storage)
+{
+    return storage.len > 0 && storage.kind == TOK_TYPEDEF;
 }
 
 /* Does the current token start a parameter declaration: a type, or a storage class, register int n? */
@@ -244,7 +251,7 @@ static int is_declaration_start(struct parser *p)
 {
     if (typedef_type(p) != NULL && peek(p).kind == TOK_COLON)
         return 0;
-    return p->tok.kind == TOK_TYPEDEF || is_storage_class(p->tok.kind) || is_type_start(p);
+    return is_storage_class(p->tok.kind) || is_type_start(p);
 }
 
 /* The type a set of specifiers names, or NULL if C89 doesn't allow that set. */
@@ -319,7 +326,7 @@ static struct type *parse_tag_specifier(struct parser *p, struct node **def);
  * set to NULL first. def itself may be NULL, where a definition makes no node.
  *
  * storage-class-specifier: one of
- *     'extern' 'static' 'auto' 'register'
+ *     'typedef' 'extern' 'static' 'auto' 'register'
  *
  * A storage class may come in any position too, int static x, and goes to
  * *storage, which is emptied first. Only one is allowed (C89 6.5.1). Where the
@@ -1451,20 +1458,24 @@ static struct node *parse_tag_declaration(struct parser *p, struct type *base, s
 }
 
 /*
- * typedef-declaration:
- *     'typedef' type-specifiers declarator (',' declarator)* ';'
+ * The rest of a declaration whose storage class is typedef, once its
+ * specifiers, base, have been read:
+ *     declarator (',' declarator)* ';'
  *
- * Returns a list of typedef nodes, one per declarator. As with vars, each
- * declarator has its own stars, so in typedef int T, *P only P is a pointer.
- * Each name is declared as soon as its declarator is parsed, before the ';'.
+ * typedef is a storage class, so it may stand anywhere among the specifiers:
+ * typedef int T, int typedef T and const typedef int T are the same. A typedef
+ * takes no initializer and no body, and needs a name: typedef struct S; is an
+ * error.
+ *
+ * Returns a list of typedef nodes, one per declarator, after def, the node of
+ * a struct defined in the specifiers. As with vars, each declarator has its own
+ * stars, so in typedef int T, *P only P is a pointer. Each name is declared as
+ * soon as its declarator is parsed, before the ';'.
  */
-static struct node *parse_typedef_declaration(struct parser *p)
+static struct node *parse_typedef_declarators(struct parser *p, struct type *base, struct node *def)
 {
-    struct node *first, *last, *def;
-    struct type *base;
+    struct node *first, *last;
 
-    expect(p, TOK_TYPEDEF);
-    base = parse_type_specifiers(p, &def, NULL);
     first = last = parse_declarator(p, NODE_TYPEDEF, base);
     while (accept(p, TOK_COMMA))
         last = last->next = parse_declarator(p, NODE_TYPEDEF, base);
@@ -1576,9 +1587,11 @@ static struct node *parse_init_declarator(struct parser *p, struct type *base, s
 
 /*
  * declaration:
- *     typedef-declaration
  *     type-specifiers init-declarator (',' init-declarator)* ';'
  *     type-specifiers ';'
+ *
+ * The specifiers include the storage class. A typedef is read by
+ * parse_typedef_declarators, before the declaration of a lone tag is looked for.
  *
  * Returns a list of var or typedef nodes, one per declarator, chained
  * through next. A declaration with no declarator must declare a tag, and makes
@@ -1594,9 +1607,9 @@ static struct node *parse_declaration(struct parser *p)
     struct type *base;
     struct token storage;
 
-    if (p->tok.kind == TOK_TYPEDEF)
-        return parse_typedef_declaration(p);
     base = parse_type_specifiers(p, &def, &storage);
+    if (is_typedef(storage))
+        return parse_typedef_declarators(p, base, def);
     first = parse_tag_declaration(p, base, def);
     if (first != NULL)
         return first;
@@ -1683,12 +1696,13 @@ static struct node *parse_parameter_list(struct parser *p)
 
 /*
  * external-declaration:
- *     typedef-declaration
  *     type-specifiers declarator compound-statement
  *     type-specifiers init-declarator (',' init-declarator)* ';'
  *     type-specifiers ';'
  *
- * Returns a list of var, func or typedef nodes, or the node for a tag.
+ * Returns a list of var, func or typedef nodes, or the node for a tag. A
+ * typedef is read as in a block, by parse_typedef_declarators.
+ *
  * A body may follow only the first declarator, and only if it declares a
  * function: a func node, whose body goes in rhs. Unless a ',' or ';' follows
  * such a declarator, a body must. The first declarator is read as an
@@ -1705,9 +1719,9 @@ static struct node *parse_external_declaration(struct parser *p)
     struct token storage;
     struct symbol *outer;   /* the symbols visible before the parameters */
 
-    if (p->tok.kind == TOK_TYPEDEF)
-        return parse_typedef_declaration(p);
     base = parse_type_specifiers(p, &def, &storage);
+    if (is_typedef(storage))
+        return parse_typedef_declarators(p, base, def);
     first = parse_tag_declaration(p, base, def);
     if (first != NULL)
         return first;
