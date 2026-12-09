@@ -17,9 +17,9 @@ Scope decisions:
 
 - chk is written in **C89**, and is built with `-std=c89 -Wall -Wextra -pedantic`. That is about
   chk's own code, and doesn't change.
-- chk *parses* C89, and newer standards as they are added: C99 first. It accepts one language,
+- chk *parses* C99, which includes C89, and newer standards may be added. It accepts one language,
   with no option to pick a standard. A check that only C89 makes, such as `'long long' is not C89`,
-  goes away when its C99 feature is added. See ROADMAP.md, "Newer standards".
+  went away when its C99 feature was added. See ROADMAP.md, "C99 design".
 - The input is assumed to be already preprocessed. There is no `#include` and no macro handling.
 - The parser is building up a tree (AST) step by step. See ROADMAP.md for the node design and which parts are covered so far.
 - The parser checks grammar only. Questions of meaning, such as undeclared names or `break` outside a

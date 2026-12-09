@@ -2,7 +2,7 @@
 
 A small C frontend, written in C89 as a learning project.
 It reads a preprocessed C file and either accepts it or reports the first syntax error.
-It started with C89 and is growing toward C99 and newer standards; see the roadmap.
+It started with C89 and now parses C99; newer standards may follow. See the roadmap.
 
 ## Build and run
 

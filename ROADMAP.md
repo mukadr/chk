@@ -94,12 +94,18 @@ steps once we start it; the steps sketched below are a starting point, not a con
   - a function can't be initialized, which also fixed an initializer replacing its parameters
   - initializers on globals, read by the same `parse_init_declarator` as locals
   - brace lists, as `init` nodes, nested and with a trailing comma
-  - designators rejected as C99, then accepted in step 84 (see "Newer standards")
+  - designators rejected as C99, then accepted in step 84 (see "C99 design")
 - **Phase 18, steps 85–87: storage classes** (see "Storage class design" below).
   - `extern`, `static`, `auto` and `register` among the specifiers, in any position, at most one
   - the `storage` field, on `var`, `func` and `param` nodes, and in the dump
   - storage classes on parameters
   - `typedef` as a storage class: `int typedef T;`, and the end of `parse_typedef_declaration`
+- **Phase 19, steps 84 and 88–101: C99** (see "C99 design" below).
+  - the C89-only checks dropped: designators, `//` comments, `long long`, declarations mixed with
+    statements and in a `for` header, a trailing comma in an enum, a repeated qualifier, and
+    hexadecimal floating constants
+  - the new features: `inline`, `restrict`, `_Bool`, compound literals, `static`, qualifiers and
+    `[*]` in array parameters, and `_Complex`
 
 ## AST design
 
@@ -222,7 +228,7 @@ Design:
   one of each; a floating constant at most one `f` or `l`. Anything else after the number is
   reported whole, e.g. `invalid suffix "u" on floating constant` for `1.5u`.
 - **Hexadecimal floating constants are C99.** `0x1.5` was rejected: it scanned as `0x1` and then
-  `.5`. Step 94 reads them instead: see "Newer standards".
+  `.5`. Step 94 reads them instead: see "C99 design".
 
 ## Qualifier design
 
@@ -392,7 +398,7 @@ initializer:
 - **Designators are C99.** `{ .x = 1 }` and `{ [0] = 1 }` are errors, with a message that says
   so, as `long long` has: `designated initializers are not C89`. Neither `.` nor `[` can start an
   expression (`.5` is one number token), so either one at the start of a list item is a
-  designator. Step 84 dropped this check and reads designators instead: see "Newer standards".
+  designator. Step 84 dropped this check and reads designators instead: see "C99 design".
 - **Typedefs and parameters take no initializer**, and need no new check: neither reads a `=`, so
   `typedef int T = 1;` already fails with `expected ';', found '='`.
 - **What stays for the semantic phase:** a global's initializer must be constant, as must every
@@ -435,30 +441,21 @@ storage-class-specifier: one of
   declared `extern` and then `static`, `extern int s; static int s;` (the other order is valid:
   a later `extern` takes the linkage of the earlier `static`).
 
-## Planned
+## C99 design
 
-The order of the phases below is still open.
-
-### Newer standards
-
-chk started as a C89 frontend, and the goal is now wider: it should parse C99, and newer standards
-after it. C89 stays the base the phases above built, and each newer feature is added the same way,
+chk started as a C89 frontend, and the goal grew: it parses C99 now, and newer standards may
+follow. C89 stays the base the phases above built, and each C99 feature was added the same way,
 in baby steps.
-
-Design:
 
 - **One language, no `-std` option.** For the grammar, C99 only adds to C89. What it took away is
   implicit int, which chk never accepted, and implicit function declarations, a semantic check. So
-  chk can accept the union, and a check that only C89 makes is dropped when its feature is added.
+  chk accepts the union, and each check that only C89 makes was dropped when its feature came.
   An option to pick a standard can come later, if the semantic phase ever needs one.
-- **The C89-only checks are all dropped** (steps 84, 88–94), each with its C99 feature. chk no
-  longer rejects anything only because C89 does.
-- **C99 features with nothing to drop:** `inline`, `restrict`, `_Bool`, `_Complex`, compound
-  literals `(struct P) { 1, 2 }`, flexible array members, `static` and qualifiers in an array
-  parameter `int a[static 3]`, and `__func__`. Variable length arrays need no grammar: an array
-  size is already any expression.
+- **First the C89-only checks** (steps 84, 88–94), each dropped with its C99 feature; then the
+  features with nothing to drop (steps 95–101). chk no longer rejects anything only because C89
+  does. Variable length arrays needed no grammar: an array size was already any expression.
 
-Done so far:
+The steps:
 
 - **Step 84: designated initializers** (C99 6.7.8), in place of step 83's error. An item of a
   brace list may start with a designation, `designator+ '='`: `{ .x = 1 }`, `{ [2] = 3 }`, or a
@@ -486,33 +483,48 @@ Done so far:
 - **Step 94: hexadecimal floating constants**, `0x1.8p3`, `0x.8p-1f`. The `p` exponent, a power
   of 2 in decimal digits, is required, so `0x1.8` is `hex floating constant has no exponent`: the
   `f` in `0x1.f` could be a digit or a suffix otherwise.
+- **Step 95: `inline`**, a function specifier (C99 6.7.4), read among the specifiers in any
+  position and where a storage class may be, so not in a type name. It can join a storage class,
+  `static inline`, so the node has a flag of its own, `is_inline`; the dump prints it after the
+  storage class, `func static inline int f`, also in a function type.
+- **Step 96: `restrict`**, a third qualifier, `Q_RESTRICT`: it goes wherever `const` does, so
+  `qualifier_flag` was the only parser change. The dump prints the qualifiers in one order,
+  `const volatile restrict`.
+- **Step 97: `_Bool`**, `TY_BOOL`, a specifier that takes no other, as `void` is: `unsigned _Bool`
+  is an invalid combination.
+- **Step 98: compound literals**, `(struct P) { 1, 2 }` (C99 6.5.2.5): a `compound` node with the
+  type and the `init` list. Three places read a `(` before they know what follows, and each now
+  looks for a `{` after `(` type-name `)`: the cast, `sizeof`, where `sizeof (int) { 1 }` is the
+  size of a literal, and a primary expression, for `++(int) { 1 }`, since `++` takes no cast.
+  Postfix operators may follow, `(int[]) { 1, 2 }[0]`, and a literal is an lvalue, an object.
+  `print_expr` learned brace lists and designators, for a literal in an array size.
+- **Step 99** fixed an older bug found along the way: a `.` or `->` in an array size was printed
+  as its member name alone.
+- **Step 100: array parameters**, `int a[static 3]`, `int a[const 3]`, `int a[*]` (C99 6.7.5.2):
+  `static` and qualifiers in the brackets, in either order, and `[*]` when a `]` follows the
+  `*`. `static` needs a size. Three fields on the array type keep them, and `qualified()` now
+  copies an array type whole, so they survive a qualified typedef. They parse on any array, as
+  the grammar allows; that only a parameter's outermost array may have them is semantic.
+- **Step 101: `_Complex`**, with `float`, `double` and `long double`, three new type kinds. The
+  set check after each specifier relied on every part of a valid set being valid, and `_Complex`
+  breaks it: `_Complex` and `long _Complex` name no type yet, but `_Complex double` does. So
+  `is_incomplete_set` lets those two wait for the end of the specifiers, where one left
+  incomplete is `'_Complex' needs 'float', 'double' or 'long double'`.
 
-Sketched steps for the C99 features with nothing to drop, simplest first:
-
-1. `inline`, a function specifier (C99 6.7.4): one more word among the declaration specifiers,
-   in any position, as a storage class is. It can join one, `static inline int f(void)`, so it
-   needs a field of its own on the node, and the dump shows it after the storage class:
-   `func static inline int f`. A type name takes none, like a storage class. err test:
-   `sizeof (inline int)`.
-2. `restrict`, a third qualifier, `Q_RESTRICT`, wherever `const` and `volatile` go:
-   `int *restrict p`. That only a pointer to an object may be restrict is semantic. err test:
-   none natural, since `restrict` goes wherever `const` does; an ast test.
-3. `_Bool`, a basic type, `TY_BOOL`, with a specifier of its own that takes no other: err test
-   `unsigned _Bool b;`.
-4. Compound literals, `(struct P) { 1, 2 }` (C99 6.5.2.5): a `(` type-name `)` followed by a
-   brace list is a postfix expression, not a cast. A `compound` node has the type and the `init`
-   list, read by `parse_initializer`, and postfix operators may follow: `(int[]) { 1, 2 }[0]`.
-   `sizeof (int) { 1 }` is the size of a compound literal, so after `sizeof (` type-name `)`,
-   a `{` means an expression. err test: `(int) { }`, an empty list.
-5. Array parameters, `int a[static 3]`, `int a[const 3]`, `int a[*]` (C99 6.7.5.3): qualifiers
-   and `static` inside the brackets of a parameter's outermost array, kept on the array type and
-   dumped where C puts them. `static` needs a size. err test: `int a[static]`.
-6. `_Complex`, with `float`, `double` and `long double`: three new type kinds and the specifier
-   sets. err test: `int _Complex z;`.
-
-`__func__` and flexible array members, `struct S { int n; int a[]; };`, parse already: the one is
+`__func__` and flexible array members, `struct S { int n; int a[]; };`, parsed already: the one is
 a name, the other a member of array type with no size. What C99 asks of them is semantic (see
 "Semantic phase").
+
+## Planned
+
+The order of the phases below is still open.
+
+### Newer standards
+
+C99 is parsed (Phase 19, see "C99 design"). C11 would be next, when we choose to: `_Static_assert`,
+`_Noreturn`, `_Alignas` and `_Alignof`, `_Generic`, anonymous structs and unions, `_Atomic`,
+`_Thread_local`, and the `u`, `U` and `u8` prefixes of character constants and strings. Not
+planned yet.
 
 ### Semantic phase
 
