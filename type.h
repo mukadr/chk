@@ -27,6 +27,9 @@ enum type_kind {
     TY_FLOAT,
     TY_DOUBLE,
     TY_LDOUBLE,
+    TY_CFLOAT,      /* float _Complex (C99) */
+    TY_CDOUBLE,     /* double _Complex */
+    TY_CLDOUBLE,    /* long double _Complex */
     TY_PTR,         /* the kinds from here on are allocated: keep the basic ones above this */
     TY_ARRAY,
     TY_FUNC,

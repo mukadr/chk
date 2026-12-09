@@ -1,0 +1,16 @@
+unit
+  var float _Complex a
+  var double _Complex b
+  var long double _Complex c
+  var double _Complex d
+  var long double _Complex e
+  var const float _Complex *p
+  typedef int T
+  var float _Complex T
+  func int main
+    param void
+    block
+      return
+        cast int
+          unary sizeof
+            type long double _Complex

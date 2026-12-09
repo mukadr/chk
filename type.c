@@ -133,6 +133,12 @@ const char *type_name(const struct type *t)
         return "double";
     case TY_LDOUBLE:
         return "long double";
+    case TY_CFLOAT:
+        return "float _Complex";
+    case TY_CDOUBLE:
+        return "double _Complex";
+    case TY_CLDOUBLE:
+        return "long double _Complex";
     case TY_PTR:
         return "pointer";
     case TY_ARRAY:

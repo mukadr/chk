@@ -148,7 +148,8 @@ enum {
     SPEC_UNSIGNED = 1 << 12,
     SPEC_FLOAT = 1 << 14,
     SPEC_DOUBLE = 1 << 16,
-    SPEC_BOOL = 1 << 18
+    SPEC_BOOL = 1 << 18,
+    SPEC_COMPLEX = 1 << 20
 };
 
 /* The weight of a type specifier token, or 0 if the token is not one. */
@@ -175,6 +176,8 @@ static int specifier_weight(enum token_kind kind)
         return SPEC_DOUBLE;
     case TOK_BOOL:
         return SPEC_BOOL;
+    case TOK_COMPLEX:
+        return SPEC_COMPLEX;
     default:
         return 0;
     }
@@ -266,7 +269,7 @@ static int is_declaration_start(struct parser *p)
     return is_storage_or_inline(p->tok.kind) || is_type_start(p);
 }
 
-/* The type a set of specifiers names, or NULL if C89 doesn't allow that set. */
+/* The type a set of specifiers names, or NULL if C doesn't allow that set. */
 static struct type *type_of_specifiers(int spec)
 {
     switch (spec) {
@@ -317,9 +320,25 @@ static struct type *type_of_specifiers(int spec)
         return type_basic(TY_DOUBLE);
     case SPEC_LONG + SPEC_DOUBLE:
         return type_basic(TY_LDOUBLE);
+    case SPEC_FLOAT + SPEC_COMPLEX:                     /* C99 */
+        return type_basic(TY_CFLOAT);
+    case SPEC_DOUBLE + SPEC_COMPLEX:
+        return type_basic(TY_CDOUBLE);
+    case SPEC_LONG + SPEC_DOUBLE + SPEC_COMPLEX:
+        return type_basic(TY_CLDOUBLE);
     default:
         return NULL;
     }
+}
+
+/*
+ * Is spec a set that names no type yet, but can still become one? Only
+ * _Complex makes such sets: _Complex and long _Complex wait for their float or
+ * double, which may come later, as in _Complex double.
+ */
+static int is_incomplete_set(int spec)
+{
+    return spec == SPEC_COMPLEX || spec == SPEC_LONG + SPEC_COMPLEX;
 }
 
 static struct type *parse_tag_specifier(struct parser *p, struct node **def);
@@ -332,17 +351,18 @@ static struct type *parse_tag_specifier(struct parser *p, struct node **def);
  *
  * type-specifier: one of
  *     'void' 'char' 'short' 'int' 'long' 'float' 'double' 'signed' 'unsigned' '_Bool'
+ *     '_Complex'
  *
  * type-qualifier: one of
  *     'const' 'volatile' 'restrict'
  *
- * Any order is fine, but only the sets C89 lists. Every part of a valid set is
- * valid too, so the set is checked after each specifier and the error points
- * at the one that spoils it. At least one type specifier is needed: chk has no
- * implicit int.
+ * Any order is fine, but only the sets C lists. Every part of a valid set is
+ * valid too, but for the sets with _Complex (see is_incomplete_set), so the set
+ * is checked after each specifier and the error points at the one that spoils
+ * it. At least one type specifier is needed: chk has no implicit int.
  *
  * Qualifiers go with any set, so they are kept apart from the sum, and the
- * type is qualified once the specifiers end. C89 allows each one only once.
+ * type is qualified once the specifiers end. A qualifier may repeat (C99).
  *
  * A struct, union or enum with a body makes a node: it goes to *def, which is
  * set to NULL first. def itself may be NULL, where a definition makes no node.
@@ -391,11 +411,11 @@ static struct type *parse_type_specifiers(struct parser *p, struct node **def, s
         } else if (storage != NULL && p->tok.kind == TOK_INLINE) {
             *is_inline = 1;
             advance(p);
-        } else if (type == NULL && typedef_type(p) != NULL) {
+        } else if (type == NULL && spec == 0 && typedef_type(p) != NULL) {
             type = typedef_type(p);
             advance(p);
         } else if (is_tag_start(p)) {
-            if (type != NULL)
+            if (type != NULL || spec != 0)
                 error(p, "invalid combination of type specifiers");
             type = parse_tag_specifier(p, def);
         } else if (is_type_specifier(p)) {
@@ -403,13 +423,15 @@ static struct type *parse_type_specifiers(struct parser *p, struct node **def, s
                 error(p, "invalid combination of type specifiers");
             spec += specifier_weight(p->tok.kind);
             type = type_of_specifiers(spec);
-            if (type == NULL)
+            if (type == NULL && !is_incomplete_set(spec))
                 error(p, "invalid combination of type specifiers");
             advance(p);
         } else {
             break;
         }
     }
+    if (type == NULL && spec != 0)
+        error(p, "'_Complex' needs 'float', 'double' or 'long double'");
     if (type == NULL)
         expected(p, "type");
     return qualified(type, quals);

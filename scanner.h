@@ -11,6 +11,7 @@ enum token_kind {
 
     /* keywords */
     TOK_BOOL,       /* _Bool (C99) */
+    TOK_COMPLEX,    /* _Complex (C99) */
     TOK_AUTO,
     TOK_BREAK,
     TOK_CASE,
