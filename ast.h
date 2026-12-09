@@ -64,6 +64,8 @@
  *     arrow   tok: the member's name; lhs: the pointer to the struct or union
  *     cond    lhs: the condition; rhs: the "then" value; els: the "else" value
  *     cast    type: the type cast to; lhs: the operand
+ *     compound
+ *             type: the object's type; lhs: its init node (C99: (int[]) { 1, 2 })
  */
 
 enum node_kind {
@@ -76,6 +78,7 @@ enum node_kind {
     NODE_CASE,
     NODE_CAST,
     NODE_CHAR,
+    NODE_COMPOUND,
     NODE_COND,
     NODE_CONTINUE,
     NODE_DECL,
@@ -115,7 +118,7 @@ enum node_kind {
 
 struct node {
     enum node_kind kind;
-    struct type *type;  /* var, func, param, typedef, type, cast; NULL for the rest */
+    struct type *type;  /* var, func, param, typedef, type, cast, compound; NULL for the rest */
     struct token tok;   /* name, number or operator */
     struct token storage;   /* var, func, param: the storage-class keyword, e.g. static; len 0 if none */
     int is_inline;          /* var, func, param: 1 if the specifiers had inline (C99) */

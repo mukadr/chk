@@ -1,0 +1,83 @@
+unit
+  struct P
+    field int x
+    field int y
+  var int sizes[sizeof ((int []) { 1, 2, 3 })]
+  func int sum
+    param int *a
+    param int n
+  func int main
+    param void
+    block
+      var struct P p
+        compound struct P
+          init
+            number 1
+            number 2
+      var struct P *q
+        unary &
+          compound struct P
+            init
+              designation
+                designator y
+                number 4
+      var int n
+        index
+          compound int []
+            init
+              number 5
+              number 6
+          number 1
+      expr
+        assign =
+          compound int
+            init
+              number 0
+          number 7
+      expr
+        assign =
+          ident n
+          unary ++
+            compound int
+              init
+                number 9
+      expr
+        assign =
+          ident n
+          binary +
+            dot x
+              compound struct P
+                init
+                  number 3
+                  number 4
+            arrow y
+              ident q
+      expr
+        assign =
+          ident n
+          call
+            ident sum
+            compound int []
+              init
+                number 1
+                number 2
+            number 2
+      expr
+        assign =
+          ident n
+          unary sizeof
+            compound int
+              init
+                number 1
+      expr
+        assign =
+          ident n
+          cast long
+            compound int
+              init
+                number 8
+      return
+        binary +
+          ident n
+          dot x
+            ident p

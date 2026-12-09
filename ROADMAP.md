@@ -579,6 +579,9 @@ Nothing is evaluated today; every one of these is kept as written.
 - too many initializers for an array or a struct, and braces that don't fit the type
 - designators that don't fit the type, and which element or member a plain item after a
   designated one is for
+- a compound literal (C99) of a type that is no complete object type, `(void) { 0 }`,
+  `(int (void)) { 0 }`, or a variable length array; and at file scope its initializers must be
+  constant, as a global's are
 
 **Lvalues** ("Struct, union and enum design", "Qualifier design")
 

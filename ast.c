@@ -59,6 +59,8 @@ static const char *node_name(enum node_kind kind)
         return "cast";
     case NODE_CHAR:
         return "char";
+    case NODE_COMPOUND:
+        return "compound";
     case NODE_COND:
         return "cond";
     case NODE_CONTINUE:
@@ -226,6 +228,36 @@ static void print_expr(const struct node *n)
         print_type_name(n->type);
         printf(") ");
         print_operand(n->lhs);
+        break;
+    case NODE_COMPOUND:
+        printf("(");
+        print_type_name(n->type);
+        printf(") ");
+        print_expr(n->lhs);
+        break;
+    case NODE_INIT:
+        printf("{ ");
+        for (arg = n->lhs; arg != NULL; arg = arg->next) {
+            if (arg != n->lhs)
+                printf(", ");
+            print_no_comma(arg);
+        }
+        printf(" }");
+        break;
+    case NODE_DESIGNATION:
+        for (arg = n->lhs; arg != NULL; arg = arg->next)
+            print_expr(arg);
+        printf(" = ");
+        print_no_comma(n->rhs);
+        break;
+    case NODE_DESIGNATOR:
+        if (n->lhs == NULL) {
+            printf(".%.*s", n->tok.len, n->tok.start);
+        } else {
+            printf("[");
+            print_expr(n->lhs);
+            printf("]");
+        }
         break;
     case NODE_INDEX:
         print_operand(n->lhs);

@@ -419,7 +419,8 @@ static struct type *parse_type_specifiers(struct parser *p, struct node **def, s
  * An lvalue names an object, so it can be assigned to: a name, *p, the object
  * p points to, or a[i], an element. Parentheses make no node, so (x) and (*p)
  * are lvalues too. A member s.x is an lvalue when s is one: the member of a
- * struct a function returns, f().x, is not. p->x always is: it is (*p).x.
+ * struct a function returns, f().x, is not. p->x always is: it is (*p).x. A
+ * compound literal (C99), (int) { 1 }, is an unnamed object, so it is one too.
  */
 static int is_lvalue(const struct node *n)
 {
@@ -427,6 +428,7 @@ static int is_lvalue(const struct node *n)
     case NODE_IDENT:
     case NODE_INDEX:
     case NODE_ARROW:
+    case NODE_COMPOUND:
         return 1;
     case NODE_UNARY:
         return n->tok.kind == TOK_STAR;
@@ -850,6 +852,27 @@ static struct node *parse_string(struct parser *p)
     return n;
 }
 
+static struct node *parse_initializer(struct parser *p);
+
+/*
+ * compound-literal:
+ *     '(' type-name ')' '{' initializer-list '}'
+ *
+ * A compound literal (C99) is an unnamed object of the type, made from the
+ * brace list: (struct P) { 1, 2 }. Its caller has read the '(' type-name ')'
+ * and found a '{': a cast, a sizeof or a primary expression, as each of them
+ * reads a '(' before it knows what follows. type is the type-name's node, which
+ * becomes the compound node, with the init node as lhs. It is a postfix
+ * expression, so the caller applies the postfix operators that may follow:
+ * (int[]) { 1, 2 }[0].
+ */
+static struct node *parse_compound_literal(struct parser *p, struct node *type)
+{
+    type->kind = NODE_COMPOUND;
+    type->lhs = parse_initializer(p);
+    return type;
+}
+
 /*
  * primary-expression:
  *     identifier
@@ -858,6 +881,12 @@ static struct node *parse_string(struct parser *p)
  *     character-constant
  *     string
  *     '(' expression ')'
+ *     compound-literal
+ *
+ * A compound literal is a postfix expression in C's grammar, but it starts
+ * with a '(', so it is read here. A cast can't stand where a primary
+ * expression does, as in ++(int) x, so after '(' type-name ')' only a '{' may
+ * follow.
  */
 static struct node *parse_primary_expression(struct parser *p)
 {
@@ -872,6 +901,13 @@ static struct node *parse_primary_expression(struct parser *p)
     if (p->tok.kind == TOK_STRING)
         return parse_string(p);
     if (accept(p, TOK_LPAREN)) {
+        if (is_type_start(p)) {
+            n = parse_type_name(p);
+            expect(p, TOK_RPAREN);
+            if (p->tok.kind != TOK_LBRACE)
+                expected(p, "'{'");
+            return parse_compound_literal(p, n);
+        }
         n = parse_expression(p);
         expect(p, TOK_RPAREN);
         return n;
@@ -999,6 +1035,9 @@ static struct node *parse_unary_expression(struct parser *p)
  *     '(' type-name ')'
  *     unary-expression
  *
+ * A '{' after the ')' makes the type-name the start of a compound literal, an
+ * operand like any other: sizeof (int) { 1 } is the size of that object.
+ *
  * Both may start with '(', and one token of lookahead can't see past it. So
  * the '(' is consumed first, and the token after it decides: a type starts a
  * type-name, anything else a parenthesized expression. That expression is
@@ -1017,6 +1056,8 @@ static struct node *parse_sizeof_operand(struct parser *p)
     if (is_type_start(p)) {
         n = parse_type_name(p);
         expect(p, TOK_RPAREN);
+        if (p->tok.kind == TOK_LBRACE)      /* sizeof (int) { 1 }: the size of a compound literal */
+            return parse_postfix_operators(p, parse_compound_literal(p, n));
         return n;
     }
     n = parse_expression(p);
@@ -1033,7 +1074,7 @@ static struct node *parse_sizeof_operand(struct parser *p)
  * type starts a cast, anything else a parenthesized expression, which postfix
  * operators may follow. So (T) - 1 is a cast of -1, while (x) - 1 is a
  * subtraction. The type-name's node becomes the cast node, its type the type
- * cast to.
+ * cast to. A '{' after the ')' starts a compound literal instead (C99).
  */
 static struct node *parse_cast_expression(struct parser *p)
 {
@@ -1043,8 +1084,10 @@ static struct node *parse_cast_expression(struct parser *p)
         return parse_unary_expression(p);
     if (is_type_start(p)) {
         n = parse_type_name(p);
-        n->kind = NODE_CAST;
         expect(p, TOK_RPAREN);
+        if (p->tok.kind == TOK_LBRACE)      /* not a cast: no expression starts with '{' */
+            return parse_postfix_operators(p, parse_compound_literal(p, n));
+        n->kind = NODE_CAST;
         n->lhs = parse_cast_expression(p);
         return n;
     }
@@ -1598,8 +1641,8 @@ static struct node *parse_designated_initializer(struct parser *p)
  * braces to the type being initialized: int x = { 1 }; is valid C89, and
  * whether { { 1 } } fits an int[2] is for the semantic phase. A list needs at
  * least one initializer: { } is an error. A comma may follow the last one, so
- * that a list is easy to extend line by line; unlike after the last enumerator,
- * C89 allows it here. A designation may come before each initializer in a
+ * that a list is easy to extend line by line; C89 allows it here, while an
+ * enum got one only in C99. A designation may come before each initializer in a
  * list: see parse_designated_initializer.
  */
 static struct node *parse_initializer(struct parser *p)
