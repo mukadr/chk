@@ -48,12 +48,84 @@ static const struct {
     { "while", TOK_WHILE },
 };
 
+/* malloc, but chk stops if memory runs out. Like nodes and types, the text is never freed. */
+static void *alloc(size_t size)
+{
+    void *p;
+
+    p = malloc(size);
+    if (p == NULL) {
+        fprintf(stderr, "chk: out of memory\n");
+        exit(1);
+    }
+    return p;
+}
+
+/* Is p a backslash that ends a line? Returns the length of the backslash and newline, or 0. */
+static int splice_length(const char *p)
+{
+    if (p[0] != '\\')
+        return 0;
+    if (p[1] == '\n')
+        return 2;
+    if (p[1] == '\r' && p[2] == '\n')
+        return 3;
+    return 0;
+}
+
+/*
+ * A copy of src with each backslash at the end of a line taken out, with its
+ * newline, so the two lines become one (C99 5.1.1.2, translation phase 2). It
+ * happens before anything else, so a line may be split anywhere, even inside a
+ * name or a string: a token's text, which points into the copy, is whole. Where
+ * each splice was is kept in s->splices, for next_char to count the lines.
+ */
+static char *splice_lines(struct scanner *s, const char *src)
+{
+    char *text, *out;
+    const char *in;
+    int n;
+
+    s->nsplices = 0;
+    for (in = src; *in != '\0'; in++) {
+        if (splice_length(in) > 0)
+            s->nsplices++;
+    }
+    s->splices = alloc((s->nsplices + 1) * sizeof(*s->splices));
+    text = alloc(strlen(src) + 1);
+    out = text;
+    n = 0;
+    for (in = src; *in != '\0'; ) {
+        if (splice_length(in) > 0) {
+            in += splice_length(in);
+            s->splices[n++] = out;
+        } else {
+            *out++ = *in++;
+        }
+    }
+    *out = '\0';
+    return text;
+}
+
+/* If cur has reached a splice, it is at the start of the next line as written. */
+static void pass_splices(struct scanner *s)
+{
+    while (s->next_splice < s->nsplices && s->splices[s->next_splice] == s->cur) {
+        s->line++;
+        s->col = 1;
+        s->next_splice++;
+    }
+}
+
+/* Scan src, the text of the file filename. The scanner keeps a spliced copy of it. */
 void scanner_init(struct scanner *s, const char *filename, const char *src)
 {
     s->filename = filename;
-    s->cur = src;
+    s->cur = splice_lines(s, src);
     s->line = 1;
     s->col = 1;
+    s->next_splice = 0;
+    pass_splices(s);
 }
 
 /* Report an error at the given position and stop. */
@@ -79,6 +151,7 @@ static void next_char(struct scanner *s)
         s->col++;
     }
     s->cur++;
+    pass_splices(s);
 }
 
 /* Skip a comment. s->cur points at the opening slash. */

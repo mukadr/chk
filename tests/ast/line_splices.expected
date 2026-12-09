@@ -1,0 +1,16 @@
+unit
+  var int long_name
+  var unsigned int u
+  var char *s
+    string "two halves"
+  var int n
+    number 1234
+  func int main
+    param void
+    block
+      expr
+        assign +=
+          ident n
+          number 1
+      return
+        ident n

@@ -106,9 +106,12 @@ struct token {
 
 struct scanner {
     const char *filename;
-    const char *cur;
-    int line;
+    const char *cur;        /* in the spliced text, see scanner_init */
+    int line;               /* where cur is in the file as written */
     int col;
+    const char **splices;   /* where each backslash-newline was taken out of the text, in order */
+    int nsplices;
+    int next_splice;        /* the first of them that cur hasn't reached */
 };
 
 void scanner_init(struct scanner *s, const char *filename, const char *src);
