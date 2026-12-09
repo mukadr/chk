@@ -5,6 +5,15 @@ unit
     string "two halves"
   var int n
     number 1234
+  var int h
+    number 0x1F
+  var long long ll
+    number 1ll
+  var double half
+    number .5
+  func int f
+    param int
+    ellipsis
   func int main
     param void
     block

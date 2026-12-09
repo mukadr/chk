@@ -61,7 +61,16 @@ static void *alloc(size_t size)
     return p;
 }
 
-/* Is p a backslash that ends a line? Returns the length of the backslash and newline, or 0. */
+/*
+ * A backslash at the end of a line joins it to the next (C99 5.1.1.2,
+ * translation phase 2), before anything else is read, so a line may be split
+ * anywhere, even inside a name or a string. The scanner does it as it goes:
+ * next_char and peek_char step over each splice, and a token with
+ * one inside gets a clean copy of its text (see next_token).
+ *
+ * Is p a backslash that ends a line? Returns the length of the backslash and
+ * its newline, or 0.
+ */
 static int splice_length(const char *p)
 {
     if (p[0] != '\\')
@@ -74,67 +83,34 @@ static int splice_length(const char *p)
 }
 
 /*
- * Take each backslash at the end of a line out of src, with its newline, so
- * the two lines become one (C99 5.1.1.2, translation phase 2). It happens
- * before anything else, so a line may be split anywhere, even inside a name or
- * a string, and a token's text is whole. The text only gets shorter, so this
- * is done in place. Where each splice was is kept in s->splices, for next_char
- * to count the lines. Most files have no splice, and then nothing changes.
+ * Step over the splices at s->cur, counting their lines: the text goes on at
+ * the start of the next line as written.
  */
-static void splice_lines(struct scanner *s, char *src)
+static void skip_splices(struct scanner *s)
 {
-    char *first, *in, *out;
     int n;
 
-    s->splices = NULL;
-    s->nsplices = 0;
-    for (first = src; *first != '\0' && splice_length(first) == 0; first++)
-        ;
-    if (*first == '\0')
-        return;
-    for (in = first; *in != '\0'; in++) {
-        if (splice_length(in) > 0)
-            s->nsplices++;
-    }
-    s->splices = alloc(s->nsplices * sizeof(*s->splices));
-    n = 0;
-    out = first;
-    for (in = first; *in != '\0'; ) {
-        if (splice_length(in) > 0) {
-            in += splice_length(in);
-            s->splices[n++] = out;
-        } else {
-            *out++ = *in++;
-        }
-    }
-    *out = '\0';
-}
-
-/* If cur has reached a splice, it is at the start of the next line as written. */
-static void pass_splices(struct scanner *s)
-{
-    while (s->next_splice < s->nsplices && s->splices[s->next_splice] == s->cur) {
+    while ((n = splice_length(s->cur)) > 0) {
+        s->cur += n;
         s->line++;
         s->col = 1;
-        s->next_splice++;
+        s->spliced = 1;
     }
 }
 
 /*
- * Scan src, the text of the file filename. The lines of src are spliced in
- * place, so it must be writable, and it must last as long as the tokens: their
- * text points into it.
+ * Scan src, the text of the file filename. It must last as long as the
+ * tokens: their text points into it, but for a token with a splice inside.
  */
-void scanner_init(struct scanner *s, const char *filename, char *src)
+void scanner_init(struct scanner *s, const char *filename, const char *src)
 {
     s->filename = filename;
-    splice_lines(s, src);
     s->cur = src;
     s->line = 1;
     s->col = 1;
-    s->next_splice = 0;
     s->at_start = 1;
-    pass_splices(s);
+    s->spliced = 0;
+    skip_splices(s);
 }
 
 /* Report an error at the given position and stop. */
@@ -160,7 +136,25 @@ static void next_char(struct scanner *s)
         s->col++;
     }
     s->cur++;
-    pass_splices(s);
+    skip_splices(s);
+}
+
+/*
+ * The character n places after the current one, splices skipped: what
+ * s->cur[n] would be in the spliced text. s->cur itself is never at a splice,
+ * since next_char steps over them.
+ */
+static char peek_char(const struct scanner *s, int n)
+{
+    const char *p = s->cur;
+
+    while (n > 0 && *p != '\0') {
+        p++;
+        while (splice_length(p) > 0)
+            p += splice_length(p);
+        n--;
+    }
+    return *p;
 }
 
 /* Skip a comment. s->cur points at the opening slash. */
@@ -171,7 +165,7 @@ static void skip_comment(struct scanner *s)
 
     next_char(s);   /* '/' */
     next_char(s);   /* '*' */
-    while (!(s->cur[0] == '*' && s->cur[1] == '/')) {
+    while (!(*s->cur == '*' && peek_char(s, 1) == '/')) {
         if (*s->cur == '\0')
             scan_error(s, line, col, "unterminated comment");
         next_char(s);
@@ -213,9 +207,9 @@ static void skip_whitespace(struct scanner *s, struct token *t)
             next_char(s);
             break;
         case '/':
-            if (s->cur[1] == '*')
+            if (peek_char(s, 1) == '*')
                 skip_comment(s);
-            else if (s->cur[1] == '/')
+            else if (peek_char(s, 1) == '/')
                 skip_line_comment(s);
             else
                 return;
@@ -337,7 +331,7 @@ static enum token_kind scan_number(struct scanner *s)
     int bad_line = 0;
     int bad_col = 0;
 
-    if (s->cur[0] == '0' && (s->cur[1] == 'x' || s->cur[1] == 'X')) {
+    if (*s->cur == '0' && (peek_char(s, 1) == 'x' || peek_char(s, 1) == 'X')) {
         next_char(s);
         next_char(s);
         return scan_hex_number(s);
@@ -403,7 +397,7 @@ static void scan_int_suffix(struct scanner *s)
             u = 1;
         } else if (!l && (*s->cur == 'l' || *s->cur == 'L')) {
             l = 1;
-            if (s->cur[1] == s->cur[0])     /* ll or LL */
+            if (peek_char(s, 1) == *s->cur)     /* ll or LL */
                 next_char(s);
         } else {
             break;
@@ -542,6 +536,29 @@ static enum token_kind keyword_or_ident(const char *start, size_t len)
     return TOK_IDENT;
 }
 
+/*
+ * Give t, which has a splice inside, a copy of its text without the splices,
+ * so that the rest of chk sees the token as one word: long_\ and name on the
+ * next line make long_name.
+ */
+static void clean_text(struct token *t)
+{
+    char *text;
+    const char *in;
+    int len = 0;
+
+    text = alloc(t->len + 1);
+    for (in = t->start; in < t->start + t->len; ) {
+        if (splice_length(in) > 0)
+            in += splice_length(in);
+        else
+            text[len++] = *in++;
+    }
+    text[len] = '\0';
+    t->start = text;
+    t->len = len;
+}
+
 struct token next_token(struct scanner *s)
 {
     struct token t;
@@ -551,6 +568,7 @@ struct token next_token(struct scanner *s)
     t.space = 0;
     s->at_start = 0;
     skip_whitespace(s, &t);
+    s->spliced = 0;
 
     /* Remember where the token starts before consuming it. */
     t.start = s->cur;
@@ -563,8 +581,8 @@ struct token next_token(struct scanner *s)
     } else if (is_ident_start(c)) {
         while (is_ident_char(*s->cur))
             next_char(s);
-        t.kind = keyword_or_ident(t.start, s->cur - t.start);
-    } else if (is_digit(c) || (c == '.' && is_digit(s->cur[1]))) {
+        t.kind = TOK_IDENT;     /* or a keyword: that needs the clean text, below */
+    } else if (is_digit(c) || (c == '.' && is_digit(peek_char(s, 1)))) {
         t.kind = scan_number(s);
         if (t.kind == TOK_NUMBER)
             scan_int_suffix(s);
@@ -605,7 +623,7 @@ struct token next_token(struct scanner *s)
             break;
         case '.':
             /* a '.' before a digit starts a number, .5: that was scanned above */
-            if (s->cur[0] == '.' && s->cur[1] == '.') {     /* ..., but .. is two dots */
+            if (*s->cur == '.' && peek_char(s, 1) == '.') {     /* ..., but .. is two dots */
                 next_char(s);
                 next_char(s);
                 t.kind = TOK_ELLIPSIS;
@@ -687,6 +705,10 @@ struct token next_token(struct scanner *s)
     }
 
     t.len = s->cur - t.start;
+    if (s->spliced)
+        clean_text(&t);
+    if (t.kind == TOK_IDENT)
+        t.kind = keyword_or_ident(t.start, t.len);
     return t;
 }
 

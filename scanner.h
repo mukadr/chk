@@ -108,16 +108,14 @@ struct token {
 
 struct scanner {
     const char *filename;
-    const char *cur;        /* in the text, once its lines are spliced: see scanner_init */
+    const char *cur;        /* never at a splice: next_char steps over them */
     int line;               /* where cur is in the file as written */
     int col;
-    const char **splices;   /* where each backslash-newline was taken out of the text, in order */
-    int nsplices;
-    int next_splice;        /* the first of them that cur hasn't reached */
     int at_start;           /* 1 until the first token: it starts a line too */
+    int spliced;            /* 1 if a splice was stepped over in the current token */
 };
 
-void scanner_init(struct scanner *s, const char *filename, char *src);
+void scanner_init(struct scanner *s, const char *filename, const char *src);
 struct token next_token(struct scanner *s);
 const char *token_name(enum token_kind kind);
 
