@@ -470,7 +470,28 @@ Done so far:
   lhs. Matching them to the type, and what a plain item after a designated one is for, are for
   the semantic phase.
 
-The order of the rest is open.
+Sketched steps, the C89-only checks first, one each:
+
+1. `//` comments, in the scanner. They change the meaning of some C89 code: `a //* c */ b` is
+   `a / b` in C89, but `a` and a comment in C99. chk follows C99. err test: none natural; an ok
+   test with `//` at the end of a line, alone on a line, and inside a `/* */` comment.
+2. `long long`, `unsigned long long`, and the `LL` and `ULL` suffixes in either case and order:
+   two new type kinds, `TY_LLONG` and `TY_ULLONG`, and the specifier sets with two `long`s. err
+   test: `long long long x;`.
+3. Declarations mixed with statements in a block: `parse_compound_statement` reads either one at
+   each item. The block stays one list in source order. A label can't come right before a
+   declaration in C99 (it labels a statement, and a declaration is one only from C23), so
+   `out: int x;` stays an error. err test: that line.
+4. A declaration in a `for` header, `for (int i = 0; i < n; i++)`: the first part may be a
+   declaration, as a `var` list where an `expr` node or `empty` stands today, and the header opens
+   a scope that closes after the body. err test: `for (int i = 0, ; ...)`.
+5. A trailing comma after the last enumerator, `enum { A, B, }`; still at least one enumerator.
+6. A repeated qualifier, `const const int x;`: the same as one. The `duplicate 'const'` error goes,
+   and with it the semantic phase's typedef case.
+7. Hexadecimal floating constants, `0x1.8p3`, `0x.8p-1f`: a binary exponent with `p` is
+   required. err test: `0x1.8;` with no exponent.
+
+The C99 features with nothing to drop come after; their order is open.
 
 ### Semantic phase
 
