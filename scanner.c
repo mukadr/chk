@@ -94,6 +94,17 @@ static void skip_comment(struct scanner *s)
     next_char(s);   /* '/' */
 }
 
+/*
+ * Skip a // comment (C99): everything up to the end of the line. s->cur points
+ * at the first slash. The newline is left for skip_whitespace, and a comment on
+ * the last line may end at the end of the input instead.
+ */
+static void skip_line_comment(struct scanner *s)
+{
+    while (*s->cur != '\n' && *s->cur != '\0')
+        next_char(s);
+}
+
 /* Comments are whitespace too: the standard replaces each with a space. */
 static void skip_whitespace(struct scanner *s)
 {
@@ -108,9 +119,12 @@ static void skip_whitespace(struct scanner *s)
             next_char(s);
             break;
         case '/':
-            if (s->cur[1] != '*')
+            if (s->cur[1] == '*')
+                skip_comment(s);
+            else if (s->cur[1] == '/')
+                skip_line_comment(s);
+            else
                 return;
-            skip_comment(s);
             break;
         default:
             return;
