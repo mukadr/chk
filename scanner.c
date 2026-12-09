@@ -699,6 +699,9 @@ struct token next_token(struct scanner *s)
         case '^':
             t.kind = match(s, '=') ? TOK_CARET_ASSIGN : TOK_CARET;
             break;
+        case '#':
+            t.kind = TOK_HASH;
+            break;
         default:
             scan_error(s, t.line, t.col, "unexpected character '%c'", c);
         }
@@ -875,6 +878,8 @@ const char *token_name(enum token_kind kind)
         return "'&='";
     case TOK_CARET_ASSIGN:
         return "'^='";
+    case TOK_HASH:
+        return "'#'";
     case TOK_PIPE_ASSIGN:
         return "'|='";
     case TOK_SHL_ASSIGN:

@@ -93,7 +93,8 @@ enum token_kind {
     TOK_PIPE,
     TOK_CARET,
     TOK_ANDAND,
-    TOK_OROR
+    TOK_OROR,
+    TOK_HASH        /* #, which only the preprocessor reads */
 };
 
 struct token {

@@ -3,7 +3,7 @@
 #include <string.h>
 #include "ast.h"
 #include "parser.h"
-#include "scanner.h"
+#include "pp.h"
 
 /* Read the whole file into a NUL-terminated buffer. */
 static char *read_file(const char *path)
@@ -36,18 +36,19 @@ static char *read_file(const char *path)
 }
 
 /*
- * Print the tokens of a file, for chk -E: each line of tokens on a line of its
- * own, with one space between two tokens that had whitespace between them. The
- * spacing of the file is not kept, nor its blank lines and comments.
+ * Print the tokens of a file after preprocessing, for chk -E: each line of
+ * tokens on a line of its own, with one space between two tokens that had
+ * whitespace between them. The spacing of the file is not kept, nor its blank
+ * lines, comments and directives.
  */
 static void print_tokens(const char *path, const char *src)
 {
-    struct scanner s;
+    struct pp pp;
     struct token t;
     int first = 1;
 
-    scanner_init(&s, path, src);
-    for (t = next_token(&s); t.kind != TOK_EOF; t = next_token(&s)) {
+    pp_init(&pp, path, src);
+    for (t = pp_next_token(&pp); t.kind != TOK_EOF; t = pp_next_token(&pp)) {
         if (t.bol && !first)
             printf("\n");
         else if (t.space && !first)

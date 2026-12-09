@@ -3,7 +3,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include "ast.h"
-#include "scanner.h"
+#include "pp.h"
 #include "parser.h"
 
 /*
@@ -22,34 +22,42 @@ struct symbol {
 };
 
 struct parser {
-    struct scanner sc;
+    struct pp pp;       /* where the tokens come from */
     struct token tok;   /* current (lookahead) token */
     struct token prev;  /* the token consumed last */
+    struct token ahead; /* the token after tok, when peek() has read it */
+    int has_ahead;
     struct symbol *symbols;
 };
 
 static void advance(struct parser *p)
 {
     p->prev = p->tok;
-    p->tok = next_token(&p->sc);
+    if (p->has_ahead) {
+        p->tok = p->ahead;
+        p->has_ahead = 0;
+    } else {
+        p->tok = pp_next_token(&p->pp);
+    }
 }
 
 /*
- * The token after the current one, without consuming anything. The scanner is
- * a small struct, so a copy of it scans ahead while the real one stays where it
- * was. Only a label needs this second token of lookahead: see parse_statement.
+ * The token after the current one, without consuming anything: it is read
+ * and kept, and advance() takes it from there. Only a label needs this second
+ * token of lookahead: see parse_statement.
  */
 static struct token peek(struct parser *p)
 {
-    struct scanner ahead;
-
-    ahead = p->sc;
-    return next_token(&ahead);
+    if (!p->has_ahead) {
+        p->ahead = pp_next_token(&p->pp);
+        p->has_ahead = 1;
+    }
+    return p->ahead;
 }
 
 static void verror_at(struct parser *p, struct token t, const char *fmt, va_list ap)
 {
-    fprintf(stderr, "%s:%d:%d: error: ", p->sc.filename, t.line, t.col);
+    fprintf(stderr, "%s:%d:%d: error: ", p->pp.sc.filename, t.line, t.col);
     vfprintf(stderr, fmt, ap);
     fprintf(stderr, "\n");
     exit(1);
@@ -1936,7 +1944,8 @@ struct node *parse(const char *filename, const char *src)
 {
     struct parser p;
 
-    scanner_init(&p.sc, filename, src);
+    pp_init(&p.pp, filename, src);
+    p.has_ahead = 0;
     p.symbols = NULL;
     advance(&p);
     return parse_translation_unit(&p);
