@@ -180,6 +180,33 @@ static void parse_params(struct pp *pp, struct macro *m)
     }
 }
 
+/* The index of the parameter of m named by t, or -1. */
+static int param_index(struct macro *m, struct token t)
+{
+    int i;
+
+    for (i = 0; i < m->nparams; i++) {
+        if (same_text(m->params[i], t))
+            return i;
+    }
+    return -1;
+}
+
+/*
+ * In a function-like macro, each '#' in the body must be followed by a
+ * parameter, which it makes a string of (C99 6.10.3.2). In an object-like
+ * macro a '#' is an ordinary token.
+ */
+static void check_hashes(struct pp *pp, struct macro *m)
+{
+    int i;
+
+    for (i = 0; i < m->nbody; i++) {
+        if (m->body[i].kind == TOK_HASH && (i + 1 == m->nbody || param_index(m, m->body[i + 1]) < 0))
+            pp_error(pp, m->body[i], "'#' must be followed by a macro parameter");
+    }
+}
+
 /*
  * control-line:
  *     '#' 'define' identifier replacement-list new-line
@@ -207,6 +234,8 @@ static void define(struct pp *pp, struct token directive)
     }
     while (!at_line_end(pp))
         append(&m->body, &m->nbody, scan(pp));
+    if (m->is_function)
+        check_hashes(pp, m);
     old = find_macro(pp, m->name);
     if (old != NULL) {
         if (!same_definition(old, m))
@@ -430,24 +459,58 @@ static void expand_argument(struct pp *pp, struct token *toks, int n, struct tok
     pp->expanding = e->next;
 }
 
-/* The index of the parameter of m named by t, or -1. */
-static int param_index(struct macro *m, struct token t)
+/* Add the character c at the end of the text *buf of *len characters. */
+static void append_char(char **buf, size_t *len, char c)
 {
-    int i;
+    *buf = grow(*buf, *len + 1);
+    (*buf)[(*len)++] = c;
+}
 
-    for (i = 0; i < m->nparams; i++) {
-        if (same_text(m->params[i], t))
-            return i;
+/*
+ * The '#' operator (C99 6.10.3.2): a string literal that spells the n tokens
+ * of an argument as written, not expanded. Whitespace between two of them
+ * becomes one space, and whitespace around them is dropped. Inside a string
+ * or character constant, a '"' or a '\' gets a '\' before it, so that the
+ * literal spells it: the argument "a\n" becomes "\"a\\n\"". The token
+ * takes the flags of the '#'.
+ */
+static struct token stringify(struct token hash, struct token *toks, int n)
+{
+    struct token t;
+    char *buf = NULL;
+    size_t len = 0;
+    int i, j, quoted;
+    char c;
+
+    append_char(&buf, &len, '"');
+    for (i = 0; i < n; i++) {
+        if (i > 0 && toks[i].space)
+            append_char(&buf, &len, ' ');
+        quoted = toks[i].kind == TOK_STRING || toks[i].kind == TOK_CHARCONST;
+        for (j = 0; j < toks[i].len; j++) {
+            c = toks[i].start[j];
+            if (quoted && (c == '"' || c == '\\'))
+                append_char(&buf, &len, '\\');
+            append_char(&buf, &len, c);
+        }
     }
-    return -1;
+    append_char(&buf, &len, '"');
+    t = hash;
+    t.kind = TOK_STRING;
+    t.start = buf;
+    t.len = (int)len;
+    t.noexpand = 0;
+    return t;
 }
 
 /*
  * Expand m, whose name is the token name, and whose arguments are a (NULL for
  * an object-like macro): its body is read next, with each parameter replaced
- * by its argument, expanded. Each argument is expanded once, when its
- * parameter is first met: an unused one isn't expanded at all. The tokens are placed where the name was, so an
- * error in them points at the use of the macro. The first takes the name's
+ * by its argument, expanded, and each '#' and the parameter after it replaced
+ * by a string of the argument, not expanded. Each argument is expanded once,
+ * when its parameter is first met outside a '#': one that isn't, isn't
+ * expanded at all. The tokens are placed where the name was, so an error in
+ * them points at the use of the macro. The first takes the name's
  * flags, so -E prints the expansion where the name was, and an argument takes
  * its parameter's space. An empty expansion hands the name's flags to
  * whichever token comes next.
@@ -466,6 +529,11 @@ static void expand(struct pp *pp, struct macro *m, struct token name, struct arg
             nexpanded[p] = -1;
     }
     for (i = 0; i < m->nbody; i++) {
+        if (a != NULL && m->body[i].kind == TOK_HASH) {
+            p = param_index(m, m->body[++i]);   /* there is one: see check_hashes */
+            append(&toks, &ntoks, stringify(m->body[i - 1], a->toks[p], a->ntoks[p]));
+            continue;
+        }
         p = a != NULL ? param_index(m, m->body[i]) : -1;
         if (p < 0) {
             append(&toks, &ntoks, m->body[i]);

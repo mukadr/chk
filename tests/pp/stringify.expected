@@ -1,0 +1,11 @@
+char *a = "hello";
+char *b = "a + b";
+char *c = "a+b";
+char *d = "";
+char *e = "ONE";
+char *f = "1";
+char *g = "\"a\\n\"";
+char *h = "'\"'";
+char *i = "f(x, y)";
+char *j = 1 "ONE";
+int k = # 2;
