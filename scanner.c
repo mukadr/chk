@@ -110,14 +110,22 @@ void scanner_init(struct scanner *s, const char *filename, const char *src)
     s->col = 1;
     s->at_start = 1;
     s->spliced = 0;
+    s->origin = NULL;
     skip_splices(s);
 }
 
-/* Report an error at the given position and stop. */
+/*
+ * Report an error at the given position and stop. A position in text that the
+ * preprocessor made is in no file: the error is reported at s->origin instead.
+ */
 static void scan_error(struct scanner *s, int line, int col, const char *fmt, ...)
 {
     va_list ap;
 
+    if (s->origin != NULL) {
+        line = s->origin->line;
+        col = s->origin->col;
+    }
     fprintf(stderr, "%s:%d:%d: error: ", s->filename, line, col);
     va_start(ap, fmt);
     vfprintf(stderr, fmt, ap);
@@ -701,7 +709,7 @@ struct token next_token(struct scanner *s)
             t.kind = match(s, '=') ? TOK_CARET_ASSIGN : TOK_CARET;
             break;
         case '#':
-            t.kind = TOK_HASH;
+            t.kind = match(s, '#') ? TOK_HASHHASH : TOK_HASH;
             break;
         default:
             scan_error(s, t.line, t.col, "unexpected character '%c'", c);
@@ -881,6 +889,8 @@ const char *token_name(enum token_kind kind)
         return "'^='";
     case TOK_HASH:
         return "'#'";
+    case TOK_HASHHASH:
+        return "'##'";
     case TOK_PIPE_ASSIGN:
         return "'|='";
     case TOK_SHL_ASSIGN:

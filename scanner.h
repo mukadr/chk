@@ -94,7 +94,8 @@ enum token_kind {
     TOK_CARET,
     TOK_ANDAND,
     TOK_OROR,
-    TOK_HASH        /* #, which only the preprocessor reads */
+    TOK_HASH,       /* # and ##, which only the preprocessor reads */
+    TOK_HASHHASH
 };
 
 struct token {
@@ -115,6 +116,7 @@ struct scanner {
     int col;
     int at_start;           /* 1 until the first token: it starts a line too */
     int spliced;            /* 1 if a splice was stepped over in the current token */
+    const struct token *origin;     /* where to report errors in text that is in no file, or NULL */
 };
 
 void scanner_init(struct scanner *s, const char *filename, const char *src);

@@ -193,16 +193,20 @@ static int param_index(struct macro *m, struct token t)
 }
 
 /*
- * In a function-like macro, each '#' in the body must be followed by a
- * parameter, which it makes a string of (C99 6.10.3.2). In an object-like
- * macro a '#' is an ordinary token.
+ * Check the operators in the body of m. A '##' joins the tokens on its two
+ * sides, so it can't be at either end (C99 6.10.3.3). In a function-like
+ * macro, each '#' must be followed by a parameter, which it makes a string of
+ * (C99 6.10.3.2); in an object-like macro a '#' is an ordinary token.
  */
-static void check_hashes(struct pp *pp, struct macro *m)
+static void check_operators(struct pp *pp, struct macro *m)
 {
     int i;
 
     for (i = 0; i < m->nbody; i++) {
-        if (m->body[i].kind == TOK_HASH && (i + 1 == m->nbody || param_index(m, m->body[i + 1]) < 0))
+        if (m->body[i].kind == TOK_HASHHASH && (i == 0 || i + 1 == m->nbody))
+            pp_error(pp, m->body[i], "'##' can't be at either end of a macro body");
+        if (m->is_function && m->body[i].kind == TOK_HASH &&
+            (i + 1 == m->nbody || param_index(m, m->body[i + 1]) < 0))
             pp_error(pp, m->body[i], "'#' must be followed by a macro parameter");
     }
 }
@@ -234,8 +238,7 @@ static void define(struct pp *pp, struct token directive)
     }
     while (!at_line_end(pp))
         append(&m->body, &m->nbody, scan(pp));
-    if (m->is_function)
-        check_hashes(pp, m);
+    check_operators(pp, m);
     old = find_macro(pp, m->name);
     if (old != NULL) {
         if (!same_definition(old, m))
@@ -504,23 +507,64 @@ static struct token stringify(struct token hash, struct token *toks, int n)
 }
 
 /*
+ * The '##' operator (C99 6.10.3.3): one token spelled by the text of left and
+ * then right, which is scanned again, so that un ## signed is a keyword. It
+ * must be exactly one token: + ## + is, + ## - isn't. The token takes the
+ * flags of left. An error is reported at name, the use of the macro.
+ */
+static struct token paste(struct pp *pp, struct token name, struct token left, struct token right)
+{
+    struct scanner sc;
+    struct token t;
+    char *text;
+    int len = left.len + right.len;
+
+    text = grow(NULL, len + 1);
+    memcpy(text, left.start, left.len);
+    memcpy(text + left.len, right.start, right.len);
+    text[len] = '\0';
+    scanner_init(&sc, pp->sc.filename, text);
+    sc.origin = &name;
+    t.len = 0;
+    if (left.kind != TOK_SLASH || right.start[0] != '*')    /* not the start of a comment */
+        t = next_token(&sc);
+    if (t.len != len)
+        pp_error(pp, name, "pasting '%.*s' and '%.*s' doesn't make a valid token", left.len, left.start,
+            right.len, right.start);
+    t.bol = left.bol;
+    t.space = left.space;
+    return t;
+}
+
+/*
  * Expand m, whose name is the token name, and whose arguments are a (NULL for
- * an object-like macro): its body is read next, with each parameter replaced
- * by its argument, expanded, and each '#' and the parameter after it replaced
- * by a string of the argument, not expanded. Each argument is expanded once,
- * when its parameter is first met outside a '#': one that isn't, isn't
- * expanded at all. The tokens are placed where the name was, so an error in
- * them points at the use of the macro. The first takes the name's
- * flags, so -E prints the expansion where the name was, and an argument takes
- * its parameter's space. An empty expansion hands the name's flags to
- * whichever token comes next.
+ * an object-like macro): its body is read next, with the operators carried
+ * out and each parameter replaced by its argument. The argument is expanded
+ * first, but not next to a '#' or a '##', which take it as written. It is
+ * expanded once, when first needed, so maybe not at all.
+ *
+ * A '##' joins the last token on its left to the first on its right. An empty
+ * argument next to it leaves the other side as it is, and x a ## b must not
+ * join x to b when a is empty: start is where the left side begins in toks,
+ * so there is something to join only if toks has grown since. Only a '##' in
+ * the body is an operator: one that comes from an argument, or that # ## #
+ * makes, is an ordinary token.
+ *
+ * The tokens are placed where the name was, so an error in them points at the
+ * use of the macro. The first takes the name's flags, so -E prints the
+ * expansion where the name was, and an argument takes its parameter's space.
+ * An empty expansion hands the name's flags to whichever token comes next.
  */
 static void expand(struct pp *pp, struct macro *m, struct token name, struct args *a)
 {
-    struct token *toks = NULL, *t;
+    struct token *toks = NULL;
     struct token **expanded = NULL;     /* each argument once expanded */
     int *nexpanded = NULL;              /* its length, or -1 until then */
-    int ntoks = 0, i, j, p;
+    struct token one, *part;            /* what the current body token is replaced by */
+    int npart;
+    int start = 0;
+    int space = 0;                      /* the space before what starts there */
+    int ntoks = 0, i, j, p, pasting;
 
     if (a != NULL && a->n > 0) {
         expanded = grow(NULL, a->n * sizeof(*expanded));
@@ -529,24 +573,39 @@ static void expand(struct pp *pp, struct macro *m, struct token name, struct arg
             nexpanded[p] = -1;
     }
     for (i = 0; i < m->nbody; i++) {
-        if (a != NULL && m->body[i].kind == TOK_HASH) {
-            p = param_index(m, m->body[++i]);   /* there is one: see check_hashes */
-            append(&toks, &ntoks, stringify(m->body[i - 1], a->toks[p], a->ntoks[p]));
-            continue;
+        pasting = m->body[i].kind == TOK_HASHHASH;
+        if (pasting) {
+            i++;    /* to its right side: there is one, see check_operators */
+        } else {
+            start = ntoks;
+            space = m->body[i].space;
         }
         p = a != NULL ? param_index(m, m->body[i]) : -1;
-        if (p < 0) {
-            append(&toks, &ntoks, m->body[i]);
-            continue;
+        part = &one;
+        npart = 1;
+        if (a != NULL && m->body[i].kind == TOK_HASH) {
+            p = param_index(m, m->body[++i]);   /* there is one: see check_operators */
+            one = stringify(m->body[i - 1], a->toks[p], a->ntoks[p]);
+        } else if (p < 0) {
+            one = m->body[i];
+        } else if (pasting || (i + 1 < m->nbody && m->body[i + 1].kind == TOK_HASHHASH)) {
+            part = a->toks[p];
+            npart = a->ntoks[p];
+        } else {
+            if (nexpanded[p] < 0)
+                expand_argument(pp, a->toks[p], a->ntoks[p], &expanded[p], &nexpanded[p]);
+            part = expanded[p];
+            npart = nexpanded[p];
         }
-        if (nexpanded[p] < 0)
-            expand_argument(pp, a->toks[p], a->ntoks[p], &expanded[p], &nexpanded[p]);
-        for (j = 0; j < nexpanded[p]; j++) {
-            append(&toks, &ntoks, expanded[p][j]);
-            t = &toks[ntoks - 1];
+        for (j = 0; j < npart; j++) {
+            if (j == 0 && pasting && ntoks > start) {
+                toks[ntoks - 1] = paste(pp, name, toks[ntoks - 1], part[j]);
+                continue;
+            }
+            append(&toks, &ntoks, part[j]);
             if (j == 0) {
-                t->bol = 0;
-                t->space = m->body[i].space;
+                toks[ntoks - 1].bol = 0;
+                toks[ntoks - 1].space = space;
             }
         }
     }
