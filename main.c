@@ -1,3 +1,4 @@
+#include <errno.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -17,9 +18,17 @@ static char *read_file(const char *path)
         perror(path);
         exit(1);
     }
+
     fseek(fp, 0, SEEK_END);
+
     size = ftell(fp);
+    if (size < 0) {
+        fprintf(stderr, "chk: ftell: %s\n", strerror(errno));
+        exit(1);
+    }
+
     fseek(fp, 0, SEEK_SET);
+
 
     buf = malloc(size + 1);
     if (buf == NULL) {
