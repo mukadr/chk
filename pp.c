@@ -9,6 +9,8 @@ void pp_init(struct pp *pp, const char *filename, const char *src)
 {
     scanner_init(&pp->sc, filename, src);
     pp->macros = NULL;
+    pp->ifs = NULL;
+    pp->nifs = 0;
     pp->expanding = NULL;
     pp->has_peeked = 0;
     pp->pending_bol = 0;
@@ -259,6 +261,20 @@ static void define(struct pp *pp, struct token directive)
     pp->macros = m;
 }
 
+/* The macro name after #undef, #ifdef or #ifndef, which must be the last thing on the line. */
+static struct token last_macro_name(struct pp *pp, struct token directive)
+{
+    struct token name, extra;
+
+    name = macro_name(pp, directive);
+    if (!at_line_end(&pp->sc)) {
+        extra = next_token(&pp->sc);
+        pp_error(pp, extra, "extra tokens after '#%.*s %.*s'", directive.len, directive.start, name.len,
+            name.start);
+    }
+    return name;
+}
+
 /*
  * control-line:
  *     '#' 'undef' identifier new-line
@@ -267,14 +283,10 @@ static void define(struct pp *pp, struct token directive)
  */
 static void undef(struct pp *pp, struct token directive)
 {
-    struct token name, extra;
+    struct token name;
     struct macro **link;
 
-    name = macro_name(pp, directive);
-    if (!at_line_end(&pp->sc)) {
-        extra = next_token(&pp->sc);
-        pp_error(pp, extra, "extra tokens after '#undef %.*s'", name.len, name.start);
-    }
+    name = last_macro_name(pp, directive);
     for (link = &pp->macros; *link != NULL; link = &(*link)->next) {
         if (same_text((*link)->name, name)) {
             *link = (*link)->next;
@@ -284,10 +296,73 @@ static void undef(struct pp *pp, struct token directive)
 }
 
 /*
+ * endif-line:
+ *     '#' 'endif' new-line
+ *
+ * Closes the innermost #ifdef or #ifndef.
+ */
+static void endif(struct pp *pp, struct token directive)
+{
+    if (pp->nifs == 0)
+        pp_error(pp, directive, "'#endif' without '#if'");
+    if (!at_line_end(&pp->sc))
+        pp_error(pp, next_token(&pp->sc), "extra tokens after '#endif'");
+    pp->nifs--;
+}
+
+/*
+ * Skip a group that is left out, up to and including its #endif. Directives
+ * in it are not carried out, only recognized by name, to pair each #endif
+ * with its #if (C99 6.10.1). If the file ends first, the #if is still open,
+ * which unexpanded_token reports.
+ */
+static void skip_group(struct pp *pp)
+{
+    struct token name;
+    int depth = 0;      /* the #ifs opened in the group and not closed yet */
+
+    while (skip_to_directive(&pp->sc)) {
+        name = next_token(&pp->sc);
+        if (is_word(name, "if") || is_word(name, "ifdef") || is_word(name, "ifndef")) {
+            depth++;
+        } else if (is_word(name, "endif")) {
+            if (depth == 0) {
+                endif(pp, name);
+                return;
+            }
+            depth--;
+        }
+    }
+}
+
+/*
+ * if-section:
+ *     '#' 'ifdef' identifier new-line group? endif-line
+ *     '#' 'ifndef' identifier new-line group? endif-line
+ *
+ * The group is kept if the identifier is a macro's name, or for #ifndef if it
+ * isn't. A group that is kept needs nothing more: it is read like any other
+ * text, until its #endif comes.
+ */
+static void ifdef(struct pp *pp, struct token directive, int want_defined)
+{
+    struct token name;
+
+    name = last_macro_name(pp, directive);
+    append(&pp->ifs, &pp->nifs, directive);
+    if ((find_macro(pp, name) != NULL) != want_defined)
+        skip_group(pp);
+}
+
+/*
  * control-line:
  *     '#' new-line
  *     '#' 'define' ...
  *     '#' 'undef' ...
+ *
+ * if-section:
+ *     '#' 'ifdef' ...
+ *     '#' 'ifndef' ...
  *
  * A directive is a line that starts with a '#' (C99 6.10). The '#' has been
  * read. A '#' alone on its line is the null directive, which does nothing.
@@ -304,6 +379,12 @@ static void directive(struct pp *pp)
         define(pp, name);
     else if (is_word(name, "undef"))
         undef(pp, name);
+    else if (is_word(name, "ifdef"))
+        ifdef(pp, name, 1);
+    else if (is_word(name, "ifndef"))
+        ifdef(pp, name, 0);
+    else if (is_word(name, "endif"))
+        endif(pp, name);
     else
         pp_error(pp, name, "invalid preprocessing directive '#%.*s'", name.len, name.start);
 }
@@ -380,6 +461,10 @@ static struct token unexpanded_token(struct pp *pp)
         if (e != NULL)
             return e->toks[e->pos++];
         t = next_token(&pp->sc);
+        if (t.kind == TOK_EOF && pp->nifs > 0) {
+            t = pp->ifs[pp->nifs - 1];
+            pp_error(pp, t, "'#%.*s' without '#endif'", t.len, t.start);
+        }
         if (t.kind != TOK_HASH || !t.bol) {
             reject_va_args(pp, t);
             return t;

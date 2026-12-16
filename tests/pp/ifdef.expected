@@ -1,0 +1,8 @@
+int a;
+int c;
+int g = HIDDEN;
+int h;
+int i = 1
++ 3;
+int j;
+int k;

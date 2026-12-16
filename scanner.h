@@ -122,6 +122,7 @@ struct scanner {
 void scanner_init(struct scanner *s, const char *filename, const char *src);
 struct token next_token(struct scanner *s);
 int at_line_end(const struct scanner *s);
+int skip_to_directive(struct scanner *s);
 const char *token_name(enum token_kind kind);
 
 #endif

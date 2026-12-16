@@ -39,6 +39,8 @@ struct expansion {
 struct pp {
     struct scanner sc;
     struct macro *macros;   /* the macros defined so far, newest first */
+    struct token *ifs;      /* the #ifdef and #ifndef still without their #endif, innermost last */
+    int nifs;
     struct expansion *expanding;    /* the innermost expansion in progress, or NULL */
     struct token peeked;    /* a token read to look for a '(' and put back */
     int has_peeked;

@@ -582,6 +582,47 @@ static void clean_text(struct token *t)
     t->len = len;
 }
 
+/*
+ * Skip text that the preprocessor leaves out, up to the name of the next
+ * directive: the 'endif' of #endif. Returns 0 if the file ends first. A '#'
+ * with no name after it on its line is skipped too.
+ *
+ * The text needn't be C, so no tokens are made of it and nothing in it is an
+ * error: don't and 08 are fine. Only comments and quotes matter. A '#' inside a
+ * comment starts no directive, and a comment doesn't start inside quotes. A
+ * quote with no other to close it, as in don't, ends with its line.
+ */
+int skip_to_directive(struct scanner *s)
+{
+    struct token t;
+    char c;
+
+    t.bol = 0;
+    for (;;) {
+        skip_whitespace(s, &t);
+        c = *s->cur;
+        if (c == '\0')
+            return 0;
+        next_char(s);
+        if (c == '#' && t.bol) {
+            t.bol = 0;
+            skip_whitespace(s, &t);
+            if (!t.bol && is_ident_start(*s->cur))
+                return 1;
+            continue;   /* t.bol stays: after a '#' alone, a new line has started */
+        }
+        t.bol = 0;
+        if (c == '"' || c == '\'') {
+            while (*s->cur != c && *s->cur != '\n' && *s->cur != '\0') {
+                if (*s->cur == '\\' && peek_char(s, 1) != '\0')
+                    next_char(s);   /* so that \" doesn't close the quotes */
+                next_char(s);
+            }
+            match(s, c);
+        }
+    }
+}
+
 struct token next_token(struct scanner *s)
 {
     struct token t;
