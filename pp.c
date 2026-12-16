@@ -385,6 +385,17 @@ static void ifdef(struct pp *pp, struct token directive, int want_defined)
         skip_group(pp);
 }
 
+/*
+ * A value in an #if. C99 computes there in its widest types, intmax_t and
+ * uintmax_t; chk is C89, so in long and unsigned long. Both are kept as unsigned
+ * long, whose arithmetic wraps around where that of long could overflow: if
+ * is_unsigned is 0, the value is the long with the same bits.
+ */
+struct value {
+    unsigned long bits;
+    int is_unsigned;
+};
+
 /* The expression of an #if, its macros expanded, while it is evaluated. */
 struct if_expr {
     struct pp *pp;
@@ -412,19 +423,46 @@ static int if_accept(struct if_expr *e, enum token_kind kind)
     return 1;
 }
 
-/* The value of the integer constant t: decimal, octal or hex. Its suffix doesn't change it. */
-static unsigned long integer_value(struct pp *pp, struct token t)
+static struct value new_value(unsigned long bits, int is_unsigned)
 {
-    unsigned long value;
+    struct value v;
 
-    errno = 0;
-    value = strtoul(t.start, NULL, 0);
-    if (errno == ERANGE)
-        pp_error(pp, t, "integer constant '%.*s' is too large", t.len, t.start);
-    return value;
+    v.bits = bits;
+    v.is_unsigned = is_unsigned;
+    return v;
 }
 
-static unsigned long eval_conditional(struct if_expr *e);
+/*
+ * The result, with the given bits, of an operator that converts its operands
+ * a and b to a common type: unsigned if either of them is.
+ */
+static struct value common_value(struct value a, struct value b, unsigned long bits)
+{
+    return new_value(bits, a.is_unsigned || b.is_unsigned);
+}
+
+static int is_negative(struct value v)
+{
+    return !v.is_unsigned && (long)v.bits < 0;
+}
+
+/*
+ * The value of the integer constant t: decimal, octal or hex. It is unsigned
+ * if it has a u suffix, or if it is too large for a long.
+ */
+static struct value integer_value(struct pp *pp, struct token t)
+{
+    unsigned long bits;
+
+    errno = 0;
+    bits = strtoul(t.start, NULL, 0);
+    if (errno == ERANGE)
+        pp_error(pp, t, "integer constant '%.*s' is too large", t.len, t.start);
+    return new_value(bits, bits > LONG_MAX || memchr(t.start, 'u', t.len) != NULL ||
+        memchr(t.start, 'U', t.len) != NULL);
+}
+
+static struct value eval_conditional(struct if_expr *e);
 
 /*
  * primary-expression:
@@ -435,10 +473,10 @@ static unsigned long eval_conditional(struct if_expr *e);
  * An identifier here is no macro, or it would have been expanded: it counts as
  * 0, and so does a keyword (C99 6.10.1).
  */
-static unsigned long eval_primary(struct if_expr *e)
+static struct value eval_primary(struct if_expr *e)
 {
     struct token t = e->toks[e->pos];
-    unsigned long value = 0;
+    struct value value = new_value(0, 0);
 
     if (t.kind == TOK_FLOATCONST)
         pp_error(e->pp, t, "floating constant '%.*s' in '#if'", t.len, t.start);
@@ -461,26 +499,28 @@ static unsigned long eval_primary(struct if_expr *e)
  *     ('+' | '-' | '~' | '!') unary-expression
  *     primary-expression
  *
- * Values are kept as unsigned long, and stand for the long with the same bits:
- * unsigned arithmetic wraps around where signed arithmetic could overflow. Only
- * the operators that give other bits for signed operands convert them to long:
- * '/', '%', '>>' and the relational ones.
+ * The result has the type of the operand, but for '!', whose 0 or 1 is signed.
  */
-static unsigned long eval_unary(struct if_expr *e)
+static struct value eval_unary(struct if_expr *e)
 {
+    struct value value;
+
     switch (e->toks[e->pos].kind) {
     case TOK_PLUS:
         e->pos++;
         return eval_unary(e);
     case TOK_MINUS:
         e->pos++;
-        return 0 - eval_unary(e);
+        value = eval_unary(e);
+        return new_value(0 - value.bits, value.is_unsigned);
     case TOK_TILDE:
         e->pos++;
-        return ~eval_unary(e);
+        value = eval_unary(e);
+        return new_value(~value.bits, value.is_unsigned);
     case TOK_BANG:
         e->pos++;
-        return !eval_unary(e);
+        value = eval_unary(e);
+        return new_value(!value.bits, 0);
     default:
         return eval_primary(e);
     }
@@ -488,36 +528,44 @@ static unsigned long eval_unary(struct if_expr *e)
 
 /*
  * left / right or left % right, as op says. Dividing the smallest long by -1
- * overflows, so a division by -1 is done as a negation, which wraps around.
- * Dividing by 0 is an error only where it is evaluated; elsewhere the value is
- * never used.
+ * overflows, so a signed division by -1 is done as a negation, which wraps
+ * around. Dividing by 0 is an error only where it is evaluated; elsewhere the
+ * value is never used, but its type may be.
  */
-static unsigned long divide(struct if_expr *e, struct token op, unsigned long left, unsigned long right)
+static struct value divide(struct if_expr *e, struct token op, struct value left, struct value right)
 {
-    if (right == 0) {
+    unsigned long a = left.bits, b = right.bits;
+    int quotient = op.kind == TOK_SLASH;
+
+    if (b == 0) {
         if (!e->unevaluated)
             pp_error(e->pp, op, "division by zero in '#if'");
-        return 0;
+        return common_value(left, right, 0);
     }
-    if (op.kind == TOK_SLASH)
-        return (long)right == -1 ? 0 - left : (unsigned long)((long)left / (long)right);
-    return (long)right == -1 ? 0 : (unsigned long)((long)left % (long)right);
+    if (left.is_unsigned || right.is_unsigned)
+        return new_value(quotient ? a / b : a % b, 1);
+    if ((long)b == -1)
+        return new_value(quotient ? 0 - a : 0, 0);
+    return new_value(quotient ? (long)a / (long)b : (long)a % (long)b, 0);
 }
 
 /*
  * multiplicative-expression:
  *     unary-expression (('*' | '/' | '%') unary-expression)*
  */
-static unsigned long eval_multiplicative(struct if_expr *e)
+static struct value eval_multiplicative(struct if_expr *e)
 {
-    unsigned long value, right;
+    struct value value, right;
     struct token op;
 
     value = eval_unary(e);
     while (if_accept(e, TOK_STAR) || if_accept(e, TOK_SLASH) || if_accept(e, TOK_PERCENT)) {
         op = e->toks[e->pos - 1];
         right = eval_unary(e);
-        value = op.kind == TOK_STAR ? value * right : divide(e, op, value, right);
+        if (op.kind == TOK_STAR)
+            value = common_value(value, right, value.bits * right.bits);
+        else
+            value = divide(e, op, value, right);
     }
     return value;
 }
@@ -526,47 +574,47 @@ static unsigned long eval_multiplicative(struct if_expr *e)
  * additive-expression:
  *     multiplicative-expression (('+' | '-') multiplicative-expression)*
  */
-static unsigned long eval_additive(struct if_expr *e)
+static struct value eval_additive(struct if_expr *e)
 {
-    unsigned long value;
+    struct value value, right;
+    struct token op;
 
     value = eval_multiplicative(e);
-    for (;;) {
-        if (if_accept(e, TOK_PLUS))
-            value += eval_multiplicative(e);
-        else if (if_accept(e, TOK_MINUS))
-            value -= eval_multiplicative(e);
-        else
-            return value;
+    while (if_accept(e, TOK_PLUS) || if_accept(e, TOK_MINUS)) {
+        op = e->toks[e->pos - 1];
+        right = eval_multiplicative(e);
+        value = common_value(value, right,
+            op.kind == TOK_PLUS ? value.bits + right.bits : value.bits - right.bits);
     }
+    return value;
 }
 
 /*
- * left << n or left >> n, as op says. C doesn't define a shift by a negative
- * count, which is a huge n here, or by all the bits or more: every bit is
- * shifted out. A '>>' of a negative number shifts in copies of its sign bit,
- * which C leaves to the implementation, so it is done on the inverted bits.
+ * left << right or left >> right, as op says. The result has the type of left.
+ * C doesn't define a shift by a negative count, whose bits make a huge one, or
+ * by all the bits or more: every bit is shifted out. A '>>' of a negative number
+ * shifts in copies of its sign bit, which C leaves to the implementation, so it
+ * is done on the inverted bits.
  */
-static unsigned long shift(struct token op, unsigned long left, unsigned long n)
+static struct value shift(struct token op, struct value left, struct value right)
 {
-    int negative = op.kind == TOK_SHR && (long)left < 0;
+    int invert = op.kind == TOK_SHR && is_negative(left);
+    unsigned long bits = invert ? ~left.bits : left.bits;
 
-    if (negative)
-        left = ~left;
-    if (n >= sizeof(left) * CHAR_BIT)
-        left = 0;
+    if (right.bits >= sizeof(bits) * CHAR_BIT)
+        bits = 0;
     else
-        left = op.kind == TOK_SHL ? left << n : left >> n;
-    return negative ? ~left : left;
+        bits = op.kind == TOK_SHL ? bits << right.bits : bits >> right.bits;
+    return new_value(invert ? ~bits : bits, left.is_unsigned);
 }
 
 /*
  * shift-expression:
  *     additive-expression (('<<' | '>>') additive-expression)*
  */
-static unsigned long eval_shift(struct if_expr *e)
+static struct value eval_shift(struct if_expr *e)
 {
-    unsigned long value;
+    struct value value;
     struct token op;
 
     value = eval_additive(e);
@@ -577,24 +625,34 @@ static unsigned long eval_shift(struct if_expr *e)
     return value;
 }
 
+/* Is a less than b? If either is unsigned, both are compared as such: -1 is the largest value there. */
+static int is_less(struct value a, struct value b)
+{
+    if (a.is_unsigned || b.is_unsigned)
+        return a.bits < b.bits;
+    return (long)a.bits < (long)b.bits;
+}
+
 /*
  * relational-expression:
  *     shift-expression (('<' | '>' | '<=' | '>=') shift-expression)*
+ *
+ * The result, like that of the operators below that give 0 or 1, is signed.
  */
-static unsigned long eval_relational(struct if_expr *e)
+static struct value eval_relational(struct if_expr *e)
 {
-    unsigned long value;
+    struct value value;
 
     value = eval_shift(e);
     for (;;) {
         if (if_accept(e, TOK_LT))
-            value = (long)value < (long)eval_shift(e);
+            value = new_value(is_less(value, eval_shift(e)), 0);
         else if (if_accept(e, TOK_GT))
-            value = (long)value > (long)eval_shift(e);
+            value = new_value(is_less(eval_shift(e), value), 0);
         else if (if_accept(e, TOK_LE))
-            value = (long)value <= (long)eval_shift(e);
+            value = new_value(!is_less(eval_shift(e), value), 0);
         else if (if_accept(e, TOK_GE))
-            value = (long)value >= (long)eval_shift(e);
+            value = new_value(!is_less(value, eval_shift(e)), 0);
         else
             return value;
     }
@@ -604,16 +662,16 @@ static unsigned long eval_relational(struct if_expr *e)
  * equality-expression:
  *     relational-expression (('==' | '!=') relational-expression)*
  */
-static unsigned long eval_equality(struct if_expr *e)
+static struct value eval_equality(struct if_expr *e)
 {
-    unsigned long value;
+    struct value value;
 
     value = eval_relational(e);
     for (;;) {
         if (if_accept(e, TOK_EQ))
-            value = value == eval_relational(e);
+            value = new_value(value.bits == eval_relational(e).bits, 0);
         else if (if_accept(e, TOK_NE))
-            value = value != eval_relational(e);
+            value = new_value(value.bits != eval_relational(e).bits, 0);
         else
             return value;
     }
@@ -623,13 +681,15 @@ static unsigned long eval_equality(struct if_expr *e)
  * and-expression:
  *     equality-expression ('&' equality-expression)*
  */
-static unsigned long eval_and(struct if_expr *e)
+static struct value eval_and(struct if_expr *e)
 {
-    unsigned long value;
+    struct value value, right;
 
     value = eval_equality(e);
-    while (if_accept(e, TOK_AMP))
-        value &= eval_equality(e);
+    while (if_accept(e, TOK_AMP)) {
+        right = eval_equality(e);
+        value = common_value(value, right, value.bits & right.bits);
+    }
     return value;
 }
 
@@ -637,13 +697,15 @@ static unsigned long eval_and(struct if_expr *e)
  * exclusive-or-expression:
  *     and-expression ('^' and-expression)*
  */
-static unsigned long eval_exclusive_or(struct if_expr *e)
+static struct value eval_exclusive_or(struct if_expr *e)
 {
-    unsigned long value;
+    struct value value, right;
 
     value = eval_and(e);
-    while (if_accept(e, TOK_CARET))
-        value ^= eval_and(e);
+    while (if_accept(e, TOK_CARET)) {
+        right = eval_and(e);
+        value = common_value(value, right, value.bits ^ right.bits);
+    }
     return value;
 }
 
@@ -651,13 +713,15 @@ static unsigned long eval_exclusive_or(struct if_expr *e)
  * inclusive-or-expression:
  *     exclusive-or-expression ('|' exclusive-or-expression)*
  */
-static unsigned long eval_inclusive_or(struct if_expr *e)
+static struct value eval_inclusive_or(struct if_expr *e)
 {
-    unsigned long value;
+    struct value value, right;
 
     value = eval_exclusive_or(e);
-    while (if_accept(e, TOK_PIPE))
-        value |= eval_exclusive_or(e);
+    while (if_accept(e, TOK_PIPE)) {
+        right = eval_exclusive_or(e);
+        value = common_value(value, right, value.bits | right.bits);
+    }
     return value;
 }
 
@@ -668,18 +732,18 @@ static unsigned long eval_inclusive_or(struct if_expr *e)
  * Once the left side is 0, so is the result, and the right side is not
  * evaluated: 0 && 1 / 0 is fine. It must still be an expression.
  */
-static unsigned long eval_logical_and(struct if_expr *e)
+static struct value eval_logical_and(struct if_expr *e)
 {
-    unsigned long value, right;
+    struct value value, right;
     int decided;
 
     value = eval_inclusive_or(e);
     while (if_accept(e, TOK_ANDAND)) {
-        decided = value == 0;
+        decided = value.bits == 0;
         e->unevaluated += decided;
         right = eval_inclusive_or(e);
         e->unevaluated -= decided;
-        value = value && right;
+        value = new_value(value.bits && right.bits, 0);
     }
     return value;
 }
@@ -690,18 +754,18 @@ static unsigned long eval_logical_and(struct if_expr *e)
  *
  * As for '&&', but it is a left side other than 0 that decides.
  */
-static unsigned long eval_logical_or(struct if_expr *e)
+static struct value eval_logical_or(struct if_expr *e)
 {
-    unsigned long value, right;
+    struct value value, right;
     int decided;
 
     value = eval_logical_and(e);
     while (if_accept(e, TOK_OROR)) {
-        decided = value != 0;
+        decided = value.bits != 0;
         e->unevaluated += decided;
         right = eval_logical_and(e);
         e->unevaluated -= decided;
-        value = value || right;
+        value = new_value(value.bits || right.bits, 0);
     }
     return value;
 }
@@ -710,26 +774,29 @@ static unsigned long eval_logical_or(struct if_expr *e)
  * conditional-expression:
  *     logical-or-expression ('?' conditional-expression ':' conditional-expression)?
  *
- * Only the operand that is chosen is evaluated. C has any expression between
- * the '?' and the ':', but all that adds is assignment and the comma, which a
+ * Only the operand that is chosen is evaluated, but the type of the result
+ * depends on both: (1 ? -1 : 0u) is unsigned. C has any expression between the
+ * '?' and the ':', but all that adds is assignment and the comma, which a
  * constant expression can't have.
  */
-static unsigned long eval_conditional(struct if_expr *e)
+static struct value eval_conditional(struct if_expr *e)
 {
-    unsigned long cond, yes, no;
+    struct value cond, yes, no;
+    int chosen;
 
     cond = eval_logical_or(e);
     if (!if_accept(e, TOK_QUESTION))
         return cond;
-    e->unevaluated += !cond;
+    chosen = cond.bits != 0;
+    e->unevaluated += !chosen;
     yes = eval_conditional(e);
-    e->unevaluated -= !cond;
+    e->unevaluated -= !chosen;
     if (!if_accept(e, TOK_COLON))
         if_expected(e, "':'");
-    e->unevaluated += !!cond;
+    e->unevaluated += chosen;
     no = eval_conditional(e);
-    e->unevaluated -= !!cond;
-    return cond ? yes : no;
+    e->unevaluated -= chosen;
+    return common_value(yes, no, chosen ? yes.bits : no.bits);
 }
 
 /*
@@ -745,7 +812,7 @@ static void if_line(struct pp *pp, struct token directive)
     struct token *line = NULL;
     struct token t;
     int nline = 0, ntoks;
-    unsigned long value;
+    struct value value;
 
     while (!at_line_end(&pp->sc)) {
         t = next_token(&pp->sc);
@@ -765,7 +832,7 @@ static void if_line(struct pp *pp, struct token directive)
     if (e.toks[e.pos].kind != TOK_EOF)
         if_expected(&e, "an operator");
     append(&pp->ifs, &pp->nifs, directive);
-    if (value == 0)
+    if (value.bits == 0)
         skip_group(pp);
 }
 
