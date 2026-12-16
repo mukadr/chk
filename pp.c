@@ -119,32 +119,30 @@ static struct token macro_name(struct pp *pp, struct token directive)
     return name;
 }
 
-/* Do two lists of tokens have the same text, with space between the same ones? */
-static int same_tokens(struct token *a, struct token *b, int n)
-{
-    int i;
-
-    for (i = 0; i < n; i++) {
-        if (!same_text(a[i], b[i]))
-            return 0;
-        if (i > 0 && a[i].space != b[i].space)
-            return 0;
-    }
-    return 1;
-}
-
 /*
  * Are two definitions of a macro the same? A macro may be defined again only
  * the same way (C99 6.10.3): both function-like with the same parameters, or
  * both not, and the same replacement list: the same tokens, with whitespace
  * between the same ones, though not as much. Whitespace before the first
- * doesn't count.
+ * doesn't count, nor does any between the parameters.
  */
 static int same_definition(struct macro *a, struct macro *b)
 {
-    return a->is_function == b->is_function && a->nparams == b->nparams &&
-        same_tokens(a->params, b->params, a->nparams) && a->nbody == b->nbody &&
-        same_tokens(a->body, b->body, a->nbody);
+    int i;
+
+    if (a->is_function != b->is_function || a->nparams != b->nparams || a->nbody != b->nbody)
+        return 0;
+    for (i = 0; i < a->nparams; i++) {
+        if (!same_text(a->params[i], b->params[i]))
+            return 0;
+    }
+    for (i = 0; i < a->nbody; i++) {
+        if (!same_text(a->body[i], b->body[i]))
+            return 0;
+        if (i > 0 && a->body[i].space != b->body[i].space)
+            return 0;
+    }
+    return 1;
 }
 
 /* Add t at the end of the list *toks of *n tokens. */
