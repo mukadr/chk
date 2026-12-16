@@ -1,4 +1,5 @@
 #include <ctype.h>
+#include <errno.h>
 #include <stdarg.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -27,6 +28,8 @@ static void *grow(void *p, size_t size)
     }
     return p;
 }
+
+static void expand_argument(struct pp *pp, struct token *toks, int n, struct token **out, int *nout);
 
 /* Report an error at token t and stop. */
 static void pp_error(struct pp *pp, struct token t, const char *fmt, ...)
@@ -308,7 +311,7 @@ static void check_in_if(struct pp *pp, struct token directive)
  * else-group:
  *     '#' 'else' new-line group?
  *
- * The #else takes the place of its #ifdef or #ifndef in pp->ifs, so that a
+ * The #else takes the place of its #if in pp->ifs, so that a
  * second #else is seen to be one, and a missing #endif is reported at the
  * #else. Whether its group is kept is up to the caller: it is if the group
  * before it was skipped.
@@ -381,6 +384,131 @@ static void ifdef(struct pp *pp, struct token directive, int want_defined)
         skip_group(pp);
 }
 
+/* The expression of an #if, its macros expanded, while it is evaluated. */
+struct if_expr {
+    struct pp *pp;
+    struct token *toks;     /* ends with a TOK_EOF, placed at the directive */
+    int pos;                /* the next one to read */
+};
+
+/* Report that the next token of e isn't what should be there. */
+static void if_expected(struct if_expr *e, const char *what)
+{
+    struct token t = e->toks[e->pos];
+
+    if (t.kind == TOK_EOF)
+        pp_error(e->pp, t, "expected %s at the end of '#if'", what);
+    pp_error(e->pp, t, "expected %s in '#if', found '%.*s'", what, t.len, t.start);
+}
+
+/* The value of the integer constant t: decimal, octal or hex. Its suffix doesn't change it. */
+static unsigned long integer_value(struct pp *pp, struct token t)
+{
+    unsigned long value;
+
+    errno = 0;
+    value = strtoul(t.start, NULL, 0);
+    if (errno == ERANGE)
+        pp_error(pp, t, "integer constant '%.*s' is too large", t.len, t.start);
+    return value;
+}
+
+static unsigned long eval_unary(struct if_expr *e);
+
+/*
+ * primary-expression:
+ *     integer-constant
+ *     identifier
+ *     '(' unary-expression ')'
+ *
+ * An identifier here is no macro, or it would have been expanded: it counts as
+ * 0, and so does a keyword (C99 6.10.1).
+ */
+static unsigned long eval_primary(struct if_expr *e)
+{
+    struct token t = e->toks[e->pos];
+    unsigned long value = 0;
+
+    if (t.kind == TOK_FLOATCONST)
+        pp_error(e->pp, t, "floating constant '%.*s' in '#if'", t.len, t.start);
+    if (t.kind == TOK_NUMBER) {
+        value = integer_value(e->pp, t);
+    } else if (t.kind == TOK_LPAREN) {
+        e->pos++;
+        value = eval_unary(e);
+        if (e->toks[e->pos].kind != TOK_RPAREN)
+            if_expected(e, "')'");
+    } else if (!is_identifier(t)) {
+        if_expected(e, "an expression");
+    }
+    e->pos++;
+    return value;
+}
+
+/*
+ * unary-expression:
+ *     ('+' | '-' | '~' | '!') unary-expression
+ *     primary-expression
+ *
+ * The arithmetic is unsigned, which wraps around where signed arithmetic could
+ * overflow. The bits are the same.
+ */
+static unsigned long eval_unary(struct if_expr *e)
+{
+    switch (e->toks[e->pos].kind) {
+    case TOK_PLUS:
+        e->pos++;
+        return eval_unary(e);
+    case TOK_MINUS:
+        e->pos++;
+        return 0 - eval_unary(e);
+    case TOK_TILDE:
+        e->pos++;
+        return ~eval_unary(e);
+    case TOK_BANG:
+        e->pos++;
+        return !eval_unary(e);
+    default:
+        return eval_primary(e);
+    }
+}
+
+/*
+ * if-section:
+ *     '#' 'if' unary-expression new-line group? else-group? endif-line
+ *
+ * The group is kept if the expression isn't 0. The rest of the line is
+ * expanded on its own, as an argument is, and then evaluated.
+ */
+static void if_line(struct pp *pp, struct token directive)
+{
+    struct if_expr e;
+    struct token *line = NULL;
+    struct token t;
+    int nline = 0, ntoks;
+    unsigned long value;
+
+    while (!at_line_end(&pp->sc)) {
+        t = next_token(&pp->sc);
+        reject_va_args(pp, t);
+        append(&line, &nline, t);
+    }
+    e.pp = pp;
+    e.pos = 0;
+    expand_argument(pp, line, nline, &e.toks, &ntoks);
+    t = directive;
+    t.kind = TOK_EOF;
+    t.start = "";     /* not 'if', which would count as a name */
+    t.len = 0;
+    append(&e.toks, &ntoks, t);
+    value = eval_unary(&e);
+    if (e.toks[e.pos].kind != TOK_EOF)
+        if_expected(&e, "an operator");
+    append(&pp->ifs, &pp->nifs, directive);
+    if (value == 0)
+        skip_group(pp);
+}
+
 /*
  * control-line:
  *     '#' new-line
@@ -388,6 +516,7 @@ static void ifdef(struct pp *pp, struct token directive, int want_defined)
  *     '#' 'undef' ...
  *
  * if-section:
+ *     '#' 'if' ...
  *     '#' 'ifdef' ...
  *     '#' 'ifndef' ...
  *
@@ -412,6 +541,8 @@ static void directive(struct pp *pp)
         define(pp, name);
     else if (is_word(name, "undef"))
         undef(pp, name);
+    else if (is_word(name, "if"))
+        if_line(pp, name);
     else if (is_word(name, "ifdef"))
         ifdef(pp, name, 1);
     else if (is_word(name, "ifndef"))

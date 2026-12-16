@@ -1,0 +1,9 @@
+int a;
+int b = 2;
+int d;
+int e;
+int f;
+int g;
+int j;
+int l;
+int n = !3;
