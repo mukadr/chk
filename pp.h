@@ -38,7 +38,6 @@ struct expansion {
  */
 struct pp {
     struct scanner sc;
-    struct token next;      /* the scanner's next token, read ahead: see pp.c */
     struct macro *macros;   /* the macros defined so far, newest first */
     struct expansion *expanding;    /* the innermost expansion in progress, or NULL */
     struct token peeked;    /* a token read to look for a '(' and put back */

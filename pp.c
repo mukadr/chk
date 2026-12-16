@@ -8,7 +8,6 @@
 void pp_init(struct pp *pp, const char *filename, const char *src)
 {
     scanner_init(&pp->sc, filename, src);
-    pp->next = next_token(&pp->sc);
     pp->macros = NULL;
     pp->expanding = NULL;
     pp->has_peeked = 0;
@@ -38,27 +37,6 @@ static void pp_error(struct pp *pp, struct token t, const char *fmt, ...)
     va_end(ap);
     fprintf(stderr, "\n");
     exit(1);
-}
-
-/*
- * The scanner's next token. The preprocessor keeps one token read ahead, so
- * that it can see where a line ends: a token that starts a line, or the end
- * of the file, ends the line before it.
- */
-static struct token scan(struct pp *pp)
-{
-    struct token t;
-
-    t = pp->next;
-    if (t.kind != TOK_EOF)
-        pp->next = next_token(&pp->sc);
-    return t;
-}
-
-/* Does the line end before the next token? */
-static int at_line_end(struct pp *pp)
-{
-    return pp->next.bol || pp->next.kind == TOK_EOF;
 }
 
 /* Do two tokens have the same text? */
@@ -110,9 +88,9 @@ static struct token macro_name(struct pp *pp, struct token directive)
 {
     struct token name;
 
-    if (at_line_end(pp))
+    if (at_line_end(&pp->sc))
         pp_error(pp, directive, "'#%.*s' needs a macro name", directive.len, directive.start);
-    name = scan(pp);
+    name = next_token(&pp->sc);
     if (!is_identifier(name))
         pp_error(pp, name, "a macro name must be an identifier, not '%.*s'", name.len, name.start);
     reject_va_args(pp, name);
@@ -171,23 +149,21 @@ static void parse_params(struct pp *pp, struct macro *m)
     struct token t;
     int i;
 
-    if (!at_line_end(pp) && pp->next.kind == TOK_RPAREN) {
-        scan(pp);
-        return;
-    }
     for (;;) {
-        if (at_line_end(pp))
+        if (at_line_end(&pp->sc))
             pp_error(pp, m->name, "missing ')' in the parameters of macro '%.*s'", m->name.len,
                 m->name.start);
-        t = scan(pp);
+        t = next_token(&pp->sc);
+        if (t.kind == TOK_RPAREN && m->nparams == 0)
+            return;
         if (t.kind == TOK_ELLIPSIS) {
             m->is_variadic = 1;
             t.start = "__VA_ARGS__";
             t.len = (int)strlen(t.start);
             append(&m->params, &m->nparams, t);
-            if (at_line_end(pp))
+            if (at_line_end(&pp->sc))
                 continue;   /* reported above */
-            t = scan(pp);
+            t = next_token(&pp->sc);
             if (t.kind != TOK_RPAREN)
                 pp_error(pp, t, "expected ')' after '...', found '%.*s'", t.len, t.start);
             return;
@@ -200,9 +176,9 @@ static void parse_params(struct pp *pp, struct macro *m)
                 pp_error(pp, t, "duplicate macro parameter '%.*s'", t.len, t.start);
         }
         append(&m->params, &m->nparams, t);
-        if (at_line_end(pp))
+        if (at_line_end(&pp->sc))
             continue;   /* reported above */
-        t = scan(pp);
+        t = next_token(&pp->sc);
         if (t.kind == TOK_RPAREN)
             return;
         if (t.kind != TOK_COMMA)
@@ -265,13 +241,13 @@ static void define(struct pp *pp, struct token directive)
     m->nparams = 0;
     m->body = NULL;
     m->nbody = 0;
-    if (!at_line_end(pp) && pp->next.kind == TOK_LPAREN && !pp->next.space) {
-        scan(pp);
+    if (*pp->sc.cur == '(') {
+        next_token(&pp->sc);
         m->is_function = 1;
         parse_params(pp, m);
     }
-    while (!at_line_end(pp))
-        append(&m->body, &m->nbody, scan(pp));
+    while (!at_line_end(&pp->sc))
+        append(&m->body, &m->nbody, next_token(&pp->sc));
     check_body(pp, m);
     old = find_macro(pp, m->name);
     if (old != NULL) {
@@ -295,8 +271,8 @@ static void undef(struct pp *pp, struct token directive)
     struct macro **link;
 
     name = macro_name(pp, directive);
-    if (!at_line_end(pp)) {
-        extra = scan(pp);
+    if (!at_line_end(&pp->sc)) {
+        extra = next_token(&pp->sc);
         pp_error(pp, extra, "extra tokens after '#undef %.*s'", name.len, name.start);
     }
     for (link = &pp->macros; *link != NULL; link = &(*link)->next) {
@@ -321,9 +297,9 @@ static void directive(struct pp *pp)
 {
     struct token name;
 
-    if (at_line_end(pp))
+    if (at_line_end(&pp->sc))
         return;
-    name = scan(pp);
+    name = next_token(&pp->sc);
     if (is_word(name, "define"))
         define(pp, name);
     else if (is_word(name, "undef"))
@@ -364,14 +340,13 @@ static struct expansion *push_expansion(struct pp *pp, struct macro *m, struct t
 }
 
 /* The token that ends an argument being expanded on its own: see expand_argument. */
-static struct token end_of_argument(struct token where)
+static struct token end_of_argument(void)
 {
     struct token t;
 
-    t = where;
+    memset(&t, 0, sizeof(t));
     t.kind = TOK_EOF;
     t.start = "";
-    t.len = 0;
     return t;
 }
 
@@ -398,13 +373,13 @@ static struct token unexpanded_token(struct pp *pp)
         e = pp->expanding;
         if (e != NULL && e->pos == e->ntoks) {
             if (e->macro == NULL)
-                return end_of_argument(e->ntoks > 0 ? e->toks[e->ntoks - 1] : pp->next);
+                return end_of_argument();
             pp->expanding = e->next;
             continue;
         }
         if (e != NULL)
             return e->toks[e->pos++];
-        t = scan(pp);
+        t = next_token(&pp->sc);
         if (t.kind != TOK_HASH || !t.bol) {
             reject_va_args(pp, t);
             return t;

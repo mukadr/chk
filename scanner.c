@@ -229,6 +229,21 @@ static void skip_whitespace(struct scanner *s, struct token *t)
     }
 }
 
+/*
+ * Does the line, or the file, end before the next token? Directives end where
+ * their line does. This looks ahead on a copy of the scanner, and only at
+ * whitespace: the next token isn't scanned, so nothing in it can be an error yet.
+ */
+int at_line_end(const struct scanner *s)
+{
+    struct scanner ahead = *s;
+    struct token t;
+
+    t.bol = 0;
+    skip_whitespace(&ahead, &t);
+    return t.bol || *ahead.cur == '\0';
+}
+
 /* Consume the current character if it is c. */
 static int match(struct scanner *s, char c)
 {
