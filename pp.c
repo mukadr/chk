@@ -82,6 +82,17 @@ static int is_identifier(struct token t)
     return isalpha((unsigned char)t.start[0]) || t.start[0] == '_';
 }
 
+/*
+ * The name __VA_ARGS__ stands for the arguments of a '...', and may be used
+ * nowhere but in the body of a macro that has one (C99 6.10.3). Report it if
+ * t, which is somewhere else, is that name.
+ */
+static void reject_va_args(struct pp *pp, struct token t)
+{
+    if (is_word(t, "__VA_ARGS__"))
+        pp_error(pp, t, "'__VA_ARGS__' can only be used in the body of a variadic macro");
+}
+
 /* The macro named by t, or NULL. */
 static struct macro *find_macro(struct pp *pp, struct token t)
 {
@@ -104,6 +115,7 @@ static struct token macro_name(struct pp *pp, struct token directive)
     name = scan(pp);
     if (!is_identifier(name))
         pp_error(pp, name, "a macro name must be an identifier, not '%.*s'", name.len, name.start);
+    reject_va_args(pp, name);
     return name;
 }
 
@@ -143,11 +155,18 @@ static void append(struct token **toks, int *n, struct token t)
 }
 
 /*
+ * macro-parameters:
+ *     identifier-list? ')'
+ *     '...' ')'
+ *     identifier-list ',' '...' ')'
+ *
  * identifier-list:
  *     identifier (',' identifier)*
  *
  * The parameters of a function-like macro, after its '(', up to and
- * including the ')'. There may be none: #define f() 1.
+ * including the ')'. There may be none: #define f() 1. A '...' (C99) makes
+ * the macro variadic, and is kept as a last parameter named __VA_ARGS__, so
+ * the body treats it like any other.
  */
 static void parse_params(struct pp *pp, struct macro *m)
 {
@@ -163,8 +182,21 @@ static void parse_params(struct pp *pp, struct macro *m)
             pp_error(pp, m->name, "missing ')' in the parameters of macro '%.*s'", m->name.len,
                 m->name.start);
         t = scan(pp);
+        if (t.kind == TOK_ELLIPSIS) {
+            m->is_variadic = 1;
+            t.start = "__VA_ARGS__";
+            t.len = (int)strlen(t.start);
+            append(&m->params, &m->nparams, t);
+            if (at_line_end(pp))
+                continue;   /* reported above */
+            t = scan(pp);
+            if (t.kind != TOK_RPAREN)
+                pp_error(pp, t, "expected ')' after '...', found '%.*s'", t.len, t.start);
+            return;
+        }
         if (!is_identifier(t))
             pp_error(pp, t, "expected a parameter name, found '%.*s'", t.len, t.start);
+        reject_va_args(pp, t);
         for (i = 0; i < m->nparams; i++) {
             if (same_text(m->params[i], t))
                 pp_error(pp, t, "duplicate macro parameter '%.*s'", t.len, t.start);
@@ -193,16 +225,19 @@ static int param_index(struct macro *m, struct token t)
 }
 
 /*
- * Check the operators in the body of m. A '##' joins the tokens on its two
- * sides, so it can't be at either end (C99 6.10.3.3). In a function-like
- * macro, each '#' must be followed by a parameter, which it makes a string of
- * (C99 6.10.3.2); in an object-like macro a '#' is an ordinary token.
+ * Check the body of m. __VA_ARGS__ may be in it only if m is variadic. A '##'
+ * joins the tokens on its two sides, so it can't be at either end (C99
+ * 6.10.3.3). In a function-like macro, each '#' must be followed by a
+ * parameter, which it makes a string of (C99 6.10.3.2); in an object-like
+ * macro a '#' is an ordinary token.
  */
-static void check_operators(struct pp *pp, struct macro *m)
+static void check_body(struct pp *pp, struct macro *m)
 {
     int i;
 
     for (i = 0; i < m->nbody; i++) {
+        if (!m->is_variadic)
+            reject_va_args(pp, m->body[i]);
         if (m->body[i].kind == TOK_HASHHASH && (i == 0 || i + 1 == m->nbody))
             pp_error(pp, m->body[i], "'##' can't be at either end of a macro body");
         if (m->is_function && m->body[i].kind == TOK_HASH &&
@@ -214,7 +249,7 @@ static void check_operators(struct pp *pp, struct macro *m)
 /*
  * control-line:
  *     '#' 'define' identifier replacement-list new-line
- *     '#' 'define' identifier '(' identifier-list? ')' replacement-list new-line
+ *     '#' 'define' identifier '(' macro-parameters replacement-list new-line
  *
  * The rest of the line is the replacement list, kept as tokens. A '(' right
  * after the name, with no space, makes a function-like macro; with a space,
@@ -227,6 +262,7 @@ static void define(struct pp *pp, struct token directive)
     m = grow(NULL, sizeof(*m));
     m->name = macro_name(pp, directive);
     m->is_function = 0;
+    m->is_variadic = 0;
     m->params = NULL;
     m->nparams = 0;
     m->body = NULL;
@@ -238,7 +274,7 @@ static void define(struct pp *pp, struct token directive)
     }
     while (!at_line_end(pp))
         append(&m->body, &m->nbody, scan(pp));
-    check_operators(pp, m);
+    check_body(pp, m);
     old = find_macro(pp, m->name);
     if (old != NULL) {
         if (!same_definition(old, m))
@@ -371,8 +407,10 @@ static struct token unexpanded_token(struct pp *pp)
         if (e != NULL)
             return e->toks[e->pos++];
         t = scan(pp);
-        if (t.kind != TOK_HASH || !t.bol)
+        if (t.kind != TOK_HASH || !t.bol) {
+            reject_va_args(pp, t);
             return t;
+        }
         directive(pp);
     }
 }
@@ -401,6 +439,11 @@ struct args {
  * They are split at the commas outside any inner parentheses, so f((a, b))
  * has one argument. A call may go on over several lines. A macro with no
  * parameters takes f(), which has one empty argument: that counts as none.
+ *
+ * The last parameter of a variadic macro takes the rest of the call, commas
+ * included. The rest may be empty, f(1, ) or f() if '...' is the only
+ * parameter, but with f(a, ...) the call f(1) is an argument short: C99 wants
+ * the comma.
  */
 static void collect_args(struct pp *pp, struct macro *m, struct token name, struct args *a)
 {
@@ -418,7 +461,7 @@ static void collect_args(struct pp *pp, struct macro *m, struct token name, stru
             pp_error(pp, name, "unterminated call to macro '%.*s'", name.len, name.start);
         if (t.kind == TOK_RPAREN && depth == 0)
             break;
-        if (t.kind == TOK_COMMA && depth == 0) {
+        if (t.kind == TOK_COMMA && depth == 0 && !(m->is_variadic && a->n == m->nparams)) {
             a->toks = grow(a->toks, (a->n + 1) * sizeof(*a->toks));
             a->ntoks = grow(a->ntoks, (a->n + 1) * sizeof(*a->ntoks));
             a->toks[a->n] = NULL;
@@ -435,8 +478,9 @@ static void collect_args(struct pp *pp, struct macro *m, struct token name, stru
     if (m->nparams == 0 && a->n == 1 && a->ntoks[0] == 0)
         a->n = 0;
     if (a->n != m->nparams)
-        pp_error(pp, name, "macro '%.*s' takes %d argument%s, but %d %s given", name.len, name.start,
-            m->nparams, m->nparams == 1 ? "" : "s", a->n, a->n == 1 ? "was" : "were");
+        pp_error(pp, name, "macro '%.*s' takes %s%d argument%s, but %d %s given", name.len, name.start,
+            m->is_variadic ? "at least " : "", m->nparams, m->nparams == 1 ? "" : "s", a->n,
+            a->n == 1 ? "was" : "were");
 }
 
 /*
@@ -575,7 +619,7 @@ static void expand(struct pp *pp, struct macro *m, struct token name, struct arg
     for (i = 0; i < m->nbody; i++) {
         pasting = m->body[i].kind == TOK_HASHHASH;
         if (pasting) {
-            i++;    /* to its right side: there is one, see check_operators */
+            i++;    /* to its right side: there is one, see check_body */
         } else {
             start = ntoks;
             space = m->body[i].space;
@@ -584,7 +628,7 @@ static void expand(struct pp *pp, struct macro *m, struct token name, struct arg
         part = &one;
         npart = 1;
         if (a != NULL && m->body[i].kind == TOK_HASH) {
-            p = param_index(m, m->body[++i]);   /* there is one: see check_operators */
+            p = param_index(m, m->body[++i]);   /* there is one: see check_body */
             one = stringify(m->body[i - 1], a->toks[p], a->ntoks[p]);
         } else if (p < 0) {
             one = m->body[i];

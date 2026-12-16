@@ -10,7 +10,8 @@
 struct macro {
     struct token name;
     int is_function;        /* 1 for #define f(x) ..., even with no parameters */
-    struct token *params;   /* the parameter names */
+    int is_variadic;        /* 1 if the parameters end with '...' */
+    struct token *params;   /* the parameter names; the '...' is the last, __VA_ARGS__ */
     int nparams;
     struct token *body;     /* the replacement list, as written */
     int nbody;
