@@ -295,26 +295,50 @@ static void undef(struct pp *pp, struct token directive)
     }
 }
 
+/* Check an #else or an #endif: an if-section must be open, and the line must end after the name. */
+static void check_in_if(struct pp *pp, struct token directive)
+{
+    if (pp->nifs == 0)
+        pp_error(pp, directive, "'#%.*s' without '#if'", directive.len, directive.start);
+    if (!at_line_end(&pp->sc))
+        pp_error(pp, next_token(&pp->sc), "extra tokens after '#%.*s'", directive.len, directive.start);
+}
+
+/*
+ * else-group:
+ *     '#' 'else' new-line group?
+ *
+ * The #else takes the place of its #ifdef or #ifndef in pp->ifs, so that a
+ * second #else is seen to be one, and a missing #endif is reported at the
+ * #else. Whether its group is kept is up to the caller: it is if the group
+ * before it was skipped.
+ */
+static void else_line(struct pp *pp, struct token directive)
+{
+    check_in_if(pp, directive);
+    if (is_word(pp->ifs[pp->nifs - 1], "else"))
+        pp_error(pp, directive, "a second '#else' for the same '#if'");
+    pp->ifs[pp->nifs - 1] = directive;
+}
+
 /*
  * endif-line:
  *     '#' 'endif' new-line
  *
- * Closes the innermost #ifdef or #ifndef.
+ * Closes the innermost if-section.
  */
 static void endif(struct pp *pp, struct token directive)
 {
-    if (pp->nifs == 0)
-        pp_error(pp, directive, "'#endif' without '#if'");
-    if (!at_line_end(&pp->sc))
-        pp_error(pp, next_token(&pp->sc), "extra tokens after '#endif'");
+    check_in_if(pp, directive);
     pp->nifs--;
 }
 
 /*
- * Skip a group that is left out, up to and including its #endif. Directives
- * in it are not carried out, only recognized by name, to pair each #endif
- * with its #if (C99 6.10.1). If the file ends first, the #if is still open,
- * which unexpanded_token reports.
+ * Skip a group that is left out, up to and including the #else or #endif that
+ * ends it. After an #else, reading goes on with its group, which is kept.
+ * Directives in the skipped group are not carried out, only recognized by
+ * name, to pair each #else and #endif with its #if (C99 6.10.1). If the file
+ * ends first, the #if is still open, which unexpanded_token reports.
  */
 static void skip_group(struct pp *pp)
 {
@@ -325,6 +349,9 @@ static void skip_group(struct pp *pp)
         name = next_token(&pp->sc);
         if (is_word(name, "if") || is_word(name, "ifdef") || is_word(name, "ifndef")) {
             depth++;
+        } else if (is_word(name, "else") && depth == 0) {
+            else_line(pp, name);
+            return;
         } else if (is_word(name, "endif")) {
             if (depth == 0) {
                 endif(pp, name);
@@ -337,12 +364,12 @@ static void skip_group(struct pp *pp)
 
 /*
  * if-section:
- *     '#' 'ifdef' identifier new-line group? endif-line
- *     '#' 'ifndef' identifier new-line group? endif-line
+ *     '#' 'ifdef' identifier new-line group? else-group? endif-line
+ *     '#' 'ifndef' identifier new-line group? else-group? endif-line
  *
  * The group is kept if the identifier is a macro's name, or for #ifndef if it
  * isn't. A group that is kept needs nothing more: it is read like any other
- * text, until its #endif comes.
+ * text, until its #else or #endif comes.
  */
 static void ifdef(struct pp *pp, struct token directive, int want_defined)
 {
@@ -364,6 +391,12 @@ static void ifdef(struct pp *pp, struct token directive, int want_defined)
  *     '#' 'ifdef' ...
  *     '#' 'ifndef' ...
  *
+ * else-group:
+ *     '#' 'else' ...
+ *
+ * endif-line:
+ *     '#' 'endif' ...
+ *
  * A directive is a line that starts with a '#' (C99 6.10). The '#' has been
  * read. A '#' alone on its line is the null directive, which does nothing.
  * Any other word after the '#' is not a directive chk knows.
@@ -383,10 +416,14 @@ static void directive(struct pp *pp)
         ifdef(pp, name, 1);
     else if (is_word(name, "ifndef"))
         ifdef(pp, name, 0);
-    else if (is_word(name, "endif"))
+    else if (is_word(name, "else")) {
+        else_line(pp, name);    /* the group before it was kept, so its own is not */
+        skip_group(pp);
+    } else if (is_word(name, "endif")) {
         endif(pp, name);
-    else
+    } else {
         pp_error(pp, name, "invalid preprocessing directive '#%.*s'", name.len, name.start);
+    }
 }
 
 /*
