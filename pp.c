@@ -390,6 +390,7 @@ struct if_expr {
     struct pp *pp;
     struct token *toks;     /* ends with a TOK_EOF, placed at the directive */
     int pos;                /* the next one to read */
+    int unevaluated;        /* not 0 inside an operand that is parsed but not evaluated */
 };
 
 /* Report that the next token of e isn't what should be there. */
@@ -423,13 +424,13 @@ static unsigned long integer_value(struct pp *pp, struct token t)
     return value;
 }
 
-static unsigned long eval_inclusive_or(struct if_expr *e);
+static unsigned long eval_conditional(struct if_expr *e);
 
 /*
  * primary-expression:
  *     integer-constant
  *     identifier
- *     '(' inclusive-or-expression ')'
+ *     '(' conditional-expression ')'
  *
  * An identifier here is no macro, or it would have been expanded: it counts as
  * 0, and so does a keyword (C99 6.10.1).
@@ -445,7 +446,7 @@ static unsigned long eval_primary(struct if_expr *e)
         value = integer_value(e->pp, t);
     } else if (t.kind == TOK_LPAREN) {
         e->pos++;
-        value = eval_inclusive_or(e);
+        value = eval_conditional(e);
         if (e->toks[e->pos].kind != TOK_RPAREN)
             if_expected(e, "')'");
     } else if (!is_identifier(t)) {
@@ -488,11 +489,16 @@ static unsigned long eval_unary(struct if_expr *e)
 /*
  * left / right or left % right, as op says. Dividing the smallest long by -1
  * overflows, so a division by -1 is done as a negation, which wraps around.
+ * Dividing by 0 is an error only where it is evaluated; elsewhere the value is
+ * never used.
  */
-static unsigned long divide(struct pp *pp, struct token op, unsigned long left, unsigned long right)
+static unsigned long divide(struct if_expr *e, struct token op, unsigned long left, unsigned long right)
 {
-    if (right == 0)
-        pp_error(pp, op, "division by zero in '#if'");
+    if (right == 0) {
+        if (!e->unevaluated)
+            pp_error(e->pp, op, "division by zero in '#if'");
+        return 0;
+    }
     if (op.kind == TOK_SLASH)
         return (long)right == -1 ? 0 - left : (unsigned long)((long)left / (long)right);
     return (long)right == -1 ? 0 : (unsigned long)((long)left % (long)right);
@@ -511,7 +517,7 @@ static unsigned long eval_multiplicative(struct if_expr *e)
     while (if_accept(e, TOK_STAR) || if_accept(e, TOK_SLASH) || if_accept(e, TOK_PERCENT)) {
         op = e->toks[e->pos - 1];
         right = eval_unary(e);
-        value = op.kind == TOK_STAR ? value * right : divide(e->pp, op, value, right);
+        value = op.kind == TOK_STAR ? value * right : divide(e, op, value, right);
     }
     return value;
 }
@@ -656,8 +662,79 @@ static unsigned long eval_inclusive_or(struct if_expr *e)
 }
 
 /*
+ * logical-and-expression:
+ *     inclusive-or-expression ('&&' inclusive-or-expression)*
+ *
+ * Once the left side is 0, so is the result, and the right side is not
+ * evaluated: 0 && 1 / 0 is fine. It must still be an expression.
+ */
+static unsigned long eval_logical_and(struct if_expr *e)
+{
+    unsigned long value, right;
+    int decided;
+
+    value = eval_inclusive_or(e);
+    while (if_accept(e, TOK_ANDAND)) {
+        decided = value == 0;
+        e->unevaluated += decided;
+        right = eval_inclusive_or(e);
+        e->unevaluated -= decided;
+        value = value && right;
+    }
+    return value;
+}
+
+/*
+ * logical-or-expression:
+ *     logical-and-expression ('||' logical-and-expression)*
+ *
+ * As for '&&', but it is a left side other than 0 that decides.
+ */
+static unsigned long eval_logical_or(struct if_expr *e)
+{
+    unsigned long value, right;
+    int decided;
+
+    value = eval_logical_and(e);
+    while (if_accept(e, TOK_OROR)) {
+        decided = value != 0;
+        e->unevaluated += decided;
+        right = eval_logical_and(e);
+        e->unevaluated -= decided;
+        value = value || right;
+    }
+    return value;
+}
+
+/*
+ * conditional-expression:
+ *     logical-or-expression ('?' conditional-expression ':' conditional-expression)?
+ *
+ * Only the operand that is chosen is evaluated. C has any expression between
+ * the '?' and the ':', but all that adds is assignment and the comma, which a
+ * constant expression can't have.
+ */
+static unsigned long eval_conditional(struct if_expr *e)
+{
+    unsigned long cond, yes, no;
+
+    cond = eval_logical_or(e);
+    if (!if_accept(e, TOK_QUESTION))
+        return cond;
+    e->unevaluated += !cond;
+    yes = eval_conditional(e);
+    e->unevaluated -= !cond;
+    if (!if_accept(e, TOK_COLON))
+        if_expected(e, "':'");
+    e->unevaluated += !!cond;
+    no = eval_conditional(e);
+    e->unevaluated -= !!cond;
+    return cond ? yes : no;
+}
+
+/*
  * if-section:
- *     '#' 'if' inclusive-or-expression new-line group? else-group? endif-line
+ *     '#' 'if' conditional-expression new-line group? else-group? endif-line
  *
  * The group is kept if the expression isn't 0. The rest of the line is
  * expanded on its own, as an argument is, and then evaluated.
@@ -677,13 +754,14 @@ static void if_line(struct pp *pp, struct token directive)
     }
     e.pp = pp;
     e.pos = 0;
+    e.unevaluated = 0;
     expand_argument(pp, line, nline, &e.toks, &ntoks);
     t = directive;
     t.kind = TOK_EOF;
     t.start = "";       /* not 'if', which would count as a name */
     t.len = 0;
     append(&e.toks, &ntoks, t);
-    value = eval_inclusive_or(&e);
+    value = eval_conditional(&e);
     if (e.toks[e.pos].kind != TOK_EOF)
         if_expected(&e, "an operator");
     append(&pp->ifs, &pp->nifs, directive);
