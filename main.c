@@ -19,7 +19,10 @@ static char *read_file(const char *path)
         exit(1);
     }
 
-    fseek(fp, 0, SEEK_END);
+    if (fseek(fp, 0, SEEK_END) != 0) {
+        fprintf(stderr, "chk: fseek: %s\n", strerror(errno));
+        exit(1);
+    }
 
     size = ftell(fp);
     if (size < 0) {
@@ -27,8 +30,10 @@ static char *read_file(const char *path)
         exit(1);
     }
 
-    fseek(fp, 0, SEEK_SET);
-
+    if (fseek(fp, 0, SEEK_SET) != 0) {
+        fprintf(stderr, "chk: fseek: %s\n", strerror(errno));
+        exit(1);
+    }
 
     buf = malloc(size + 1);
     if (buf == NULL) {
