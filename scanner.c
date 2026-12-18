@@ -14,6 +14,7 @@ static const struct {
     { "_Complex", TOK_COMPLEX },
     { "__builtin_offsetof", TOK_BUILTIN_OFFSETOF },
     { "__builtin_va_arg", TOK_BUILTIN_VA_ARG },
+    { "__extension__", TOK_EXTENSION },
     { "auto", TOK_AUTO },
     { "break", TOK_BREAK },
     { "case", TOK_CASE },
@@ -852,6 +853,8 @@ const char *token_name(enum token_kind kind)
         return "'__builtin_offsetof'";
     case TOK_BUILTIN_VA_ARG:
         return "'__builtin_va_arg'";
+    case TOK_EXTENSION:
+        return "'__extension__'";
     case TOK_AUTO:
         return "'auto'";
     case TOK_BREAK:

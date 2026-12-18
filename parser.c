@@ -290,6 +290,20 @@ static int is_parameter_start(struct parser *p)
 }
 
 /*
+ * extension:
+ *     '__extension__'*
+ *
+ * GCC's __extension__ asks it not to warn about the extension that follows,
+ * such as long long in C89: before a declaration, a member or an operand. chk
+ * warns about nothing, so it reads them and makes no node.
+ */
+static void skip_extension(struct parser *p)
+{
+    while (p->tok.kind == TOK_EXTENSION)
+        advance(p);
+}
+
+/*
  * Does the current token start a declaration rather than a statement? A
  * typedef name followed by a ':' is a label, T: ;, since labels have a name
  * space of their own. A declaration never has a ':' right after its type.
@@ -764,7 +778,7 @@ static struct node *parse_struct_declaration(struct parser *p)
 }
 
 /*
- * The body of a struct or union, between its braces: struct-declaration+.
+ * The body of a struct or union, between its braces: (extension struct-declaration)+.
  * Returns the list of fields, and of the structs defined among them.
  */
 static struct node *parse_struct_body(struct parser *p)
@@ -774,6 +788,7 @@ static struct node *parse_struct_body(struct parser *p)
 
     tail = &first;
     do {
+        skip_extension(p);
         *tail = parse_struct_declaration(p);
         while (*tail != NULL)
             tail = &(*tail)->next;
@@ -1139,6 +1154,7 @@ static struct node *parse_postfix_expression(struct parser *p)
  *     ('++' | '--') unary-expression
  *     ('&' | '*' | '-' | '+' | '!' | '~') cast-expression
  *     'sizeof' sizeof-operand
+ *     '__extension__' cast-expression
  *
  * A '*' here is a dereference and a '&' takes an address: at the start of an
  * operand neither can be the binary operator, which needs an operand before it.
@@ -1171,6 +1187,8 @@ static struct node *parse_unary_expression(struct parser *p)
         op = p->prev;
         return new_op(NODE_UNARY, op, parse_sizeof_operand(p), NULL);
     }
+    if (accept(p, TOK_EXTENSION))       /* see skip_extension: it makes no node */
+        return parse_cast_expression(p);
     return parse_postfix_expression(p);
 }
 
@@ -1876,7 +1894,7 @@ static struct node *parse_declaration(struct parser *p)
 
 /*
  * compound-statement:
- *     '{' (declaration | statement)* '}'
+ *     '{' (extension (declaration | statement))* '}'
  *
  * A block is a scope: the names declared in it are forgotten at its '}'.
  * Declarations and statements may come in any order (C99); C89 wanted the
@@ -1893,6 +1911,7 @@ static struct node *parse_compound_statement(struct parser *p)
     tail = &block->lhs;
     expect(p, TOK_LBRACE);
     while (p->tok.kind != TOK_RBRACE && p->tok.kind != TOK_EOF) {
+        skip_extension(p);
         if (is_declaration_start(p))
             *tail = parse_declaration(p);
         else
@@ -1957,9 +1976,9 @@ static struct node *parse_parameter_list(struct parser *p)
 
 /*
  * external-declaration:
- *     type-specifiers declarator compound-statement
- *     type-specifiers init-declarator (',' init-declarator)* ';'
- *     type-specifiers ';'
+ *     extension type-specifiers declarator compound-statement
+ *     extension type-specifiers init-declarator (',' init-declarator)* ';'
+ *     extension type-specifiers ';'
  *
  * Returns a list of var, func or typedef nodes, or the node for a tag. A
  * typedef is read as in a block, by parse_typedef_declarators.
@@ -1981,6 +2000,7 @@ static struct node *parse_external_declaration(struct parser *p)
     int is_inline;
     struct symbol *outer;   /* the symbols visible before the parameters */
 
+    skip_extension(p);
     base = parse_type_specifiers(p, &def, &storage, &is_inline);
     if (is_typedef(storage))
         return parse_typedef_declarators(p, base, def);

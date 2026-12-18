@@ -1,0 +1,18 @@
+unit
+  typedef long long int64
+  var int twice
+  struct S
+    field long long big
+  func int f
+    param void
+    block
+      var int local
+        number 1
+      expr
+        assign =
+          ident local
+          number 2
+      return
+        binary +
+          ident local
+          number 1
