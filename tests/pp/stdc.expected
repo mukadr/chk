@@ -1,0 +1,6 @@
+int stdc = 1;
+int hosted = 1;
+long version = 199901L;
+int c99;
+int has_library;
+int two = 1 + 1;

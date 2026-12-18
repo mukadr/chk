@@ -7,6 +7,15 @@
 #include <string.h>
 #include "pp.h"
 
+static void predefine(struct pp *pp, const char *definition);
+
+/*
+ * Start reading src, the text of the file filename. The macros that C
+ * predefines with a fixed value (C99 6.10.8) are there from the start: chk is
+ * a C99 implementation, and a hosted one, with a library, as opposed to a
+ * freestanding one for a kernel. __LINE__ and __FILE__ are not in the table:
+ * see builtin_value.
+ */
 void pp_init(struct pp *pp, const char *filename, const char *src, const char **include_dirs)
 {
     scanner_init(&pp->sc, filename, src);
@@ -20,6 +29,9 @@ void pp_init(struct pp *pp, const char *filename, const char *src, const char **
     pp->has_peeked = 0;
     pp->pending_bol = 0;
     pp->pending_space = 0;
+    predefine(pp, "__STDC__ 1");
+    predefine(pp, "__STDC_HOSTED__ 1");
+    predefine(pp, "__STDC_VERSION__ 199901L");
 }
 
 /* realloc, but chk stops if memory runs out. */
@@ -319,6 +331,25 @@ static void define(struct pp *pp, struct token directive)
     }
     m->next = pp->macros;
     pp->macros = m;
+}
+
+/*
+ * Define a macro as if by #define and then definition, which is read from the
+ * file <built-in>. The tokens point into definition, so it must last.
+ */
+static void predefine(struct pp *pp, const char *definition)
+{
+    struct scanner file = pp->sc;
+    struct token directive;
+
+    scanner_init(&pp->sc, "<built-in>", definition);
+    memset(&directive, 0, sizeof(directive));
+    directive.kind = TOK_IDENT;
+    directive.start = "define";
+    directive.len = 6;
+    directive.file = "<built-in>";
+    define(pp, directive);
+    pp->sc = file;
 }
 
 /* The macro name after #undef, #ifdef or #ifndef, which must be the last thing on the line. */
