@@ -106,6 +106,16 @@ steps once we start it; the steps sketched below are a starting point, not a con
     hexadecimal floating constants
   - the new features: `inline`, `restrict`, `_Bool`, compound literals, `static`, qualifiers and
     `[*]` in array parameters, and `_Complex`
+- **Step 102: varargs**, `...` at the end of a parameter list, a step of its own.
+- **Phase 20, steps 103–131: the preprocessor** (see "Preprocessor design" below).
+  - the scanner: line splicing, start-of-line and space flags, header names, the file of a token
+  - `pp.c` between the scanner and the parser, and `chk -E` with golden tests in `tests/pp`
+  - macros: `#define` and `#undef`, object-like and function-like, `#`, `##`, variadic macros
+  - conditionals: `#ifdef`, `#ifndef`, `#if`, `#elif`, `#else`, `#endif`, `defined`, and the
+    evaluator for `#if`, signed and unsigned
+  - files: `#include "file"` and `#include <file>`, `-I` options, and `#line`
+  - the predefined macros, `__FILE__`, `__LINE__`, `__STDC__`, `__STDC_HOSTED__`,
+    `__STDC_VERSION__`, `__DATE__` and `__TIME__`; `#error`, `#pragma` and `_Pragma`
 
 ## AST design
 
@@ -515,40 +525,23 @@ The steps:
 a name, the other a member of array type with no size. What C99 asks of them is semantic (see
 "Semantic phase").
 
-## Planned
+## Preprocessor design
 
-The preprocessor comes next, then the semantic phase. Newer standards wait.
+chk reads C source as written, with its directives and macros (C99 6.10), so that a program and
+its own headers can be checked without running `cpp` first.
 
-### Newer standards
-
-C99 is parsed (Phase 19, see "C99 design"). C11 would be next, when we choose to: `_Static_assert`,
-`_Noreturn`, `_Alignas` and `_Alignof`, `_Generic`, anonymous structs and unions, `_Atomic`,
-`_Thread_local`, and the `u`, `U` and `u8` prefixes of character constants and strings. Not
-planned yet.
-
-### Preprocessor
-
-chk reads only preprocessed input today: a `#` is an error. This phase makes it read C source as
-written, with its directives and macros (C99 6.10), so that a program and its own headers can be
-checked without running `cpp` first.
-
-Design:
-
-- **A layer between the scanner and the parser**, in a new `pp.c`, not inside the scanner: macro
-  expansion works on tokens, not on characters. Expanding `MAX(a, b)` collects the argument
-  tokens, puts them in the body and scans the result again. The preprocessor takes tokens from
-  the scanner and gives tokens to the parser, through a `next_token` of its own, so the parser
-  hardly changes.
-- **The parser's `peek()` becomes a lookahead buffer.** It copies the scanner today, which can't
-  work once there is macro state and a stack of files: the parser keeps the next token instead.
-- **The scanner learns what the preprocessor needs:**
+- **A layer between the scanner and the parser**, in `pp.c`, not inside the scanner: macro
+  expansion works on tokens, not on characters. The preprocessor takes tokens from the scanner
+  and gives the parser the tokens of the program through `pp_next_token`, so the parser hardly
+  changed: its `peek()` keeps the next token instead of copying the scanner.
+- **The scanner knows what the preprocessor needs:**
   - a backslash at the end of a line joins it to the next (C99 5.1.1.2, phase 2), anywhere,
     even inside a name or a string
   - each token knows whether it starts a line, since a directive is a `#` that starts one and
     ends where the next line starts, and whether a space came before it, since
     `#define f(x)` is a function-like macro and `#define f (x)` an object-like one
-  - a header name, `<stdio.h>`, is one token after `#include`
-  - each token knows its file, for errors in an included file
+  - a header name, `<stdio.h>`, is one token after `#include`: `next_header_name`
+  - each token knows its file, for errors and `__FILE__` in an included file
 - **Macros are expanded once inside themselves.** A macro's name in its own expansion is not
   expanded again, so `#define x x + 1` ends, and that name stays unexpanded for good, as C
   requires (C99 6.10.3.4).
@@ -557,37 +550,42 @@ Design:
 - **`#if` computes a value**, the first time chk evaluates anything: integer constant expressions
   on the tokens of the line, after `defined` and macro expansion, with any name left over as 0.
   chk's own code is C89, so the arithmetic is in `long` and `unsigned long`.
-- **A new kind of corpus test**, `tests/pp/NAME.c` with `NAME.expected`: `chk -E` prints the
-  tokens after preprocessing, one source line per line, and the output must match.
+- **A stack of files.** `#include` saves the scanner and starts one on the new file; its end goes
+  back. An if-section must end in the file it starts in. A `"file"` is looked for next to the
+  including file, then in the `-I` directories; a `<file>` only in those. `#line` renames a file
+  for `__FILE__` and errors, but `#include` still looks next to its real path.
+- **Predefined macros:** the fixed ones are ordinary table entries, defined by `predefine` as if
+  by `#define`; `__LINE__` and `__FILE__` are worked out where they are used. None of them may be
+  defined or undefined. `SOURCE_DATE_EPOCH` fixes `__DATE__` and `__TIME__` for the tests.
+- **Pragmas are ignored**, `#pragma` and `_Pragma` alike: chk knows none, and C99 says one it
+  doesn't know is ignored.
 - **No GCC extensions.** A system header such as `<stdio.h>` uses `__attribute__`, `__asm__`,
-  `__extension__` and `__builtin_va_list`, which chk doesn't parse, so including one will fail
-  even when the preprocessor works. Reading system headers would be a phase of its own.
+  `__extension__` and `__builtin_va_list`, which chk doesn't parse, so including one fails even
+  though the preprocessor works. Reading system headers would be a phase of its own.
 
-Sketched steps:
+Not done yet, each a step when we want it:
 
-1. Line splicing, in the scanner. ast test: a name and a string split by backslash-newline.
-2. The flags on tokens, start of line and space before, and `chk -E` with the `tests/pp` corpus,
-   still without directives.
-3. `pp.c` between the scanner and the parser, and `peek()` as a buffer. A `#` alone on a line,
-   the null directive, is skipped; another word after `#` is
-   `invalid preprocessing directive`.
-4. `#define` and `#undef` of object-like macros, kept in a table, not yet expanded. A
-   redefinition must be the same as the first (C99 6.10.3): err test.
-5. Expanding object-like macros, a macro inside a macro, and the no-recursion rule.
-6. Function-like macros: parameters, arguments split at top-level commas, each argument
-   expanded before it is put in the body, and the rescan. A macro name with no `(` after it is
-   left alone. err test: the wrong number of arguments.
-7. `#`, which makes a string of an argument.
-8. `##`, which pastes two tokens into one; an invalid result is an error.
-9. Variadic macros, `...` and `__VA_ARGS__` (C99).
-10. `#ifdef`, `#ifndef`, `#else` and `#endif`, with skipped groups. err test: a missing `#endif`.
-11. `#if` and `#elif`, with `defined` and the constant expression evaluator. err test: division
-    by zero in `#if`.
-12. `#include "file"`: a stack of files, the name looked up next to the including file. Include
-    guards work through `#ifndef`.
-13. `-I` options and `#include <file>`.
-14. The predefined macros, `__FILE__`, `__LINE__`, `__STDC__`, `__STDC_VERSION__` (`199901L`),
-    `__DATE__` and `__TIME__`; then `#line`, `#error`, `#pragma` (ignored) and `_Pragma` (C99).
+- `#include MACRO`, where a macro expands to `"file"` or `<file>` (C99 6.10.2)
+- `#pragma once`, a common extension: without it, a header with no include guard is read again
+- a line of `#error` or `#pragma` that isn't valid tokens, such as `#error don't`: GCC takes it
+  as text, chk stops at the scanner
+- `__STDC_IEC_559__` and the other optional predefined macros
+
+## Planned
+
+The semantic phase comes next. Newer standards wait.
+
+### Wide character constants and strings
+
+`L'x'` and `L"..."` (C89 6.1.3.4 and 6.1.4) are not scanned yet: chk reads the `L` as a name. A
+scanner step, found while testing `_Pragma`.
+
+### Newer standards
+
+C99 is parsed (Phase 19, see "C99 design"). C11 would be next, when we choose to: `_Static_assert`,
+`_Noreturn`, `_Alignas` and `_Alignof`, `_Generic`, anonymous structs and unions, `_Atomic`,
+`_Thread_local`, and the `u`, `U` and `u8` prefixes of character constants and strings. Not
+planned yet.
 
 ### Semantic phase
 
