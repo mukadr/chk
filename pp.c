@@ -207,6 +207,13 @@ static void append(struct token **toks, int *n, struct token t)
     (*toks)[(*n)++] = t;
 }
 
+/* Add the character c at the end of the text *buf of *len characters. */
+static void append_char(char **buf, size_t *len, char c)
+{
+    *buf = grow(*buf, *len + 1);
+    (*buf)[(*len)++] = c;
+}
+
 /*
  * macro-parameters:
  *     identifier-list? ')'
@@ -1160,10 +1167,36 @@ static void include(struct pp *pp, struct token directive)
 
 /*
  * control-line:
+ *     '#' 'error' pp-tokens? new-line
+ *
+ * Stop, with the tokens of the line as the message (C99 6.10.5): as written,
+ * not expanded, with one space where there was whitespace between two.
+ */
+static void error_line(struct pp *pp, struct token directive)
+{
+    struct token t;
+    char *text = NULL;
+    size_t len = 0;
+    int i;
+
+    while (!at_line_end(&pp->sc)) {
+        t = next_token(&pp->sc);
+        if (len == 0 || t.space)
+            append_char(&text, &len, ' ');
+        for (i = 0; i < t.len; i++)
+            append_char(&text, &len, t.start[i]);
+    }
+    append_char(&text, &len, '\0');
+    pp_error(pp, directive, "#error%s", text);
+}
+
+/*
+ * control-line:
  *     '#' new-line
  *     '#' 'define' ...
  *     '#' 'undef' ...
  *     '#' 'include' ...
+ *     '#' 'error' ...
  *
  * if-section:
  *     '#' 'if' ...
@@ -1196,6 +1229,8 @@ static void directive(struct pp *pp)
         undef(pp, name);
     else if (is_word(name, "include"))
         include(pp, name);
+    else if (is_word(name, "error"))
+        error_line(pp, name);
     else if (is_word(name, "if"))
         if_line(pp, name);
     else if (is_word(name, "ifdef"))
@@ -1393,13 +1428,6 @@ static void expand_argument(struct pp *pp, struct token *toks, int n, struct tok
         append(out, nout, t);
     }
     pp->expanding = e->next;
-}
-
-/* Add the character c at the end of the text *buf of *len characters. */
-static void append_char(char **buf, size_t *len, char c)
-{
-    *buf = grow(*buf, *len + 1);
-    (*buf)[(*len)++] = c;
 }
 
 /*
