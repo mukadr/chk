@@ -781,6 +781,40 @@ struct token next_token(struct scanner *s)
     return t;
 }
 
+/*
+ * header-name:
+ *     '<' h-char+ '>'
+ *
+ * The next token after #include: a header name if it starts with '<', or else
+ * whatever next_token finds, such as the string of #include "file". Anywhere
+ * else, <stdio.h> is several tokens, so the preprocessor asks for this one
+ * where it can be (C99 6.4.7). Like a string it ends with its line, but it has
+ * no escapes: a '\' is a character like any other. h-char+ is checked by the
+ * caller, which reports an empty name.
+ */
+struct token next_header_name(struct scanner *s)
+{
+    struct scanner ahead = *s;
+    struct token t;
+
+    t.bol = 0;
+    skip_whitespace(&ahead, &t);
+    if (*ahead.cur != '<')
+        return next_token(s);
+    t = next_token(s);      /* the '<', or a punctuator that starts with it: the start is what counts */
+    t.kind = TOK_HEADER_NAME;
+    while (*s->cur != '>') {
+        if (*s->cur == '\0' || *s->cur == '\n')
+            scan_error(s, t.line, t.col, "missing terminating > character");
+        next_char(s);
+    }
+    next_char(s);   /* the '>' */
+    t.len = s->cur - t.start;
+    if (s->spliced)
+        clean_text(&t);
+    return t;
+}
+
 const char *token_name(enum token_kind kind)
 {
     switch (kind) {
@@ -948,6 +982,8 @@ const char *token_name(enum token_kind kind)
         return "'#'";
     case TOK_HASHHASH:
         return "'##'";
+    case TOK_HEADER_NAME:
+        return "header name";
     case TOK_PIPE_ASSIGN:
         return "'|='";
     case TOK_SHL_ASSIGN:

@@ -95,7 +95,8 @@ enum token_kind {
     TOK_ANDAND,
     TOK_OROR,
     TOK_HASH,       /* # and ##, which only the preprocessor reads */
-    TOK_HASHHASH
+    TOK_HASHHASH,
+    TOK_HEADER_NAME /* <stdio.h>, only after #include: see next_header_name */
 };
 
 struct token {
@@ -122,6 +123,7 @@ struct scanner {
 
 void scanner_init(struct scanner *s, const char *filename, const char *src);
 struct token next_token(struct scanner *s);
+struct token next_header_name(struct scanner *s);
 int at_line_end(const struct scanner *s);
 int skip_to_directive(struct scanner *s);
 const char *token_name(enum token_kind kind);

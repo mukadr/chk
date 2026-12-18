@@ -1,1 +1,1 @@
-int no_both;
+int both_in_include_dir;

@@ -1,0 +1,4 @@
+int in_angle;
+int both_in_include_dir;
+int next_to_dir_only;
+int x = 1 < 2, y = 3 > 2;

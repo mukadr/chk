@@ -1005,13 +1005,17 @@ static char *read_in(const char *dir, size_t dirlen, const char *name, size_t le
 
 /*
  * control-line:
- *     '#' 'include' string-literal new-line
+ *     '#' 'include' header-name new-line
  *
- * Read the file the string names, as if it were where the line is, and then
- * the rest of this one (C99 6.10.2). It is looked for next to the file being
- * read, and then in the directories of -I options, in order. Its text is kept
- * for good: the tokens point into it. An if-section must end in the file it
- * starts in.
+ * header-name:
+ *     '<' h-char+ '>'
+ *     '"' q-char+ '"'
+ *
+ * Read the file the header name names, as if it were where the line is, and
+ * then the rest of this one (C99 6.10.2). A "file" is looked for next to the
+ * file being read, and then, like a <file>, in the directories of -I options,
+ * in order. Its text is kept for good: the tokens point into it. An
+ * if-section must end in the file it starts in.
  */
 static void include(struct pp *pp, struct token directive)
 {
@@ -1023,13 +1027,18 @@ static void include(struct pp *pp, struct token directive)
 
     if (at_line_end(&pp->sc))
         pp_error(pp, directive, "'#include' needs a file name");
-    name = next_token(&pp->sc);
-    if (name.kind != TOK_STRING || name.start[0] != '"')
-        pp_error(pp, name, "expected a file name in quotes after '#include', found '%.*s'", name.len, name.start);
+    name = next_header_name(&pp->sc);
+    if (name.kind != TOK_HEADER_NAME && (name.kind != TOK_STRING || name.start[0] != '"'))
+        pp_error(pp, name, "expected \"file\" or <file> after '#include', found '%.*s'", name.len, name.start);
+    if (name.len == 2)
+        pp_error(pp, name, "empty file name in '#include'");
     check_line_end(pp, directive);
     if (pp->nincludes == MAX_INCLUDES)
         pp_error(pp, directive, "'#include' nested more than %d deep", MAX_INCLUDES);
-    src = read_in(from, slash != NULL ? (size_t)(slash - from + 1) : 0, name.start + 1, name.len - 2, &path);
+    src = NULL;
+    errno = ENOENT;     /* if there is nowhere to look */
+    if (name.kind == TOK_STRING)
+        src = read_in(from, slash != NULL ? (size_t)(slash - from + 1) : 0, name.start + 1, name.len - 2, &path);
     for (i = 0; src == NULL && pp->include_dirs[i] != NULL; i++)
         src = read_in(pp->include_dirs[i], strlen(pp->include_dirs[i]), name.start + 1, name.len - 2, &path);
     if (src == NULL)
