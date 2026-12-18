@@ -800,11 +800,49 @@ static struct value eval_conditional(struct if_expr *e)
 }
 
 /*
+ * defined-expression:
+ *     'defined' identifier
+ *     'defined' '(' identifier ')'
+ *
+ * Replace each use of defined in the n tokens of an #if line by 1 if the
+ * name is a macro's, or by 0, as if it were that number. It comes before the
+ * line is expanded, or the name would be replaced by its macro. Returns how
+ * many tokens are left.
+ */
+static int replace_defined(struct pp *pp, struct token *toks, int n)
+{
+    struct token result, name;
+    int i = 0, out = 0, paren;
+
+    while (i < n) {
+        if (!is_word(toks[i], "defined")) {
+            toks[out++] = toks[i++];
+            continue;
+        }
+        result = toks[i++];
+        paren = i < n && toks[i].kind == TOK_LPAREN;
+        i += paren;
+        if (i == n || !is_identifier(toks[i]))
+            pp_error(pp, i < n ? toks[i] : result, "expected a macro name after 'defined'");
+        name = toks[i++];
+        if (paren && (i == n || toks[i].kind != TOK_RPAREN))
+            pp_error(pp, i < n ? toks[i] : name, "expected ')' after 'defined(%.*s'", name.len, name.start);
+        i += paren;
+        result.kind = TOK_NUMBER;
+        result.start = find_macro(pp, name) != NULL ? "1" : "0";
+        result.len = 1;
+        toks[out++] = result;
+    }
+    return out;
+}
+
+/*
  * if-section:
  *     '#' 'if' conditional-expression new-line group? else-group? endif-line
  *
- * The group is kept if the expression isn't 0. The rest of the line is
- * expanded on its own, as an argument is, and then evaluated.
+ * The group is kept if the expression isn't 0. The rest of the line, its uses
+ * of defined replaced, is expanded on its own, as an argument is, and then
+ * evaluated.
  */
 static void if_line(struct pp *pp, struct token directive)
 {
@@ -822,6 +860,7 @@ static void if_line(struct pp *pp, struct token directive)
     e.pp = pp;
     e.pos = 0;
     e.unevaluated = 0;
+    nline = replace_defined(pp, line, nline);
     expand_argument(pp, line, nline, &e.toks, &ntoks);
     t = directive;
     t.kind = TOK_EOF;
