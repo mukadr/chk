@@ -1703,6 +1703,41 @@ static struct token builtin_value(struct token t)
     return t;
 }
 
+/* Report that t, in a use of _Pragma, isn't what should be there. */
+static void pragma_expected(struct pp *pp, struct token t, const char *what)
+{
+    if (t.kind == TOK_EOF)
+        pp_error(pp, t, "expected %s in '_Pragma', found end of file", what);
+    pp_error(pp, t, "expected %s in '_Pragma', found '%.*s'", what, t.len, t.start);
+}
+
+/*
+ * pragma-operator:
+ *     '_Pragma' '(' string-literal ')'
+ *
+ * Do what #pragma would do with the text of the string (C99 6.10.9): an
+ * operator, not a directive, so that a macro can make a pragma, as in
+ * #define DO(x) _Pragma(#x). chk ignores every pragma, so this checks the
+ * form and makes no token; the '_Pragma', whose token is op, has been read.
+ * Its flags go to whichever token comes next, as for an empty expansion.
+ */
+static void pragma_operator(struct pp *pp, struct token op)
+{
+    struct token t;
+
+    t = unexpanded_token(pp);
+    if (t.kind != TOK_LPAREN)
+        pragma_expected(pp, t, "'('");
+    t = unexpanded_token(pp);
+    if (t.kind != TOK_STRING)
+        pragma_expected(pp, t, "a string literal");
+    t = unexpanded_token(pp);
+    if (t.kind != TOK_RPAREN)
+        pragma_expected(pp, t, "')'");
+    pp->pending_bol |= op.bol;
+    pp->pending_space |= op.space;
+}
+
 /*
  * The next token of the program. A name of a macro is replaced by the
  * macro's body, which is then read in its turn, so a macro inside it is
@@ -1711,7 +1746,8 @@ static struct token builtin_value(struct token t)
  * marked, and never replaced, even when an argument it is in is read again in
  * the body of another macro (C99 6.10.3.4): #define x 2 * x makes f(x) 2 * x
  * with #define f(a) a, not 2 * 2 * x. __LINE__ and __FILE__ are replaced by
- * their values, unless they are the names of macros in pp->macros.
+ * their values, unless they are the names of macros in pp->macros, and a use
+ * of _Pragma is carried out.
  */
 struct token pp_next_token(struct pp *pp)
 {
@@ -1727,6 +1763,10 @@ struct token pp_next_token(struct pp *pp)
         pp->pending_space = 0;
         if (t.kind == TOK_EOF || t.noexpand || !is_identifier(t))
             return t;
+        if (is_word(t, "_Pragma")) {
+            pragma_operator(pp, t);
+            continue;
+        }
         m = find_macro(pp, t);
         if (m == NULL)
             return is_builtin(t) ? builtin_value(t) : t;
