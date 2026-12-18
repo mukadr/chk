@@ -21,6 +21,7 @@ static void predefine_date_time(struct pp *pp);
 void pp_init(struct pp *pp, const char *filename, const char *src, const char **include_dirs)
 {
     scanner_init(&pp->sc, filename, src);
+    pp->path = filename;
     pp->include_dirs = include_dirs;
     pp->includes = NULL;
     pp->nincludes = 0;
@@ -1034,6 +1035,20 @@ static int replace_defined(struct pp *pp, struct token *toks, int n)
     return out;
 }
 
+/* The tokens on the rest of a directive's line, as written, in *line and *n. */
+static void rest_of_line(struct pp *pp, struct token **line, int *n)
+{
+    struct token t;
+
+    *line = NULL;
+    *n = 0;
+    while (!at_line_end(&pp->sc)) {
+        t = next_token(&pp->sc);
+        reject_va_args(pp, t);
+        append(line, n, t);
+    }
+}
+
 /*
  * The value of the expression of an #if or an #elif, on the rest of the line:
  * 1 if it isn't 0, else 0. The line, its uses of defined replaced, is expanded
@@ -1042,16 +1057,12 @@ static int replace_defined(struct pp *pp, struct token *toks, int n)
 static int if_value(struct pp *pp, struct token directive)
 {
     struct if_expr e;
-    struct token *line = NULL;
+    struct token *line;
     struct token t;
-    int nline = 0, ntoks;
+    int nline, ntoks;
     struct value value;
 
-    while (!at_line_end(&pp->sc)) {
-        t = next_token(&pp->sc);
-        reject_va_args(pp, t);
-        append(&line, &nline, t);
-    }
+    rest_of_line(pp, &line, &nline);
     e.pp = pp;
     e.directive = directive;
     e.pos = 0;
@@ -1136,7 +1147,7 @@ static void include(struct pp *pp, struct token directive)
 {
     struct token name;
     struct include *inc;
-    const char *from = pp->sc.filename, *slash = strrchr(from, '/');
+    const char *from = pp->path, *slash = strrchr(from, '/');
     char *path, *src;
     int i;
 
@@ -1161,8 +1172,55 @@ static void include(struct pp *pp, struct token directive)
     pp->includes = grow(pp->includes, (pp->nincludes + 1) * sizeof(*pp->includes));
     inc = &pp->includes[pp->nincludes++];
     inc->sc = pp->sc;
+    inc->path = pp->path;
     inc->nifs = pp->nifs;
     scanner_init(&pp->sc, path, src);
+    pp->path = path;
+}
+
+/*
+ * control-line:
+ *     '#' 'line' digit-sequence string-literal? new-line
+ *
+ * Make the next line the one numbered by the digits, and of the file the
+ * string names, if there is one (C99 6.10.4). That is what __LINE__, __FILE__
+ * and errors give from then on, until the end of the file. The line is
+ * macro-expanded first, as an argument is. The digits are decimal, even with
+ * a 0 first, and the number must be from 1 to 2147483647. The real path stays,
+ * for #include to look next to.
+ */
+static void line_directive(struct pp *pp, struct token directive)
+{
+    struct token *line, *toks, t;
+    int nline, ntoks, i;
+    unsigned long number = 0;
+    char *name;
+
+    rest_of_line(pp, &line, &nline);
+    expand_argument(pp, line, nline, &toks, &ntoks);
+    if (ntoks == 0)
+        pp_error(pp, directive, "'#line' needs a line number");
+    t = toks[0];
+    for (i = 0; i < t.len; i++) {
+        if (!isdigit((unsigned char)t.start[i]))
+            pp_error(pp, t, "expected a line number after '#line', found '%.*s'", t.len, t.start);
+        if (number <= 2147483647UL)
+            number = number * 10 + (t.start[i] - '0');
+    }
+    if (number == 0 || number > 2147483647UL)
+        pp_error(pp, t, "the line number in '#line' must be from 1 to 2147483647, not %.*s", t.len, t.start);
+    if (ntoks > 1) {
+        t = toks[1];
+        if (t.kind != TOK_STRING || t.start[0] != '"')
+            pp_error(pp, t, "expected a file name in quotes after the line number, found '%.*s'", t.len, t.start);
+        name = grow(NULL, t.len - 1);
+        memcpy(name, t.start + 1, t.len - 2);
+        name[t.len - 2] = '\0';
+        pp->sc.filename = name;     /* kept for good, as the file of the tokens read from here */
+    }
+    if (ntoks > 2)
+        pp_error(pp, toks[2], "extra tokens after '#line'");
+    pp->sc.line = (int)number - 1;  /* the newline that ends this line counts one */
 }
 
 /*
@@ -1196,6 +1254,7 @@ static void error_line(struct pp *pp, struct token directive)
  *     '#' 'define' ...
  *     '#' 'undef' ...
  *     '#' 'include' ...
+ *     '#' 'line' ...
  *     '#' 'error' ...
  *
  * if-section:
@@ -1229,6 +1288,8 @@ static void directive(struct pp *pp)
         undef(pp, name);
     else if (is_word(name, "include"))
         include(pp, name);
+    else if (is_word(name, "line"))
+        line_directive(pp, name);
     else if (is_word(name, "error"))
         error_line(pp, name);
     else if (is_word(name, "if"))
@@ -1328,7 +1389,9 @@ static struct token unexpanded_token(struct pp *pp)
             pp_error(pp, t, "'#%.*s' without '#endif'", t.len, t.start);
         }
         if (t.kind == TOK_EOF && pp->nincludes > 0) {
-            pp->sc = pp->includes[--pp->nincludes].sc;
+            pp->nincludes--;
+            pp->sc = pp->includes[pp->nincludes].sc;
+            pp->path = pp->includes[pp->nincludes].path;
             continue;
         }
         if (t.kind != TOK_HASH || !t.bol) {

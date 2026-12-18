@@ -1,0 +1,13 @@
+int a = 2;
+int b = 100;
+int c = 101;
+const char *d = "renamed.c";
+int e = 201;
+int f = 300;
+const char *g = "macro.c";
+int h = 10;
+const char *i = "macro.c";
+const char *in_header = "tests/pp/include/file.h";
+int header_line = 2;
+const char *j = "macro.c";
+int k = 14;
