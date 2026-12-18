@@ -14,7 +14,7 @@ ast.o: ast.h scanner.h type.h
 type.o: type.h
 
 test: chk
-	sh tests/run.sh
+	CC="$(CC)" sh tests/run.sh
 
 clean:
 	rm -f chk $(OBJS)

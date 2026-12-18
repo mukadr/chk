@@ -106,6 +106,8 @@ The style is also recorded in `.editorconfig`.
 - `tests/ok/*.c` must be accepted and `tests/err/*.c` must be rejected. Run them with `make test`, which uses `tests/run.sh`.
 - `tests/ast/NAME.c` are golden tests: the output of `chk --dump-ast` must match `tests/ast/NAME.expected` exactly.
 - `tests/pp/NAME.c` are golden tests too: the output of `chk -E` must match `tests/pp/NAME.expected` exactly.
+- `tests/target/NAME.c` depend on the machine, so they have no `.expected`: `chk -E` must print what the compiler
+  that built chk prints with `-E -P` (`$CC`, or `cc`), blank lines aside.
 - The runner gives every test `-I tests/include`, which holds headers any test can include with `<file>`. A header
   only one test needs goes next to it, e.g. in `tests/pp/include/`; it ends in `.h`, so it is not a test itself.
 - The runner also sets `SOURCE_DATE_EPOCH`, so that `__DATE__` and `__TIME__` are the same in every run.

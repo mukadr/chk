@@ -1,7 +1,8 @@
 #!/bin/sh
 # Corpus runner: tests/ok/*.c must be accepted, tests/err/*.c rejected,
 # `chk --dump-ast tests/ast/NAME.c` must print exactly tests/ast/NAME.expected,
-# and `chk -E tests/pp/NAME.c` must print exactly tests/pp/NAME.expected.
+# `chk -E tests/pp/NAME.c` must print exactly tests/pp/NAME.expected,
+# and `chk -E tests/target/NAME.c` must print what `cc -E -P` prints for it.
 # chk always runs with -I tests/include, so a test can include a header from there.
 #
 # Every err test names the error it expects in a comment:
@@ -76,6 +77,29 @@ for f in tests/pp/*.c; do
     elif ! printf '%s\n' "$out" | diff -u "$expected" - >/dev/null; then
         echo "FAIL (wrong tokens): $f"
         printf '%s\n' "$out" | diff -u "$expected" - | sed 's/^/    /'
+        fail=$((fail + 1))
+    else
+        pass=$((pass + 1))
+    fi
+done
+
+# tests/target/*.c depend on the machine: chk -E must print what the compiler that
+# built chk prints with -E -P, blank lines aside.
+for f in tests/target/*.c; do
+    [ -e "$f" ] || continue
+    if ! want=$(${CC:-cc} -E -P "$f" 2>&1); then
+        echo "FAIL (${CC:-cc} rejected it): $f"
+        fail=$((fail + 1))
+    elif ! out=$($chk -E "$f" 2>&1); then
+        echo "FAIL (rejected): $f"
+        printf '    %s\n' "$out"
+        fail=$((fail + 1))
+    elif want=$(printf '%s\n' "$want" | grep -v '^[[:space:]]*$'); [ "$out" != "$want" ]; then
+        echo "FAIL (not as ${CC:-cc}): $f"
+        echo "    ${CC:-cc} -E -P:"
+        printf '%s\n' "$want" | sed 's/^/        /'
+        echo "    chk -E:"
+        printf '%s\n' "$out" | sed 's/^/        /'
         fail=$((fail + 1))
     else
         pass=$((pass + 1))

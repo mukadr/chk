@@ -8,15 +8,17 @@
 #include <time.h>
 #include "pp.h"
 
-static void predefine(struct pp *pp, const char *definition);
+static void predefine(struct pp *pp, const char *definition, int is_standard);
 static void predefine_date_time(struct pp *pp);
+static void predefine_target(struct pp *pp);
 
 /*
  * Start reading src, the text of the file filename. The macros that C
  * predefines with a fixed value (C99 6.10.8) are there from the start: chk is
  * a C99 implementation, and a hosted one, with a library, as opposed to a
  * freestanding one for a kernel. So are __DATE__ and __TIME__, fixed for the
- * run. __LINE__ and __FILE__ are not in the table: see builtin_value.
+ * run, and the macros that describe the target. __LINE__ and __FILE__ are not
+ * in the table: see builtin_value.
  */
 void pp_init(struct pp *pp, const char *filename, const char *src, const char **include_dirs)
 {
@@ -32,10 +34,11 @@ void pp_init(struct pp *pp, const char *filename, const char *src, const char **
     pp->has_peeked = 0;
     pp->pending_bol = 0;
     pp->pending_space = 0;
-    predefine(pp, "__STDC__ 1");
-    predefine(pp, "__STDC_HOSTED__ 1");
-    predefine(pp, "__STDC_VERSION__ 199901L");
+    predefine(pp, "__STDC__ 1", 1);
+    predefine(pp, "__STDC_HOSTED__ 1", 1);
+    predefine(pp, "__STDC_VERSION__ 199901L", 1);
     predefine_date_time(pp);
+    predefine_target(pp);
 }
 
 /* realloc, but chk stops if memory runs out. */
@@ -365,9 +368,10 @@ static void define(struct pp *pp, struct token directive)
 
 /*
  * Define a macro as if by #define and then definition, which is read from the
- * file <built-in>. The tokens point into definition, so it must last.
+ * file <built-in>. The tokens point into definition, so it must last. A macro
+ * of C's own, is_standard, can't be defined again or undefined.
  */
-static void predefine(struct pp *pp, const char *definition)
+static void predefine(struct pp *pp, const char *definition, int is_standard)
 {
     struct scanner file = pp->sc;
     struct token directive;
@@ -379,7 +383,7 @@ static void predefine(struct pp *pp, const char *definition)
     directive.len = 6;
     directive.file = "<built-in>";
     define(pp, directive);
-    pp->macros->is_predefined = 1;     /* define put it first */
+    pp->macros->is_predefined = is_standard;   /* define put it first */
     pp->sc = file;
 }
 
@@ -422,8 +426,85 @@ static void predefine_date_time(struct pp *pp)
     clock = grow(NULL, 64);
     sprintf(date, "__DATE__ \"%s %2d %d\"", months[tm->tm_mon], tm->tm_mday, tm->tm_year + 1900);
     sprintf(clock, "__TIME__ \"%02d:%02d:%02d\"", tm->tm_hour, tm->tm_min, tm->tm_sec);
-    predefine(pp, date);
-    predefine(pp, clock);
+    predefine(pp, date, 1);
+    predefine(pp, clock, 1);
+}
+
+/*
+ * Predefine the macros that describe the target, the machine a program is
+ * for: its processor, its data model and its system. Headers ask for them, as
+ * glibc's choose the layout of a struct by __x86_64__. chk has no target of its
+ * own, so it takes the machine it runs on, as the compiler that built it saw
+ * it: each of these is defined if that compiler defined it, and to 1, as it
+ * did. They are not C's, so a program may undefine them, as GCC allows.
+ * tests/target/macros.c checks that chk and the compiler agree.
+ */
+static void predefine_target(struct pp *pp)
+{
+#ifdef __x86_64__
+    predefine(pp, "__x86_64__ 1", 0);
+#endif
+#ifdef __x86_64
+    predefine(pp, "__x86_64 1", 0);
+#endif
+#ifdef __amd64__
+    predefine(pp, "__amd64__ 1", 0);
+#endif
+#ifdef __amd64
+    predefine(pp, "__amd64 1", 0);
+#endif
+#ifdef __i386__
+    predefine(pp, "__i386__ 1", 0);
+#endif
+#ifdef __i386
+    predefine(pp, "__i386 1", 0);
+#endif
+#ifdef __aarch64__
+    predefine(pp, "__aarch64__ 1", 0);
+#endif
+#ifdef __arm__
+    predefine(pp, "__arm__ 1", 0);
+#endif
+#ifdef __riscv
+    predefine(pp, "__riscv 1", 0);
+#endif
+#ifdef __LP64__
+    predefine(pp, "__LP64__ 1", 0);
+#endif
+#ifdef _LP64
+    predefine(pp, "_LP64 1", 0);
+#endif
+#ifdef __ILP32__
+    predefine(pp, "__ILP32__ 1", 0);
+#endif
+#ifdef _ILP32
+    predefine(pp, "_ILP32 1", 0);
+#endif
+#ifdef __linux__
+    predefine(pp, "__linux__ 1", 0);
+#endif
+#ifdef __linux
+    predefine(pp, "__linux 1", 0);
+#endif
+#ifdef __gnu_linux__
+    predefine(pp, "__gnu_linux__ 1", 0);
+#endif
+#ifdef __unix__
+    predefine(pp, "__unix__ 1", 0);
+#endif
+#ifdef __unix
+    predefine(pp, "__unix 1", 0);
+#endif
+#ifdef __ELF__
+    predefine(pp, "__ELF__ 1", 0);
+#endif
+#ifdef __APPLE__
+    predefine(pp, "__APPLE__ 1", 0);
+#endif
+#ifdef __MACH__
+    predefine(pp, "__MACH__ 1", 0);
+#endif
+    (void)pp;   /* on a machine none of them is for */
 }
 
 /* The macro name after #undef, #ifdef or #ifndef, which must be the last thing on the line. */
