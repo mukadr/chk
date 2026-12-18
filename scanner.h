@@ -130,5 +130,6 @@ struct token next_header_name(struct scanner *s);
 int at_line_end(const struct scanner *s);
 int skip_to_directive(struct scanner *s);
 const char *token_name(enum token_kind kind);
+unsigned long token_hash(struct token t);
 
 #endif

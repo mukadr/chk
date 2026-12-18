@@ -150,19 +150,12 @@ static void reject_va_args(struct pp *pp, struct token t)
 /*
  * The list of macros that a macro named t belongs in. Every identifier the
  * preprocessor reads is looked up, and the system headers define thousands of
- * macros, so they are spread over MACRO_BUCKETS lists by a hash of the name
- * (FNV-1a), and a lookup only walks one short list.
+ * macros, so they are spread over MACRO_BUCKETS lists by a hash of the name,
+ * and a lookup only walks one short list.
  */
 static struct macro **macro_bucket(struct pp *pp, struct token t)
 {
-    unsigned long h = 2166136261UL;
-    int i;
-
-    for (i = 0; i < t.len; i++) {
-        h ^= (unsigned char)t.start[i];
-        h = (h * 16777619UL) & 0xffffffffUL;
-    }
-    return &pp->macros[h & (MACRO_BUCKETS - 1)];
+    return &pp->macros[token_hash(t) & (MACRO_BUCKETS - 1)];
 }
 
 /* The macro named by t, or NULL. */

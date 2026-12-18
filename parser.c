@@ -10,16 +10,25 @@
 /*
  * A declared name. The parser needs these to tell a typedef name from any
  * other name, and records the others too because they can hide a typedef
- * name: in a block with int T; the T is no longer a type. The newest symbol
- * comes first in the list, so a lookup finds the innermost declaration of a
- * name, and a scope ends by putting the list back the way it was when the
- * scope began.
+ * name: in a block with int T; the T is no longer a type.
+ *
+ * Every identifier the parser reads is looked up, and the system headers
+ * declare thousands of names, so the symbols are spread over SYMBOL_BUCKETS
+ * lists by a hash of the name. Each symbol is also in one list of them all,
+ * newest first, which keeps the order they were declared in: a scope ends by
+ * taking the newest ones off again, back to where the scope began. A bucket
+ * has its newest symbol first too, so a lookup finds the innermost
+ * declaration of a name, and a symbol being taken off is always the first of
+ * its bucket.
  */
+#define SYMBOL_BUCKETS 4096     /* a power of two, so a hash picks one with a mask */
+
 struct symbol {
     struct token name;
     int is_typedef;
     struct type *type;      /* the type the typedef name stands for */
-    struct symbol *next;
+    struct symbol *next;    /* the symbol declared before it */
+    struct symbol *shadowed;    /* the next symbol in the same bucket, older */
 };
 
 struct parser {
@@ -28,7 +37,8 @@ struct parser {
     struct token prev;  /* the token consumed last */
     struct token ahead; /* the token after tok, when peek() has read it */
     int has_ahead;
-    struct symbol *symbols;
+    struct symbol *symbols;     /* every symbol in scope, newest first */
+    struct symbol *buckets[SYMBOL_BUCKETS];     /* the same symbols, by the hash of their names */
 };
 
 static void advance(struct parser *p)
@@ -108,17 +118,42 @@ static void expect(struct parser *p, enum token_kind kind)
         expected(p, token_name(kind));
 }
 
+/* The list of symbols that a symbol named t belongs in. */
+static struct symbol **symbol_bucket(struct parser *p, struct token t)
+{
+    return &p->buckets[token_hash(t) & (SYMBOL_BUCKETS - 1)];
+}
+
 /* Record a name, in the current scope: a typedef name for type, or another name. */
 static void add_symbol(struct parser *p, struct token name, int is_typedef, struct type *type)
 {
     struct symbol *sym;
+    struct symbol **bucket;
 
     sym = alloc(sizeof(*sym));
     sym->name = name;
     sym->is_typedef = is_typedef;
     sym->type = type;
+    bucket = symbol_bucket(p, name);
+    sym->shadowed = *bucket;
+    *bucket = sym;
     sym->next = p->symbols;
     p->symbols = sym;
+}
+
+/*
+ * End the scopes opened since outer was the newest symbol: forget the names
+ * declared since then.
+ */
+static void end_scope(struct parser *p, struct symbol *outer)
+{
+    struct symbol *sym;
+
+    while (p->symbols != outer) {
+        sym = p->symbols;
+        *symbol_bucket(p, sym->name) = sym->shadowed;
+        p->symbols = sym->next;
+    }
 }
 
 /* Record the name a node declares, in the current scope. */
@@ -155,7 +190,7 @@ static struct type *typedef_type(struct parser *p)
 
     if (p->tok.kind != TOK_IDENT)
         return NULL;
-    for (sym = p->symbols; sym != NULL; sym = sym->next) {
+    for (sym = *symbol_bucket(p, p->tok); sym != NULL; sym = sym->shadowed) {
         if (sym->name.len == p->tok.len && memcmp(sym->name.start, p->tok.start, p->tok.len) == 0)
             return sym->is_typedef ? sym->type : NULL;
     }
@@ -633,7 +668,7 @@ static struct type *parse_function_suffix(struct parser *p, struct type *type)
     if (p->tok.kind != TOK_RPAREN)
         params = parse_parameter_list(p);
     expect(p, TOK_RPAREN);
-    p->symbols = outer;
+    end_scope(p, outer);
     return func_returning(parse_declarator_suffixes(p, type), params);
 }
 
@@ -1654,7 +1689,7 @@ static struct node *parse_statement(struct parser *p)
         n->lhs->next = parse_for_part(p, TOK_SEMI);
         n->lhs->next->next = parse_for_part(p, TOK_RPAREN);
         n->rhs = parse_statement(p);
-        p->symbols = outer;
+        end_scope(p, outer);
         break;
     case TOK_SWITCH:
         advance(p);
@@ -1931,7 +1966,7 @@ static struct node *parse_compound_statement(struct parser *p)
             tail = &(*tail)->next;
     }
     expect(p, TOK_RBRACE);
-    p->symbols = outer;
+    end_scope(p, outer);
     return block;
 }
 
@@ -2026,7 +2061,7 @@ static struct node *parse_external_declaration(struct parser *p)
                 declare(p, param);
         }
         first->rhs = parse_compound_statement(p);
-        p->symbols = outer;
+        end_scope(p, outer);
         return with_definition(def, first);
     }
     last = first;
@@ -2058,10 +2093,13 @@ static struct node *parse_translation_unit(struct parser *p)
 struct node *parse(const char *filename, const char *src, const char **include_dirs)
 {
     struct parser p;
+    int i;
 
     pp_init(&p.pp, filename, src, include_dirs);
     p.has_ahead = 0;
     p.symbols = NULL;
+    for (i = 0; i < SYMBOL_BUCKETS; i++)
+        p.buckets[i] = NULL;
     predeclare(&p);
     advance(&p);
     return parse_translation_unit(&p);
