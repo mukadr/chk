@@ -116,6 +116,8 @@ steps once we start it; the steps sketched below are a starting point, not a con
   - files: `#include "file"` and `#include <file>`, `-I` options, and `#line`
   - the predefined macros, `__FILE__`, `__LINE__`, `__STDC__`, `__STDC_HOSTED__`,
     `__STDC_VERSION__`, `__DATE__` and `__TIME__`; `#error`, `#pragma` and `_Pragma`
+- **Step 132: wide literals**, `L'x'` and `L"..."` (C89 6.1.3.4 and 6.1.4), found missing while
+  testing `_Pragma`: an `L` right before a quote is part of the token, not a name.
 
 ## AST design
 
@@ -574,11 +576,6 @@ Not done yet, each a step when we want it:
 ## Planned
 
 The semantic phase comes next. Newer standards wait.
-
-### Wide character constants and strings
-
-`L'x'` and `L"..."` (C89 6.1.3.4 and 6.1.4) are not scanned yet: chk reads the `L` as a name. A
-scanner step, found while testing `_Pragma`.
 
 ### Newer standards
 

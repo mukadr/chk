@@ -644,6 +644,18 @@ struct token next_token(struct scanner *s)
     c = *s->cur;
     if (c == '\0') {
         t.kind = TOK_EOF;
+    } else if (c == 'L' && (peek_char(s, 1) == '\'' || peek_char(s, 1) == '"')) {
+        /* L'x' and L"x" are wide, of wchar_t: the L is part of the token, not a name */
+        next_char(s);
+        c = *s->cur;
+        next_char(s);
+        if (c == '\'') {
+            scan_char_const(s, t.line, t.col);
+            t.kind = TOK_CHARCONST;
+        } else {
+            scan_quoted(s, '"', t.line, t.col);
+            t.kind = TOK_STRING;
+        }
     } else if (is_ident_start(c)) {
         while (is_ident_char(*s->cur))
             next_char(s);

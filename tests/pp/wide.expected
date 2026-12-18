@@ -1,0 +1,2 @@
+wchar_t *w = L"pasted";
+char *s = "L\"a\\n\"";

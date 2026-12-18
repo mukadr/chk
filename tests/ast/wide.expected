@@ -1,0 +1,17 @@
+unit
+  var int c
+    char L'x'
+  var int n
+    char L'\n'
+  var char *s
+    string L"wide"
+  var char *t
+    string
+      string "narrow"
+      string L"wide"
+  var int L
+    number 1
+  var int l
+    binary +
+      ident L
+      char 'x'
