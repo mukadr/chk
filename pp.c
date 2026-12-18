@@ -7,9 +7,10 @@
 #include <string.h>
 #include "pp.h"
 
-void pp_init(struct pp *pp, const char *filename, const char *src)
+void pp_init(struct pp *pp, const char *filename, const char *src, const char **include_dirs)
 {
     scanner_init(&pp->sc, filename, src);
+    pp->include_dirs = include_dirs;
     pp->includes = NULL;
     pp->nincludes = 0;
     pp->macros = NULL;
@@ -973,22 +974,33 @@ static void if_line(struct pp *pp, struct token directive)
 #define MAX_INCLUDES 200
 
 /*
- * The path of the file that name, a string literal, names, from the file
- * from: next to it, in the same directory, unless the name is an absolute
- * path. It is kept for good, as the file of the tokens read from there.
+ * Read the file named by the len characters of name in the directory whose
+ * path is the first dirlen characters of dir, with a '/' added if they don't
+ * end with one. An absolute name is read as it is. Returns its text, and its
+ * path in *path, kept for good as the file of the tokens read from there; or
+ * NULL, with errno set, if it can't be opened.
  */
-static char *include_path(const char *from, struct token name)
+static char *read_in(const char *dir, size_t dirlen, const char *name, size_t len, char **path)
 {
-    const char *slash = strrchr(from, '/');
-    size_t dir = slash != NULL && name.start[1] != '/' ? (size_t)(slash - from + 1) : 0;
-    size_t len = name.len - 2;  /* without the quotes */
-    char *path;
+    int slash, saved;
+    char *src;
 
-    path = grow(NULL, dir + len + 1);
-    memcpy(path, from, dir);
-    memcpy(path + dir, name.start + 1, len);
-    path[dir + len] = '\0';
-    return path;
+    if (name[0] == '/')
+        dirlen = 0;
+    slash = dirlen > 0 && dir[dirlen - 1] != '/';
+    *path = grow(NULL, dirlen + slash + len + 1);
+    memcpy(*path, dir, dirlen);
+    if (slash)
+        (*path)[dirlen] = '/';
+    memcpy(*path + dirlen + slash, name, len);
+    (*path)[dirlen + slash + len] = '\0';
+    src = read_file(*path);
+    if (src == NULL) {
+        saved = errno;
+        free(*path);
+        errno = saved;
+    }
+    return src;
 }
 
 /*
@@ -996,14 +1008,18 @@ static char *include_path(const char *from, struct token name)
  *     '#' 'include' string-literal new-line
  *
  * Read the file the string names, as if it were where the line is, and then
- * the rest of this one (C99 6.10.2). Its text is kept for good: the tokens
- * point into it. An if-section must end in the file it starts in.
+ * the rest of this one (C99 6.10.2). It is looked for next to the file being
+ * read, and then in the directories of -I options, in order. Its text is kept
+ * for good: the tokens point into it. An if-section must end in the file it
+ * starts in.
  */
 static void include(struct pp *pp, struct token directive)
 {
     struct token name;
     struct include *inc;
+    const char *from = pp->sc.filename, *slash = strrchr(from, '/');
     char *path, *src;
+    int i;
 
     if (at_line_end(&pp->sc))
         pp_error(pp, directive, "'#include' needs a file name");
@@ -1013,8 +1029,9 @@ static void include(struct pp *pp, struct token directive)
     check_line_end(pp, directive);
     if (pp->nincludes == MAX_INCLUDES)
         pp_error(pp, directive, "'#include' nested more than %d deep", MAX_INCLUDES);
-    path = include_path(pp->sc.filename, name);
-    src = read_file(path);
+    src = read_in(from, slash != NULL ? (size_t)(slash - from + 1) : 0, name.start + 1, name.len - 2, &path);
+    for (i = 0; src == NULL && pp->include_dirs[i] != NULL; i++)
+        src = read_in(pp->include_dirs[i], strlen(pp->include_dirs[i]), name.start + 1, name.len - 2, &path);
     if (src == NULL)
         pp_error(pp, name, "can't open %.*s: %s", name.len, name.start, strerror(errno));
     pp->includes = grow(pp->includes, (pp->nincludes + 1) * sizeof(*pp->includes));

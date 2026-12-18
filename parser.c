@@ -1940,11 +1940,11 @@ static struct node *parse_translation_unit(struct parser *p)
     return unit;
 }
 
-struct node *parse(const char *filename, const char *src)
+struct node *parse(const char *filename, const char *src, const char **include_dirs)
 {
     struct parser p;
 
-    pp_init(&p.pp, filename, src);
+    pp_init(&p.pp, filename, src, include_dirs);
     p.has_ahead = 0;
     p.symbols = NULL;
     advance(&p);

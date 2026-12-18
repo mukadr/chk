@@ -44,6 +44,7 @@ struct include {
  */
 struct pp {
     struct scanner sc;      /* the file being read */
+    const char **include_dirs;      /* the directories of -I options, in order, then a NULL */
     struct include *includes;       /* the files that led to it with #include, innermost last */
     int nincludes;
     struct macro *macros;   /* the macros defined so far, newest first */
@@ -57,7 +58,7 @@ struct pp {
 };
 
 char *read_file(const char *path);
-void pp_init(struct pp *pp, const char *filename, const char *src);
+void pp_init(struct pp *pp, const char *filename, const char *src, const char **include_dirs);
 struct token pp_next_token(struct pp *pp);
 
 #endif

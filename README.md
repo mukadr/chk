@@ -10,6 +10,7 @@ It started with C89 and now parses C99; newer standards may follow. See the road
 make
 ./chk file.c              # exit 0 if accepted, else file:line:col: error: ...
 ./chk --dump-ast file.c   # also print the syntax tree
+./chk -I dir file.c       # look for included files in dir too
 make test                 # run the corpus in tests/
 ```
 
