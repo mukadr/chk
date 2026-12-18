@@ -57,7 +57,7 @@ static struct token peek(struct parser *p)
 
 static void verror_at(struct parser *p, struct token t, const char *fmt, va_list ap)
 {
-    fprintf(stderr, "%s:%d:%d: error: ", p->pp.sc.filename, t.line, t.col);
+    fprintf(stderr, "%s:%d:%d: error: ", t.file != NULL ? t.file : p->pp.sc.filename, t.line, t.col);
     vfprintf(stderr, fmt, ap);
     fprintf(stderr, "\n");
     exit(1);

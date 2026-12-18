@@ -102,6 +102,7 @@ struct token {
     enum token_kind kind;
     const char *start;
     int len;
+    const char *file;       /* the name of the file it is in, for errors */
     int line;
     int col;
     int bol;                /* 1 if the token is the first on its line, as a directive's '#' must be */

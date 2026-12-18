@@ -637,6 +637,7 @@ struct token next_token(struct scanner *s)
 
     /* Remember where the token starts before consuming it. */
     t.start = s->cur;
+    t.file = s->filename;
     t.line = s->line;
     t.col = s->col;
 

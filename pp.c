@@ -32,12 +32,12 @@ static void *grow(void *p, size_t size)
 
 static void expand_argument(struct pp *pp, struct token *toks, int n, struct token **out, int *nout);
 
-/* Report an error at token t and stop. */
+/* Report an error at token t and stop. A token made with no file is in the one being read. */
 static void pp_error(struct pp *pp, struct token t, const char *fmt, ...)
 {
     va_list ap;
 
-    fprintf(stderr, "%s:%d:%d: error: ", pp->sc.filename, t.line, t.col);
+    fprintf(stderr, "%s:%d:%d: error: ", t.file != NULL ? t.file : pp->sc.filename, t.line, t.col);
     va_start(ap, fmt);
     vfprintf(stderr, fmt, ap);
     va_end(ap);
@@ -1207,7 +1207,7 @@ static struct token paste(struct pp *pp, struct token name, struct token left, s
     memcpy(text, left.start, left.len);
     memcpy(text + left.len, right.start, right.len);
     text[len] = '\0';
-    scanner_init(&sc, pp->sc.filename, text);
+    scanner_init(&sc, name.file, text);
     sc.origin = &name;
     t.len = 0;
     if (left.kind != TOK_SLASH || right.start[0] != '*')    /* not the start of a comment */
@@ -1299,6 +1299,7 @@ static void expand(struct pp *pp, struct macro *m, struct token name, struct arg
         return;
     }
     for (i = 0; i < ntoks; i++) {
+        toks[i].file = name.file;
         toks[i].line = name.line;
         toks[i].col = name.col;
     }
