@@ -5,13 +5,17 @@ Guidance for anyone (human or AI agent) working on chk.
 ## What chk is
 
 chk is a small C frontend, built as a **learning project**. It started with C89 and is growing
-toward C99 and newer standards. It has two parts:
+toward C99 and newer standards. It has three parts:
 
 - `scanner.c`: turns source text into tokens.
+- `pp.c`: the preprocessor. It takes the scanner's tokens, carries out the directives and expands
+  the macros, and gives the parser the tokens of the program.
 - `parser.c`: a recursive-descent parser with one token of lookahead.
 
 `chk file.c` exits 0 if it accepts the file. Otherwise it prints `file:line:col: error: ...` and exits 1.
 `chk --dump-ast file.c` also prints the syntax tree (`ast.h`, `ast.c`).
+`chk -E file.c` prints the tokens after preprocessing instead, and `-I dir` adds a directory to look for
+included files in.
 
 Scope decisions:
 
@@ -20,7 +24,8 @@ Scope decisions:
 - chk *parses* C99, which includes C89, and newer standards may be added. It accepts one language,
   with no option to pick a standard. A check that only C89 makes, such as `'long long' is not C89`,
   went away when its C99 feature was added. See ROADMAP.md, "C99 design".
-- The input is assumed to be already preprocessed, for now: there is no `#include` and no macro handling yet. The preprocessor is the next planned phase: see ROADMAP.md, "Preprocessor".
+- The preprocessor is being built, step by step: see ROADMAP.md, "Preprocessor", for its design and the
+  steps still to come.
 - The parser is building up a tree (AST) step by step. See ROADMAP.md for the node design and which parts are covered so far.
 - The parser checks grammar only. Questions of meaning, such as undeclared names or `break` outside a
   loop, are left for a later semantic phase. ROADMAP.md, "Semantic phase", lists every check it owes:
@@ -99,10 +104,13 @@ The style is also recorded in `.editorconfig`.
 
 - `tests/ok/*.c` must be accepted and `tests/err/*.c` must be rejected. Run them with `make test`, which uses `tests/run.sh`.
 - `tests/ast/NAME.c` are golden tests: the output of `chk --dump-ast` must match `tests/ast/NAME.expected` exactly.
+- `tests/pp/NAME.c` are golden tests too: the output of `chk -E` must match `tests/pp/NAME.expected` exactly.
+- The runner gives every test `-I tests/include`, which holds headers any test can include with `<file>`. A header
+  only one test needs goes next to it, e.g. in `tests/pp/include/`; it ends in `.h`, so it is not a test itself.
 - Every `tests/err/*.c` starts with a comment naming the error it expects, e.g. `/* expect: expected ';', found '}' */`.
   - chk's output must contain that text, so the test fails if the file is rejected for the wrong reason.
   - Give the message only, without the line and column.
   - An err test with no `expect` comment counts as a failure.
-- Corpus files (`tests/*/*.c`) are test input. Keep them exactly as they are, byte for byte. `.editorconfig` turns off whitespace trimming for them.
+- Corpus files (every `.c` and `.h` under `tests/`) are test input. Keep them exactly as they are, byte for byte. `.editorconfig` turns off whitespace trimming for them.
 - An `ok` test should only use features that already exist. If a construct is grammatically valid C but not supported yet, leave it out until its step. Don't put it in an `err` test.
 - Prefer tests whose comments say *why* a case is interesting, e.g. "the else belongs to the inner if".
