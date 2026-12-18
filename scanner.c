@@ -3,6 +3,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include "alloc.h"
 #include "chk.h"
 #include "scanner.h"
 
@@ -50,19 +51,6 @@ static const struct {
     { "volatile", TOK_VOLATILE },
     { "while", TOK_WHILE },
 };
-
-/* malloc, but chk stops if memory runs out. Like nodes and types, what it gives is never freed. */
-static void *alloc(size_t size)
-{
-    void *p;
-
-    p = malloc(size);
-    if (p == NULL) {
-        fprintf(stderr, "chk: out of memory\n");
-        exit(1);
-    }
-    return p;
-}
 
 /*
  * A backslash at the end of a line joins it to the next (C99 5.1.1.2,

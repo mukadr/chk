@@ -1,5 +1,5 @@
 #include <stdio.h>
-#include <stdlib.h>
+#include "alloc.h"
 #include "ast.h"
 
 /* Allocate a zeroed node. chk parses one file and exits, so nodes are never freed. */
@@ -7,11 +7,7 @@ struct node *new_node(enum node_kind kind)
 {
     struct node *n;
 
-    n = calloc(1, sizeof(*n));
-    if (n == NULL) {
-        fprintf(stderr, "chk: out of memory\n");
-        exit(1);
-    }
+    n = alloc(sizeof(*n));
     n->kind = kind;
     return n;
 }

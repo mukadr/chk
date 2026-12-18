@@ -1,5 +1,4 @@
-#include <stdio.h>
-#include <stdlib.h>
+#include "alloc.h"
 #include "type.h"
 
 /* One shared type per basic kind: every int is the same struct type. */
@@ -16,11 +15,7 @@ static struct type *derived(enum type_kind kind, struct type *base)
 {
     struct type *t;
 
-    t = calloc(1, sizeof(*t));
-    if (t == NULL) {
-        fprintf(stderr, "chk: out of memory\n");
-        exit(1);
-    }
+    t = alloc(sizeof(*t));
     t->kind = kind;
     t->base = base;
     return t;

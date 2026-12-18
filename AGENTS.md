@@ -63,6 +63,8 @@ The style is also recorded in `.editorconfig`.
   - No trailing comma after the last enumerator. Use no C99 features such as `stdbool.h`, `inline`, designated initializers, or `//` comments.
 - Use `size_t` for lengths and sizes.
 - Shared helpers live in `chk.h`, e.g. `ARRAY_SIZE(a)`. Don't write `sizeof(a) / sizeof(a[0])` by hand.
+- Memory that lives until chk exits (nodes, types, symbols) comes from `alloc()` in `alloc.h`: zeroed, and never freed.
+  Use `malloc` and `free` only for memory that is freed or resized.
 - Compare a keyword with `strncmp(name, start, len) == 0 && name[len] == '\0'`, not `strlen` + `memcmp`.
 - Pass `(unsigned char)` to `<ctype.h>` functions. The `is_digit` and `is_ident_*` helpers do this.
 

@@ -2,6 +2,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include "alloc.h"
 #include "ast.h"
 #include "pp.h"
 #include "parser.h"
@@ -112,11 +113,7 @@ static void add_symbol(struct parser *p, struct token name, int is_typedef, stru
 {
     struct symbol *sym;
 
-    sym = calloc(1, sizeof(*sym));
-    if (sym == NULL) {
-        fprintf(stderr, "chk: out of memory\n");
-        exit(1);
-    }
+    sym = alloc(sizeof(*sym));
     sym->name = name;
     sym->is_typedef = is_typedef;
     sym->type = type;
