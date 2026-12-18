@@ -22,13 +22,16 @@ static void predefine_target(struct pp *pp);
  */
 void pp_init(struct pp *pp, const char *filename, const char *src, const char **include_dirs)
 {
+    int i;
+
     scanner_init(&pp->sc, filename, src);
     pp->path = filename;
     pp->dir = -1;
     pp->include_dirs = include_dirs;
     pp->includes = NULL;
     pp->nincludes = 0;
-    pp->macros = NULL;
+    for (i = 0; i < MACRO_BUCKETS; i++)
+        pp->macros[i] = NULL;
     pp->ifs = NULL;
     pp->nifs = 0;
     pp->expanding = NULL;
@@ -144,12 +147,30 @@ static void reject_va_args(struct pp *pp, struct token t)
         pp_error(pp, t, "'__VA_ARGS__' can only be used in the body of a variadic macro");
 }
 
+/*
+ * The list of macros that a macro named t belongs in. Every identifier the
+ * preprocessor reads is looked up, and the system headers define thousands of
+ * macros, so they are spread over MACRO_BUCKETS lists by a hash of the name
+ * (FNV-1a), and a lookup only walks one short list.
+ */
+static struct macro **macro_bucket(struct pp *pp, struct token t)
+{
+    unsigned long h = 2166136261UL;
+    int i;
+
+    for (i = 0; i < t.len; i++) {
+        h ^= (unsigned char)t.start[i];
+        h = (h * 16777619UL) & 0xffffffffUL;
+    }
+    return &pp->macros[h & (MACRO_BUCKETS - 1)];
+}
+
 /* The macro named by t, or NULL. */
 static struct macro *find_macro(struct pp *pp, struct token t)
 {
     struct macro *m;
 
-    for (m = pp->macros; m != NULL; m = m->next) {
+    for (m = *macro_bucket(pp, t); m != NULL; m = m->next) {
         if (same_text(m->name, t))
             return m;
     }
@@ -333,11 +354,13 @@ static void check_redefinable(struct pp *pp, struct token directive, struct toke
  *
  * The rest of the line is the replacement list, kept as tokens. A '(' right
  * after the name, with no space, makes a function-like macro; with a space,
- * #define f (x), the '(' starts the replacement list.
+ * #define f (x), the '(' starts the replacement list. Returns the macro: the
+ * old one, if this is the same definition again.
  */
-static void define(struct pp *pp, struct token directive)
+static struct macro *define(struct pp *pp, struct token directive)
 {
     struct macro *m, *old;
+    struct macro **bucket;
 
     m = grow(NULL, sizeof(*m));
     m->name = macro_name(pp, directive);
@@ -361,10 +384,12 @@ static void define(struct pp *pp, struct token directive)
     if (old != NULL) {
         if (!same_definition(old, m))
             pp_error(pp, m->name, "macro '%.*s' redefined differently", m->name.len, m->name.start);
-        return;
+        return old;
     }
-    m->next = pp->macros;
-    pp->macros = m;
+    bucket = macro_bucket(pp, m->name);
+    m->next = *bucket;
+    *bucket = m;
+    return m;
 }
 
 /*
@@ -383,8 +408,7 @@ static void predefine(struct pp *pp, const char *definition, int is_standard)
     directive.start = "define";
     directive.len = 6;
     directive.file = "<built-in>";
-    define(pp, directive);
-    pp->macros->is_predefined = is_standard;   /* define put it first */
+    define(pp, directive)->is_predefined = is_standard;
     pp->sc = file;
 }
 
@@ -536,7 +560,7 @@ static void undef(struct pp *pp, struct token directive)
 
     name = last_macro_name(pp, directive);
     check_redefinable(pp, directive, name);
-    for (link = &pp->macros; *link != NULL; link = &(*link)->next) {
+    for (link = macro_bucket(pp, name); *link != NULL; link = &(*link)->next) {
         if (same_text((*link)->name, name)) {
             *link = (*link)->next;
             return;

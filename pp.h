@@ -3,6 +3,9 @@
 
 #include "scanner.h"
 
+/* How many lists the macros are spread over: a power of two, so a hash picks one with a mask. */
+#define MACRO_BUCKETS 4096
+
 /*
  * A macro made by #define: its name, its parameters if it is function-like,
  * and the tokens that replace it.
@@ -16,7 +19,7 @@ struct macro {
     int nparams;
     struct token *body;     /* the replacement list, as written */
     int nbody;
-    struct macro *next;
+    struct macro *next;     /* the next macro in the same bucket */
 };
 
 /*
@@ -52,7 +55,7 @@ struct pp {
     const char **include_dirs;      /* the directories of -I options, in order, then a NULL */
     struct include *includes;       /* the files that led to it with #include, innermost last */
     int nincludes;
-    struct macro *macros;   /* the macros defined so far, newest first */
+    struct macro *macros[MACRO_BUCKETS];    /* the macros defined so far, by the hash of their names */
     struct token *ifs;      /* the #if, #ifdef, #ifndef or #else of each open if-section, innermost last */
     int nifs;
     struct expansion *expanding;    /* the innermost expansion in progress, or NULL */
