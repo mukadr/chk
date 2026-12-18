@@ -298,6 +298,23 @@ static void check_body(struct pp *pp, struct macro *m)
 }
 
 /*
+ * The macros C predefines keep their meaning, and so does the operator
+ * defined: none of them may be the name in a #define or an #undef (C99
+ * 6.10.8). The predefined macros are those in the table that predefine made,
+ * and __LINE__ and __FILE__, which aren't in it.
+ */
+static void check_redefinable(struct pp *pp, struct token directive, struct token name)
+{
+    struct macro *m = find_macro(pp, name);
+
+    if (is_word(name, "defined"))
+        pp_error(pp, name, "can't #%.*s 'defined': it is an operator", directive.len, directive.start);
+    if (is_builtin(name) || (m != NULL && m->is_predefined))
+        pp_error(pp, name, "can't #%.*s '%.*s': C predefines it", directive.len, directive.start, name.len,
+            name.start);
+}
+
+/*
  * control-line:
  *     '#' 'define' identifier replacement-list new-line
  *     '#' 'define' identifier '(' macro-parameters replacement-list new-line
@@ -312,8 +329,10 @@ static void define(struct pp *pp, struct token directive)
 
     m = grow(NULL, sizeof(*m));
     m->name = macro_name(pp, directive);
+    check_redefinable(pp, directive, m->name);
     m->is_function = 0;
     m->is_variadic = 0;
+    m->is_predefined = 0;
     m->params = NULL;
     m->nparams = 0;
     m->body = NULL;
@@ -352,6 +371,7 @@ static void predefine(struct pp *pp, const char *definition)
     directive.len = 6;
     directive.file = "<built-in>";
     define(pp, directive);
+    pp->macros->is_predefined = 1;     /* define put it first */
     pp->sc = file;
 }
 
@@ -417,6 +437,7 @@ static struct token last_macro_name(struct pp *pp, struct token directive)
  *     '#' 'undef' identifier new-line
  *
  * Forgets a macro. A name that isn't one is fine: there is nothing to forget.
+ * A macro C predefines can't be forgotten.
  */
 static void undef(struct pp *pp, struct token directive)
 {
@@ -424,6 +445,7 @@ static void undef(struct pp *pp, struct token directive)
     struct macro **link;
 
     name = last_macro_name(pp, directive);
+    check_redefinable(pp, directive, name);
     for (link = &pp->macros; *link != NULL; link = &(*link)->next) {
         if (same_text((*link)->name, name)) {
             *link = (*link)->next;
