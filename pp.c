@@ -24,6 +24,7 @@ void pp_init(struct pp *pp, const char *filename, const char *src, const char **
 {
     scanner_init(&pp->sc, filename, src);
     pp->path = filename;
+    pp->dir = -1;
     pp->include_dirs = include_dirs;
     pp->includes = NULL;
     pp->nincludes = 0;
@@ -1223,40 +1224,54 @@ static char *read_in(const char *dir, size_t dirlen, const char *name, size_t le
  * file being read, and then, like a <file>, in the directories of -I options,
  * in order. Its text is kept for good: the tokens point into it. An
  * if-section must end in the file it starts in.
+ *
+ * control-line:
+ *     '#' 'include_next' header-name new-line
+ *
+ * #include_next, a GCC extension, is the same but for where it looks: in the
+ * -I directories after the one the file being read was found in, or in all
+ * of them if it wasn't found in one, and never next to it. So a header can
+ * stand in front of another of the same name, as GCC's <limits.h> does before
+ * the C library's, and include it. next says which of the two directive is.
  */
-static void include(struct pp *pp, struct token directive)
+static void include(struct pp *pp, struct token directive, int next)
 {
     struct token name;
     struct include *inc;
     const char *from = pp->path, *slash = strrchr(from, '/');
     char *path, *src;
-    int i;
+    int i, dir = -1;
 
     if (at_line_end(&pp->sc))
-        pp_error(pp, directive, "'#include' needs a file name");
+        pp_error(pp, directive, "'#%.*s' needs a file name", directive.len, directive.start);
     name = next_header_name(&pp->sc);
     if (name.kind != TOK_HEADER_NAME && (name.kind != TOK_STRING || name.start[0] != '"'))
-        pp_error(pp, name, "expected \"file\" or <file> after '#include', found '%.*s'", name.len, name.start);
+        pp_error(pp, name, "expected \"file\" or <file> after '#%.*s', found '%.*s'", directive.len, directive.start,
+            name.len, name.start);
     if (name.len == 2)
-        pp_error(pp, name, "empty file name in '#include'");
+        pp_error(pp, name, "empty file name in '#%.*s'", directive.len, directive.start);
     check_line_end(pp, directive);
     if (pp->nincludes == MAX_INCLUDES)
         pp_error(pp, directive, "'#include' nested more than %d deep", MAX_INCLUDES);
     src = NULL;
     errno = ENOENT;     /* if there is nowhere to look */
-    if (name.kind == TOK_STRING)
+    if (name.kind == TOK_STRING && !next)
         src = read_in(from, slash != NULL ? (size_t)(slash - from + 1) : 0, name.start + 1, name.len - 2, &path);
-    for (i = 0; src == NULL && pp->include_dirs[i] != NULL; i++)
+    for (i = next ? pp->dir + 1 : 0; src == NULL && pp->include_dirs[i] != NULL; i++) {
         src = read_in(pp->include_dirs[i], strlen(pp->include_dirs[i]), name.start + 1, name.len - 2, &path);
+        dir = i;
+    }
     if (src == NULL)
         pp_error(pp, name, "can't open %.*s: %s", name.len, name.start, strerror(errno));
     pp->includes = grow(pp->includes, (pp->nincludes + 1) * sizeof(*pp->includes));
     inc = &pp->includes[pp->nincludes++];
     inc->sc = pp->sc;
     inc->path = pp->path;
+    inc->dir = pp->dir;
     inc->nifs = pp->nifs;
     scanner_init(&pp->sc, path, src);
     pp->path = path;
+    pp->dir = dir;
 }
 
 /*
@@ -1353,6 +1368,7 @@ static void error_line(struct pp *pp, struct token directive)
  *     '#' 'define' ...
  *     '#' 'undef' ...
  *     '#' 'include' ...
+ *     '#' 'include_next' ...
  *     '#' 'line' ...
  *     '#' 'error' ...
  *     '#' 'pragma' ...
@@ -1387,7 +1403,9 @@ static void directive(struct pp *pp)
     else if (is_word(name, "undef"))
         undef(pp, name);
     else if (is_word(name, "include"))
-        include(pp, name);
+        include(pp, name, 0);
+    else if (is_word(name, "include_next"))
+        include(pp, name, 1);
     else if (is_word(name, "line"))
         line_directive(pp, name);
     else if (is_word(name, "error"))
@@ -1494,6 +1512,7 @@ static struct token unexpanded_token(struct pp *pp)
             pp->nincludes--;
             pp->sc = pp->includes[pp->nincludes].sc;
             pp->path = pp->includes[pp->nincludes].path;
+            pp->dir = pp->includes[pp->nincludes].dir;
             continue;
         }
         if (t.kind != TOK_HASH || !t.bol) {

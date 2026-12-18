@@ -1,0 +1,7 @@
+int before_wrapped;
+int wrapped;
+int after_wrapped;
+int before_quoted;
+int quoted_in_next;
+int only_in_next;
+int end;

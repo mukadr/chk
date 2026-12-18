@@ -3,13 +3,14 @@
 # `chk --dump-ast tests/ast/NAME.c` must print exactly tests/ast/NAME.expected,
 # `chk -E tests/pp/NAME.c` must print exactly tests/pp/NAME.expected,
 # and `chk -E tests/target/NAME.c` must print what `cc -E -P` prints for it.
-# chk always runs with -I tests/include, so a test can include a header from there.
+# chk always runs with -I tests/include -I tests/include/next, so a test can include
+# a header from there; the second is for #include_next.
 #
 # Every err test names the error it expects in a comment:
 #     /* expect: expected ';', found '}' */
 # and chk's output must contain that text.
 
-chk="./chk -I tests/include"
+chk="./chk -I tests/include -I tests/include/next"
 # __DATE__ and __TIME__ give this time, Mar  5 2026 14:07:09 UTC, not the time of the run.
 SOURCE_DATE_EPOCH=1772719629
 export SOURCE_DATE_EPOCH

@@ -36,6 +36,7 @@ struct expansion {
 struct include {
     struct scanner sc;      /* where reading stopped in it */
     const char *path;       /* its path: see struct pp */
+    int dir;                /* the -I directory it was found in: see struct pp */
     int nifs;               /* the if-sections open at the #include, which the included file can't close */
 };
 
@@ -47,6 +48,7 @@ struct include {
 struct pp {
     struct scanner sc;      /* the file being read */
     const char *path;       /* its path, as opened: #line may give sc another name, but not this */
+    int dir;                /* the index in include_dirs of the directory it was found in, or -1 */
     const char **include_dirs;      /* the directories of -I options, in order, then a NULL */
     struct include *includes;       /* the files that led to it with #include, innermost last */
     int nincludes;
