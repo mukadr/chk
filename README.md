@@ -14,6 +14,7 @@ make
 ./chk -E file.c           # print the tokens after preprocessing
 ./chk -I dir file.c       # look for included files in dir too
 make test                 # run the corpus in tests/
+make selfcheck            # chk checks its own source files, with the system headers
 ```
 
 ## Docs

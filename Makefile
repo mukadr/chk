@@ -16,7 +16,11 @@ type.o: type.h
 test: chk
 	CC="$(CC)" sh tests/run.sh
 
+# chk checks its own source files, with the system headers.
+selfcheck: chk
+	CC="$(CC)" sh tests/selfcheck.sh $(OBJS:.o=.c)
+
 clean:
 	rm -f chk $(OBJS)
 
-.PHONY: test clean
+.PHONY: test selfcheck clean

@@ -39,6 +39,7 @@ Every change is small enough to read in one sitting.
 1. **One step, one commit.** A step adds one feature: a token, a grammar rule, an operator level. If a step turns out to have two separate ideas, split it (`step 17a`, `step 17b`). A refactor or a tooling change gets its own commit, and a step number like any other step.
 2. **Every step adds a corpus test.** Add at least one `tests/ok/*.c` or `tests/ast/*.c`, and a `tests/err/*.c` when there is a natural error to show. An `ast` test is also accepted input, so it needs no `ok` twin; prefer it when the tree shows something worth checking, such as precedence.
 3. **Build and test before showing anything:** `make && make test`. The build must have no warnings and every earlier test must still pass.
+   `make selfcheck` must pass too: chk checks its own source files, with the system headers.
 4. **Make sure a new test can actually fail.** When a test guards a subtle case, check that it fails without the fix. For example, the `int in;` test was checked against a scanner without the keyword-length check.
 5. **Show the full diff and explain it.** The explanation covers what changed, the grammar rule it implements, and what is worth noticing (precedence, associativity, why a check is needed).
 6. **Wait for review.** Commit only after the change is approved. Never batch several steps into one commit.
