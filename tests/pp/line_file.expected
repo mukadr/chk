@@ -1,0 +1,11 @@
+int a = 2;
+int b = 3 +
+4;
+int c = 6;
+const char *f = "tests/pp/line_file.c";
+const char *in_header = "tests/pp/include/file.h";
+int header_line = 2;
+int d = 9;
+int e;
+const char *g = "__LINE__";
+int h = 16;

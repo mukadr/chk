@@ -136,6 +136,15 @@ static struct macro *find_macro(struct pp *pp, struct token t)
     return NULL;
 }
 
+/*
+ * Is t the name of a macro that C predefines, and chk works out where it is
+ * used, rather than keeping it in pp->macros? See builtin_value.
+ */
+static int is_builtin(struct token t)
+{
+    return is_word(t, "__LINE__") || is_word(t, "__FILE__");
+}
+
 /* The name after #define or #undef, which must be on the directive's line. */
 static struct token macro_name(struct pp *pp, struct token directive)
 {
@@ -912,7 +921,7 @@ static int replace_defined(struct pp *pp, struct token *toks, int n)
             pp_error(pp, i < n ? toks[i] : name, "expected ')' after 'defined(%.*s'", name.len, name.start);
         i += paren;
         result.kind = TOK_NUMBER;
-        result.start = find_macro(pp, name) != NULL ? "1" : "0";
+        result.start = find_macro(pp, name) != NULL || is_builtin(name) ? "1" : "0";
         result.len = 1;
         toks[out++] = result;
     }
@@ -1450,13 +1459,48 @@ static void expand(struct pp *pp, struct macro *m, struct token name, struct arg
 }
 
 /*
+ * The token that the predefined macro t stands for (C99 6.10.8), with the
+ * flags of t: for __LINE__ the number of the line t is on, and for __FILE__ a
+ * string literal that spells the name of its file, with a '\' before each
+ * '"' and '\' in it. A token from a macro's body is where the macro was
+ * used, so that is the line and file it gives.
+ */
+static struct token builtin_value(struct token t)
+{
+    char *buf = NULL;
+    size_t len = 0;
+    const char *c;
+
+    if (is_word(t, "__LINE__")) {
+        buf = grow(NULL, 3 * sizeof(int) + 1);      /* more digits than an int has */
+        sprintf(buf, "%d", t.line);
+        t.kind = TOK_NUMBER;
+        t.start = buf;
+        t.len = (int)strlen(buf);
+        return t;
+    }
+    append_char(&buf, &len, '"');
+    for (c = t.file; *c != '\0'; c++) {
+        if (*c == '"' || *c == '\\')
+            append_char(&buf, &len, '\\');
+        append_char(&buf, &len, *c);
+    }
+    append_char(&buf, &len, '"');
+    t.kind = TOK_STRING;
+    t.start = buf;
+    t.len = (int)len;
+    return t;
+}
+
+/*
  * The next token of the program. A name of a macro is replaced by the
  * macro's body, which is then read in its turn, so a macro inside it is
  * expanded too. A function-like macro's name is replaced only when a '('
  * follows it. A name not replaced because its macro is being expanded is
  * marked, and never replaced, even when an argument it is in is read again in
  * the body of another macro (C99 6.10.3.4): #define x 2 * x makes f(x) 2 * x
- * with #define f(a) a, not 2 * 2 * x.
+ * with #define f(a) a, not 2 * 2 * x. __LINE__ and __FILE__ are replaced by
+ * their values, unless they are the names of macros in pp->macros.
  */
 struct token pp_next_token(struct pp *pp)
 {
@@ -1474,7 +1518,7 @@ struct token pp_next_token(struct pp *pp)
             return t;
         m = find_macro(pp, t);
         if (m == NULL)
-            return t;
+            return is_builtin(t) ? builtin_value(t) : t;
         if (is_expanding(pp, m)) {
             t.noexpand = 1;
             return t;
