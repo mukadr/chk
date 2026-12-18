@@ -299,11 +299,26 @@ static void undef(struct pp *pp, struct token directive)
     }
 }
 
-/* Check an #else or an #endif: an if-section must be open, and the line must end after the name. */
-static void check_in_if(struct pp *pp, struct token directive)
+/*
+ * Check an #elif or an #else, and put it in place of the directive before it
+ * in pp->ifs: an if-section must be open, and must not have had its #else
+ * yet. A missing #endif is then reported at the last of them.
+ */
+static void next_group(struct pp *pp, struct token directive)
 {
     if (pp->nifs == 0)
         pp_error(pp, directive, "'#%.*s' without '#if'", directive.len, directive.start);
+    if (is_word(pp->ifs[pp->nifs - 1], "else")) {
+        if (is_word(directive, "else"))
+            pp_error(pp, directive, "a second '#else' for the same '#if'");
+        pp_error(pp, directive, "'#elif' after '#else'");
+    }
+    pp->ifs[pp->nifs - 1] = directive;
+}
+
+/* Check that the line of an #else or an #endif ends after its name. */
+static void check_line_end(struct pp *pp, struct token directive)
+{
     if (!at_line_end(&pp->sc))
         pp_error(pp, next_token(&pp->sc), "extra tokens after '#%.*s'", directive.len, directive.start);
 }
@@ -312,17 +327,13 @@ static void check_in_if(struct pp *pp, struct token directive)
  * else-group:
  *     '#' 'else' new-line group?
  *
- * The #else takes the place of its #if in pp->ifs, so that a
- * second #else is seen to be one, and a missing #endif is reported at the
- * #else. Whether its group is kept is up to the caller: it is if the group
- * before it was skipped.
+ * Whether its group is kept is up to the caller: it is if no group before it
+ * was.
  */
 static void else_line(struct pp *pp, struct token directive)
 {
-    check_in_if(pp, directive);
-    if (is_word(pp->ifs[pp->nifs - 1], "else"))
-        pp_error(pp, directive, "a second '#else' for the same '#if'");
-    pp->ifs[pp->nifs - 1] = directive;
+    next_group(pp, directive);
+    check_line_end(pp, directive);
 }
 
 /*
@@ -333,18 +344,29 @@ static void else_line(struct pp *pp, struct token directive)
  */
 static void endif(struct pp *pp, struct token directive)
 {
-    check_in_if(pp, directive);
+    if (pp->nifs == 0)
+        pp_error(pp, directive, "'#%.*s' without '#if'", directive.len, directive.start);
+    check_line_end(pp, directive);
     pp->nifs--;
 }
 
+static int if_value(struct pp *pp, struct token directive);
+
 /*
- * Skip a group that is left out, up to and including the #else or #endif that
- * ends it. After an #else, reading goes on with its group, which is kept.
- * Directives in the skipped group are not carried out, only recognized by
- * name, to pair each #else and #endif with its #if (C99 6.10.1). If the file
+ * elif-group:
+ *     '#' 'elif' conditional-expression new-line group?
+ *
+ * Skip a group that is left out, up to the directive that ends it. If kept is
+ * 0, no group of the if-section has been kept yet: reading goes on with the
+ * group of the first #elif whose expression isn't 0, or that of the #else.
+ * If kept isn't 0, one has, and the rest of the section is skipped, up to and
+ * including its #endif; the expressions of its #elifs are not evaluated.
+ *
+ * Directives in a skipped group are not carried out, only recognized by name,
+ * to pair each #elif, #else and #endif with its #if (C99 6.10.1). If the file
  * ends first, the #if is still open, which unexpanded_token reports.
  */
-static void skip_group(struct pp *pp)
+static void skip_group(struct pp *pp, int kept)
 {
     struct token name;
     int depth = 0;      /* the #ifs opened in the group and not closed yet */
@@ -353,27 +375,32 @@ static void skip_group(struct pp *pp)
         name = next_token(&pp->sc);
         if (is_word(name, "if") || is_word(name, "ifdef") || is_word(name, "ifndef")) {
             depth++;
-        } else if (is_word(name, "else") && depth == 0) {
-            else_line(pp, name);
-            return;
-        } else if (is_word(name, "endif")) {
-            if (depth == 0) {
-                endif(pp, name);
+        } else if (depth > 0) {
+            if (is_word(name, "endif"))
+                depth--;
+        } else if (is_word(name, "elif")) {
+            next_group(pp, name);
+            if (!kept && if_value(pp, name))
                 return;
-            }
-            depth--;
+        } else if (is_word(name, "else")) {
+            else_line(pp, name);
+            if (!kept)
+                return;
+        } else if (is_word(name, "endif")) {
+            endif(pp, name);
+            return;
         }
     }
 }
 
 /*
  * if-section:
- *     '#' 'ifdef' identifier new-line group? else-group? endif-line
- *     '#' 'ifndef' identifier new-line group? else-group? endif-line
+ *     '#' 'ifdef' identifier new-line group? elif-group* else-group? endif-line
+ *     '#' 'ifndef' identifier new-line group? elif-group* else-group? endif-line
  *
  * The group is kept if the identifier is a macro's name, or for #ifndef if it
  * isn't. A group that is kept needs nothing more: it is read like any other
- * text, until its #else or #endif comes.
+ * text, until its #elif, #else or #endif comes.
  */
 static void ifdef(struct pp *pp, struct token directive, int want_defined)
 {
@@ -382,7 +409,7 @@ static void ifdef(struct pp *pp, struct token directive, int want_defined)
     name = last_macro_name(pp, directive);
     append(&pp->ifs, &pp->nifs, directive);
     if ((find_macro(pp, name) != NULL) != want_defined)
-        skip_group(pp);
+        skip_group(pp, 0);
 }
 
 /*
@@ -396,9 +423,10 @@ struct value {
     int is_unsigned;
 };
 
-/* The expression of an #if, its macros expanded, while it is evaluated. */
+/* The expression of an #if or an #elif, its macros expanded, while it is evaluated. */
 struct if_expr {
     struct pp *pp;
+    struct token directive; /* if or elif, for errors */
     struct token *toks;     /* ends with a TOK_EOF, placed at the directive */
     int pos;                /* the next one to read */
     int unevaluated;        /* not 0 inside an operand that is parsed but not evaluated */
@@ -410,8 +438,9 @@ static void if_expected(struct if_expr *e, const char *what)
     struct token t = e->toks[e->pos];
 
     if (t.kind == TOK_EOF)
-        pp_error(e->pp, t, "expected %s at the end of '#if'", what);
-    pp_error(e->pp, t, "expected %s in '#if', found '%.*s'", what, t.len, t.start);
+        pp_error(e->pp, t, "expected %s at the end of '#%.*s'", what, e->directive.len, e->directive.start);
+    pp_error(e->pp, t, "expected %s in '#%.*s', found '%.*s'", what, e->directive.len, e->directive.start, t.len,
+        t.start);
 }
 
 /* Consume the next token of e if it is of the given kind. */
@@ -479,7 +508,8 @@ static struct value eval_primary(struct if_expr *e)
     struct value value = new_value(0, 0);
 
     if (t.kind == TOK_FLOATCONST)
-        pp_error(e->pp, t, "floating constant '%.*s' in '#if'", t.len, t.start);
+        pp_error(e->pp, t, "floating constant '%.*s' in '#%.*s'", t.len, t.start, e->directive.len,
+            e->directive.start);
     if (t.kind == TOK_NUMBER) {
         value = integer_value(e->pp, t);
     } else if (t.kind == TOK_LPAREN) {
@@ -539,7 +569,7 @@ static struct value divide(struct if_expr *e, struct token op, struct value left
 
     if (b == 0) {
         if (!e->unevaluated)
-            pp_error(e->pp, op, "division by zero in '#if'");
+            pp_error(e->pp, op, "division by zero in '#%.*s'", e->directive.len, e->directive.start);
         return common_value(left, right, 0);
     }
     if (left.is_unsigned || right.is_unsigned)
@@ -837,14 +867,11 @@ static int replace_defined(struct pp *pp, struct token *toks, int n)
 }
 
 /*
- * if-section:
- *     '#' 'if' conditional-expression new-line group? else-group? endif-line
- *
- * The group is kept if the expression isn't 0. The rest of the line, its uses
- * of defined replaced, is expanded on its own, as an argument is, and then
- * evaluated.
+ * The value of the expression of an #if or an #elif, on the rest of the line:
+ * 1 if it isn't 0, else 0. The line, its uses of defined replaced, is expanded
+ * on its own, as an argument is, and then evaluated.
  */
-static void if_line(struct pp *pp, struct token directive)
+static int if_value(struct pp *pp, struct token directive)
 {
     struct if_expr e;
     struct token *line = NULL;
@@ -858,6 +885,7 @@ static void if_line(struct pp *pp, struct token directive)
         append(&line, &nline, t);
     }
     e.pp = pp;
+    e.directive = directive;
     e.pos = 0;
     e.unevaluated = 0;
     nline = replace_defined(pp, line, nline);
@@ -870,9 +898,23 @@ static void if_line(struct pp *pp, struct token directive)
     value = eval_conditional(&e);
     if (e.toks[e.pos].kind != TOK_EOF)
         if_expected(&e, "an operator");
+    return value.bits != 0;
+}
+
+/*
+ * if-section:
+ *     '#' 'if' conditional-expression new-line group? elif-group* else-group? endif-line
+ *
+ * The group is kept if the expression isn't 0.
+ */
+static void if_line(struct pp *pp, struct token directive)
+{
+    int value;
+
+    value = if_value(pp, directive);
     append(&pp->ifs, &pp->nifs, directive);
-    if (value.bits == 0)
-        skip_group(pp);
+    if (!value)
+        skip_group(pp, 0);
 }
 
 /*
@@ -885,6 +927,9 @@ static void if_line(struct pp *pp, struct token directive)
  *     '#' 'if' ...
  *     '#' 'ifdef' ...
  *     '#' 'ifndef' ...
+ *
+ * elif-group:
+ *     '#' 'elif' ...
  *
  * else-group:
  *     '#' 'else' ...
@@ -913,9 +958,12 @@ static void directive(struct pp *pp)
         ifdef(pp, name, 1);
     else if (is_word(name, "ifndef"))
         ifdef(pp, name, 0);
-    else if (is_word(name, "else")) {
-        else_line(pp, name);    /* the group before it was kept, so its own is not */
-        skip_group(pp);
+    else if (is_word(name, "elif")) {
+        next_group(pp, name);   /* a group before it was kept, so neither its own nor any after it is */
+        skip_group(pp, 1);
+    } else if (is_word(name, "else")) {
+        else_line(pp, name);    /* a group before it was kept, so its own is not */
+        skip_group(pp, 1);
     } else if (is_word(name, "endif")) {
         endif(pp, name);
     } else {
