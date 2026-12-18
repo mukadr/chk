@@ -25,8 +25,8 @@ Scope decisions:
   with no option to pick a standard. A check that only C89 makes, such as `'long long' is not C89`,
   went away when its C99 feature was added. See ROADMAP.md, "C99 design".
 - chk reads C source as written, with its directives and macros: see ROADMAP.md, "Preprocessor design",
-  for how, and for what it doesn't do yet. It parses no GCC extensions, so a system header such as
-  `<stdio.h>` doesn't get through.
+  for how, and for what it doesn't do yet. It parses the few GCC extensions that the system headers
+  need, and no others: see ROADMAP.md, "System headers design".
 - The parser is building up a tree (AST) step by step. See ROADMAP.md for the node design and which parts are covered so far.
 - The parser checks grammar only. Questions of meaning, such as undeclared names or `break` outside a
   loop, are left for a later semantic phase. ROADMAP.md, "Semantic phase", lists every check it owes:

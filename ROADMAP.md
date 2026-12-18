@@ -118,6 +118,12 @@ steps once we start it; the steps sketched below are a starting point, not a con
     `__STDC_VERSION__`, `__DATE__` and `__TIME__`; `#error`, `#pragma` and `_Pragma`
 - **Step 132: wide literals**, `L'x'` and `L"..."` (C89 6.1.3.4 and 6.1.4), found missing while
   testing `_Pragma`: an `L` right before a quote is part of the token, not a name.
+- **Phase 21, steps 133–139: system headers** (see "System headers design" below). chk checks a
+  program that includes the C library's headers, and its own source files: `make selfcheck`.
+  - the target's predefined macros, as the compiler that built chk has them, and `tests/target`
+  - `#include_next`, and a second test directory, `tests/include/next`
+  - GCC's `__builtin_va_list`, `__builtin_va_arg` and `__builtin_offsetof`
+  - GCC's `__extension__`, and anonymous struct and union members (C11)
 
 ## AST design
 
@@ -561,9 +567,8 @@ its own headers can be checked without running `cpp` first.
   defined or undefined. `SOURCE_DATE_EPOCH` fixes `__DATE__` and `__TIME__` for the tests.
 - **Pragmas are ignored**, `#pragma` and `_Pragma` alike: chk knows none, and C99 says one it
   doesn't know is ignored.
-- **No GCC extensions.** Some system headers, `<stdio.h>` among them, use a few that chk
-  doesn't parse, so including one fails even though the preprocessor works. Reading them is
-  the next phase: see "System headers" under "Planned".
+- **Few GCC extensions.** chk parses only those the system headers need: see "System headers
+  design".
 
 Not done yet, each a step when we want it:
 
@@ -573,55 +578,48 @@ Not done yet, each a step when we want it:
   as text, chk stops at the scanner
 - `__STDC_IEC_559__` and the other optional predefined macros
 
-## Planned
+## System headers design
 
-System headers come next, then the semantic phase. Newer standards wait.
+chk checks a program that includes the C library's headers, as `cc` finds them, and its own
+source files are the proof: `make selfcheck` runs `chk -I <each directory cc -E -v lists>` on
+them. A survey of GCC 16 and glibc on x86-64 Linux (Dec 2026) planned the phase; at its end,
+every C99 standard header but `<complex.h>` and `<tgmath.h>` is accepted, and so are
+`<unistd.h>`, `<pthread.h>`, `<sys/stat.h>` and the others tried.
 
-### System headers
-
-chk should check a program that includes `<stdio.h>`, and chk's own source files are the goal:
-`chk -I <the system directories> pp.c` accepted. A survey of GCC 16 and glibc on x86-64 Linux
-(Dec 2026), with the directories `cc -E -v` lists, found that most of the way is already done:
-
-- **chk defines no `__GNUC__`, and that is what keeps the extensions away.** glibc's headers
+- **chk defines no `__GNUC__`, and that is what keeps most extensions away.** glibc's headers
   work with compilers other than GCC: without `__GNUC__`, `<sys/cdefs.h>` defines
   `__attribute__`, `__asm__`, `__inline` and their kind away, and they never reach the parser.
-  `<stddef.h>`, `<string.h>`, `<ctype.h>`, `<errno.h>`, `<assert.h>`, `<math.h>`, `<time.h>`,
-  `<setjmp.h>`, `<locale.h>`, `<stdbool.h>` and `<float.h>` are accepted today. chk keeps not
-  defining `__GNUC__`: it would claim every GCC extension.
-- **What stops the rest is small**, and the steps below take it in turn:
-  - glibc picks its data layout by the target's macros: without `__x86_64__`,
-    `<bits/struct_mutex.h>` takes its 32-bit branch, which has an anonymous union
-  - GCC's `<stdarg.h>`, which `<stdio.h>` includes, declares `__builtin_va_list`, a type GCC
-    knows; `va_arg(ap, int)` becomes `__builtin_va_arg(ap, int)`, a call with a type in it
-  - GCC's `<stddef.h>` makes `offsetof(T, m)` into `__builtin_offsetof(T, m)`, the same way
-  - GCC's `<limits.h>` and `<stdint.h>` use `#include_next` to reach glibc's own
-  - `<signal.h>` has `__extension__ union { ... };`, an anonymous union, even on x86-64
+  Defining it would claim every GCC extension.
+- **The target is the machine chk runs on** (step 133). chk is no compiler and has no target of
+  its own, but headers choose their layout by `__x86_64__` and the like. chk predefines those of
+  a fixed list that the compiler that built it defines, each in an `#ifdef` of its own in
+  `pp.c`. They are not C's, so a program may undefine them. The output differs by machine, so
+  `tests/target` compares `chk -E` with `cc -E -P` instead of a `.expected` file.
+- **The extensions that remain are parsed, each where GCC allows it:**
+  - `#include_next` (step 134) looks in the `-I` directories after the one the current file came
+    from, so GCC's `<limits.h>` can include glibc's
+  - `__builtin_va_list` (135a) is a typedef name the parser knows before any file, of a type
+    kind of its own
+  - `__builtin_va_arg(ap, T)` (135b) and `__builtin_offsetof(T, m)` (136) are keywords and
+    primary expressions, since they take a type; the member is a list of designator nodes
+  - `__extension__` (137) is a keyword that makes no node, before a declaration, a member or an
+    operand
+  - anonymous struct and union members (138) are C11, a field node with no name
+- **The corpus has no real system headers**, which differ from one machine to the next: each
+  step's tests use small headers of their own. `make selfcheck` is the real thing, outside
+  `make test`.
 
-With `__x86_64__` defined and `__builtin_va_list` stubbed, a hello world with `<stdio.h>`,
-`<stdlib.h>` and `<string.h>` was accepted, and so were five of chk's own six files; `pp.c` stops
-at `#include_next`, through `<limits.h>`.
+Not done yet, each a step when we want it:
 
-The corpus can't include the real system headers, which differ from one machine to the next:
-each step's tests use small headers of their own in `tests/include`, with the construct the
-survey found.
+- GCC's imaginary constants, `1.0iF`: `<complex.h>`, and `<tgmath.h>` through it, stop at
+  `_Complex_I`
+- inside a block, `__extension__` is skipped before chk tells a declaration from a statement,
+  so `__extension__ if (c) ;` gets through, which GCC rejects
+- the system directories are given with `-I`: plain `chk file.c` doesn't find `<stdio.h>`
 
-Sketched steps:
+## Planned
 
-1. The target's predefined macros, `__x86_64__`, `__LP64__`, `__linux__` and their kind: chk
-   predefines those that the compiler that built it defines, so that it describes the machine it
-   runs on.
-2. `#include_next <file>`: look for the file in the directories after the one the current file
-   was found in.
-3. `__builtin_va_list` as a type name the parser knows, and `__builtin_va_arg(expr, type-name)`
-   as an expression.
-4. `__builtin_offsetof(type-name, member-designator)` as an expression.
-5. `__extension__`, a keyword that may come before a declaration, a member or an expression, and
-   means nothing to chk.
-6. Anonymous struct and union members, `struct S { union { int a; long b; }; };`. They are C11
-   (6.7.2.1), and glibc uses them under `__extension__`.
-7. `make selfcheck`: chk checks its own source files, with the system directories that `cc`
-   lists. Not part of `make test`, since it depends on the machine.
+The semantic phase comes next. Newer standards wait.
 
 ### Newer standards
 
