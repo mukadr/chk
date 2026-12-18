@@ -5,16 +5,18 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <time.h>
 #include "pp.h"
 
 static void predefine(struct pp *pp, const char *definition);
+static void predefine_date_time(struct pp *pp);
 
 /*
  * Start reading src, the text of the file filename. The macros that C
  * predefines with a fixed value (C99 6.10.8) are there from the start: chk is
  * a C99 implementation, and a hosted one, with a library, as opposed to a
- * freestanding one for a kernel. __LINE__ and __FILE__ are not in the table:
- * see builtin_value.
+ * freestanding one for a kernel. So are __DATE__ and __TIME__, fixed for the
+ * run. __LINE__ and __FILE__ are not in the table: see builtin_value.
  */
 void pp_init(struct pp *pp, const char *filename, const char *src, const char **include_dirs)
 {
@@ -32,6 +34,7 @@ void pp_init(struct pp *pp, const char *filename, const char *src, const char **
     predefine(pp, "__STDC__ 1");
     predefine(pp, "__STDC_HOSTED__ 1");
     predefine(pp, "__STDC_VERSION__ 199901L");
+    predefine_date_time(pp);
 }
 
 /* realloc, but chk stops if memory runs out. */
@@ -350,6 +353,49 @@ static void predefine(struct pp *pp, const char *definition)
     directive.file = "<built-in>";
     define(pp, directive);
     pp->sc = file;
+}
+
+/*
+ * Predefine __DATE__ and __TIME__, the date and time chk runs at, as strings
+ * like "Mar  5 2026" (a space, not a 0, before a day under 10) and
+ * "14:07:09" (C99 6.10.8). It is the local time, unless SOURCE_DATE_EPOCH is
+ * set: then it is that many seconds after the start of 1970, in UTC, as other
+ * compilers do, so that the same source gives the same output every time.
+ */
+static void predefine_date_time(struct pp *pp)
+{
+    static const char *const months[] = {
+        "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"
+    };
+    const char *epoch = getenv("SOURCE_DATE_EPOCH");
+    char *date, *clock, *end;
+    unsigned long seconds;
+    time_t now;
+    struct tm *tm;
+
+    if (epoch != NULL) {
+        errno = 0;
+        seconds = strtoul(epoch, &end, 10);
+        now = (time_t)seconds;
+        if (!isdigit((unsigned char)epoch[0]) || *end != '\0' || errno == ERANGE || (unsigned long)now != seconds) {
+            fprintf(stderr, "chk: SOURCE_DATE_EPOCH must be a number of seconds, not '%s'\n", epoch);
+            exit(1);
+        }
+        tm = gmtime(&now);
+    } else {
+        now = time(NULL);
+        tm = localtime(&now);
+    }
+    if (tm == NULL) {
+        fprintf(stderr, "chk: can't tell the date\n");
+        exit(1);
+    }
+    date = grow(NULL, 64);      /* the year has at most 10 digits */
+    clock = grow(NULL, 64);
+    sprintf(date, "__DATE__ \"%s %2d %d\"", months[tm->tm_mon], tm->tm_mday, tm->tm_year + 1900);
+    sprintf(clock, "__TIME__ \"%02d:%02d:%02d\"", tm->tm_hour, tm->tm_min, tm->tm_sec);
+    predefine(pp, date);
+    predefine(pp, clock);
 }
 
 /* The macro name after #undef, #ifdef or #ifndef, which must be the last thing on the line. */

@@ -107,6 +107,7 @@ The style is also recorded in `.editorconfig`.
 - `tests/pp/NAME.c` are golden tests too: the output of `chk -E` must match `tests/pp/NAME.expected` exactly.
 - The runner gives every test `-I tests/include`, which holds headers any test can include with `<file>`. A header
   only one test needs goes next to it, e.g. in `tests/pp/include/`; it ends in `.h`, so it is not a test itself.
+- The runner also sets `SOURCE_DATE_EPOCH`, so that `__DATE__` and `__TIME__` are the same in every run.
 - Every `tests/err/*.c` starts with a comment naming the error it expects, e.g. `/* expect: expected ';', found '}' */`.
   - chk's output must contain that text, so the test fails if the file is rejected for the wrong reason.
   - Give the message only, without the line and column.

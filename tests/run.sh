@@ -9,6 +9,9 @@
 # and chk's output must contain that text.
 
 chk="./chk -I tests/include"
+# __DATE__ and __TIME__ give this time, Mar  5 2026 14:07:09 UTC, not the time of the run.
+SOURCE_DATE_EPOCH=1772719629
+export SOURCE_DATE_EPOCH
 pass=0
 fail=0
 

@@ -1,0 +1,3 @@
+const char *date = "Mar  5 2026";
+const char *time = "14:07:09";
+int both_defined;
