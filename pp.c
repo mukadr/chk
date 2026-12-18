@@ -1225,6 +1225,24 @@ static void line_directive(struct pp *pp, struct token directive)
 
 /*
  * control-line:
+ *     '#' 'pragma' pp-tokens? new-line
+ *
+ * Ask for something the implementation may know how to do (C99 6.10.6).
+ * One it doesn't know is ignored, and chk knows none: not even the standard
+ * #pragma STDC FP_CONTRACT and its kind, which are about computing with
+ * floating point, and chk computes nothing. The line must still be tokens.
+ */
+static void pragma(struct pp *pp)
+{
+    struct token *line;
+    int nline;
+
+    rest_of_line(pp, &line, &nline);
+    free(line);
+}
+
+/*
+ * control-line:
  *     '#' 'error' pp-tokens? new-line
  *
  * Stop, with the tokens of the line as the message (C99 6.10.5): as written,
@@ -1256,6 +1274,7 @@ static void error_line(struct pp *pp, struct token directive)
  *     '#' 'include' ...
  *     '#' 'line' ...
  *     '#' 'error' ...
+ *     '#' 'pragma' ...
  *
  * if-section:
  *     '#' 'if' ...
@@ -1292,6 +1311,8 @@ static void directive(struct pp *pp)
         line_directive(pp, name);
     else if (is_word(name, "error"))
         error_line(pp, name);
+    else if (is_word(name, "pragma"))
+        pragma(pp);
     else if (is_word(name, "if"))
         if_line(pp, name);
     else if (is_word(name, "ifdef"))
