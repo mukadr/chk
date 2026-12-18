@@ -68,6 +68,7 @@
  *     cast    type: the type cast to; lhs: the operand
  *     compound
  *             type: the object's type; lhs: its init node (C99: (int[]) { 1, 2 })
+ *     va_arg  type: the type asked for; lhs: the va_list (GCC's __builtin_va_arg)
  */
 
 enum node_kind {
@@ -115,6 +116,7 @@ enum node_kind {
     NODE_UNARY,
     NODE_UNION,
     NODE_UNIT,
+    NODE_VA_ARG,
     NODE_VAR,
     NODE_WHILE
 };

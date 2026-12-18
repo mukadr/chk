@@ -966,11 +966,14 @@ static struct node *parse_compound_literal(struct parser *p, struct node *type)
  *     string
  *     '(' expression ')'
  *     compound-literal
+ *     '__builtin_va_arg' '(' assignment-expression ',' type-name ')'
  *
  * A compound literal is a postfix expression in C's grammar, but it starts
  * with a '(', so it is read here. A cast can't stand where a primary
  * expression does, as in ++(int) x, so after '(' type-name ')' only a '{' may
- * follow.
+ * follow. __builtin_va_arg, GCC's, is what <stdarg.h> makes va_arg(ap, T)
+ * into: the next argument of type T from the va_list ap. It takes a type, so
+ * it can't be a call.
  */
 static struct node *parse_primary_expression(struct parser *p)
 {
@@ -984,6 +987,17 @@ static struct node *parse_primary_expression(struct parser *p)
         return new_leaf(NODE_CHAR, p->prev);
     if (p->tok.kind == TOK_STRING)
         return parse_string(p);
+    if (accept(p, TOK_BUILTIN_VA_ARG)) {
+        expect(p, TOK_LPAREN);
+        n = new_node(NODE_VA_ARG);
+        n->lhs = parse_assignment_expression(p);
+        expect(p, TOK_COMMA);
+        if (!is_type_start(p))
+            expected(p, "type");
+        n->type = parse_type_name(p)->type;
+        expect(p, TOK_RPAREN);
+        return n;
+    }
     if (accept(p, TOK_LPAREN)) {
         if (is_type_start(p)) {
             n = parse_type_name(p);

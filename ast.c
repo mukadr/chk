@@ -129,6 +129,8 @@ static const char *node_name(enum node_kind kind)
         return "union";
     case NODE_UNIT:
         return "unit";
+    case NODE_VA_ARG:
+        return "va_arg";
     case NODE_VAR:
         return "var";
     case NODE_WHILE:
@@ -230,6 +232,13 @@ static void print_expr(const struct node *n)
         print_type_name(n->type);
         printf(") ");
         print_operand(n->lhs);
+        break;
+    case NODE_VA_ARG:
+        printf("__builtin_va_arg(");
+        print_no_comma(n->lhs);
+        printf(", ");
+        print_type_name(n->type);
+        printf(")");
         break;
     case NODE_COMPOUND:
         printf("(");

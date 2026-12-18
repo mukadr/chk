@@ -1,0 +1,21 @@
+unit
+  typedef __builtin_va_list va_list
+  func int sum
+    param int n
+    ellipsis
+    block
+      var __builtin_va_list ap
+      var int total
+        va_arg int
+          ident ap
+      var double d
+        binary *
+          va_arg double
+            ident ap
+          number 2
+      var char *s
+        va_arg const char *
+          ident ap
+      var int a[sizeof (__builtin_va_arg(ap, long))]
+      return
+        ident total
