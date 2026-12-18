@@ -139,6 +139,8 @@ const char *type_name(const struct type *t)
         return "double _Complex";
     case TY_CLDOUBLE:
         return "long double _Complex";
+    case TY_VA_LIST:
+        return "__builtin_va_list";
     case TY_PTR:
         return "pointer";
     case TY_ARRAY:

@@ -1,0 +1,11 @@
+unit
+  typedef __builtin_va_list __gnuc_va_list
+  typedef __builtin_va_list va_list
+  func int vprintf
+    param const char *format
+    param __builtin_va_list ap
+  var __builtin_va_list *p
+  func void f
+    param __builtin_va_list ap
+    block
+      var __builtin_va_list copy

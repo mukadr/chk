@@ -107,8 +107,8 @@ static void expect(struct parser *p, enum token_kind kind)
         expected(p, token_name(kind));
 }
 
-/* Record the name a node declares, in the current scope. */
-static void declare(struct parser *p, const struct node *n)
+/* Record a name, in the current scope: a typedef name for type, or another name. */
+static void add_symbol(struct parser *p, struct token name, int is_typedef, struct type *type)
 {
     struct symbol *sym;
 
@@ -117,11 +117,35 @@ static void declare(struct parser *p, const struct node *n)
         fprintf(stderr, "chk: out of memory\n");
         exit(1);
     }
-    sym->name = n->tok;
-    sym->is_typedef = n->kind == NODE_TYPEDEF;
-    sym->type = n->type;
+    sym->name = name;
+    sym->is_typedef = is_typedef;
+    sym->type = type;
     sym->next = p->symbols;
     p->symbols = sym;
+}
+
+/* Record the name a node declares, in the current scope. */
+static void declare(struct parser *p, const struct node *n)
+{
+    add_symbol(p, n->tok, n->kind == NODE_TYPEDEF, n->type);
+}
+
+/*
+ * Declare the typedef names that are there before any file, at file scope.
+ * There is one, GCC's __builtin_va_list: GCC's <stdarg.h>, which <stdio.h>
+ * includes, makes va_list of it. What it holds is up to the compiler, so to
+ * chk it is a type of its own kind, and nothing more.
+ */
+static void predeclare(struct parser *p)
+{
+    struct token name;
+
+    memset(&name, 0, sizeof(name));
+    name.kind = TOK_IDENT;
+    name.start = "__builtin_va_list";
+    name.len = (int)strlen(name.start);
+    name.file = "<built-in>";
+    add_symbol(p, name, 1, type_basic(TY_VA_LIST));
 }
 
 /*
@@ -1947,6 +1971,7 @@ struct node *parse(const char *filename, const char *src, const char **include_d
     pp_init(&p.pp, filename, src, include_dirs);
     p.has_ahead = 0;
     p.symbols = NULL;
+    predeclare(&p);
     advance(&p);
     return parse_translation_unit(&p);
 }
