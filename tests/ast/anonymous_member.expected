@@ -1,0 +1,18 @@
+unit
+  struct Value
+    field int kind
+    union
+      field int i
+      field long l
+    field union (anonymous)
+    struct
+      field int x
+      field int y
+    field struct (anonymous)
+    union
+      field char c
+    field union (anonymous)
+  union U
+    struct
+      field int a
+    field struct (anonymous)

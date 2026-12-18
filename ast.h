@@ -31,8 +31,8 @@
  *     enum    tok: the tag, or len 0 if untagged; lhs: the enumerators of its body, or NULL
  *     enumerator
  *             tok: the name; lhs: the value, or NULL
- *     field   type, tok: the name, or len 0 for an unnamed bit-field; lhs: a bit-field's width,
- *             or NULL
+ *     field   type, tok: the name, or len 0 for an unnamed bit-field or an anonymous struct or
+ *             union (C11); lhs: a bit-field's width, or NULL
  *     type    type: the type a type-name names, e.g. in sizeof (int *)
  *     block   lhs: declarations, then statements
  *     empty   (the statement ';')

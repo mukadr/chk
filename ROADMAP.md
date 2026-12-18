@@ -646,7 +646,8 @@ today.
   `int f(int a, int a);` (at file scope, `int x; int x;` is valid: tentative definitions)
 - tags ("Struct, union and enum design"): linking `struct S` to its definition, incomplete
   types, a redefinition, and a tag declared again in an inner scope
-- a duplicate member in a struct or union
+- a duplicate member in a struct or union, where the members of an anonymous struct or union
+  (C11, step 138) count as the outer one's: `struct { int a; union { int a; }; }` has two `a`s
 - labels ("Statement label design"): a duplicate label, and a `goto` to a label that doesn't
   exist
 

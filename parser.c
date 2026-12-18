@@ -758,11 +758,17 @@ static struct node *parse_struct_declarator(struct parser *p, struct type *base)
 /*
  * struct-declaration:
  *     type-specifiers struct-declarator (',' struct-declarator)* ';'
+ *     struct-or-union-specifier ';'
  *
  * Returns a list of field nodes, one per declarator. A member's name is not
  * declared in the name table: each struct has a name space of its own, so a
  * member never hides a typedef name. In struct { T T; T *p; }, both are fields.
  * A struct defined in the specifiers comes first, as in any declaration.
+ *
+ * A struct or union with a body but no tag may stand alone, with no
+ * declarator: struct { union { int a; long b; }; }. It is an anonymous member,
+ * whose members are those of the struct around it (C11 6.7.2.1; glibc's
+ * <signal.h> has one). Its field node has no name. Any other member needs one.
  */
 static struct node *parse_struct_declaration(struct parser *p)
 {
@@ -770,6 +776,14 @@ static struct node *parse_struct_declaration(struct parser *p)
     struct type *base;
 
     base = parse_type_specifiers(p, &def, NULL, NULL);
+    if (p->tok.kind == TOK_SEMI) {
+        if (def == NULL || def->kind == NODE_ENUM || def->tok.len > 0)
+            error(p, "a member needs a name, unless it is a struct or union with no tag");
+        advance(p);
+        first = new_node(NODE_FIELD);
+        first->type = base;
+        return with_definition(def, first);
+    }
     first = last = parse_struct_declarator(p, base);
     while (accept(p, TOK_COMMA))
         last = last->next = parse_struct_declarator(p, base);
