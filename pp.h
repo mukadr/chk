@@ -31,13 +31,21 @@ struct expansion {
     struct expansion *next; /* the expansion this one is inside of, or NULL */
 };
 
+/* A file left for one that it includes, to go back to at the end of that one. */
+struct include {
+    struct scanner sc;      /* where reading stopped in it */
+    int nifs;               /* the if-sections open at the #include, which the included file can't close */
+};
+
 /*
  * The preprocessor (C99 6.10): it sits between the scanner and the parser,
  * takes the scanner's tokens and gives the parser the tokens of the program,
  * with the directives carried out and the macros expanded.
  */
 struct pp {
-    struct scanner sc;
+    struct scanner sc;      /* the file being read */
+    struct include *includes;       /* the files that led to it with #include, innermost last */
+    int nincludes;
     struct macro *macros;   /* the macros defined so far, newest first */
     struct token *ifs;      /* the #if, #ifdef, #ifndef or #else of each open if-section, innermost last */
     int nifs;
@@ -48,6 +56,7 @@ struct pp {
     int pending_space;
 };
 
+char *read_file(const char *path);
 void pp_init(struct pp *pp, const char *filename, const char *src);
 struct token pp_next_token(struct pp *pp);
 

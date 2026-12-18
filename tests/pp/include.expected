@@ -1,0 +1,7 @@
+int before;
+int in_a;
+int in_b;
+int after = 1;
+int guarded;
+int in_b;
+int end;

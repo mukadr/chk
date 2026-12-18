@@ -10,6 +10,8 @@
 void pp_init(struct pp *pp, const char *filename, const char *src)
 {
     scanner_init(&pp->sc, filename, src);
+    pp->includes = NULL;
+    pp->nincludes = 0;
     pp->macros = NULL;
     pp->ifs = NULL;
     pp->nifs = 0;
@@ -28,6 +30,50 @@ static void *grow(void *p, size_t size)
         exit(1);
     }
     return p;
+}
+
+/*
+ * Read the whole file into a NUL-terminated buffer, or return NULL, with errno
+ * set, if it can't be opened.
+ */
+char *read_file(const char *path)
+{
+    FILE *fp;
+    char *buf;
+    long size;
+
+    fp = fopen(path, "rb");
+    if (fp == NULL)
+        return NULL;
+
+    if (fseek(fp, 0, SEEK_END) != 0) {
+        fprintf(stderr, "chk: fseek: %s\n", strerror(errno));
+        exit(1);
+    }
+
+    size = ftell(fp);
+    if (size < 0) {
+        fprintf(stderr, "chk: ftell: %s\n", strerror(errno));
+        exit(1);
+    }
+
+    if (fseek(fp, 0, SEEK_SET) != 0) {
+        fprintf(stderr, "chk: fseek: %s\n", strerror(errno));
+        exit(1);
+    }
+
+    buf = malloc(size + 1);
+    if (buf == NULL) {
+        fprintf(stderr, "chk: out of memory\n");
+        exit(1);
+    }
+    if (fread(buf, 1, size, fp) != (size_t)size) {
+        perror(path);
+        exit(1);
+    }
+    buf[size] = '\0';
+    fclose(fp);
+    return buf;
 }
 
 static void expand_argument(struct pp *pp, struct token *toks, int n, struct token **out, int *nout);
@@ -299,6 +345,12 @@ static void undef(struct pp *pp, struct token directive)
     }
 }
 
+/* How many if-sections were open when the file being read began: it can't close them. */
+static int outer_ifs(struct pp *pp)
+{
+    return pp->nincludes > 0 ? pp->includes[pp->nincludes - 1].nifs : 0;
+}
+
 /*
  * Check an #elif or an #else, and put it in place of the directive before it
  * in pp->ifs: an if-section must be open, and must not have had its #else
@@ -306,7 +358,7 @@ static void undef(struct pp *pp, struct token directive)
  */
 static void next_group(struct pp *pp, struct token directive)
 {
-    if (pp->nifs == 0)
+    if (pp->nifs == outer_ifs(pp))
         pp_error(pp, directive, "'#%.*s' without '#if'", directive.len, directive.start);
     if (is_word(pp->ifs[pp->nifs - 1], "else")) {
         if (is_word(directive, "else"))
@@ -344,7 +396,7 @@ static void else_line(struct pp *pp, struct token directive)
  */
 static void endif(struct pp *pp, struct token directive)
 {
-    if (pp->nifs == 0)
+    if (pp->nifs == outer_ifs(pp))
         pp_error(pp, directive, "'#%.*s' without '#if'", directive.len, directive.start);
     check_line_end(pp, directive);
     pp->nifs--;
@@ -917,11 +969,67 @@ static void if_line(struct pp *pp, struct token directive)
         skip_group(pp, 0);
 }
 
+/* How deep #include may nest: a file that includes itself would never end. */
+#define MAX_INCLUDES 200
+
+/*
+ * The path of the file that name, a string literal, names, from the file
+ * from: next to it, in the same directory, unless the name is an absolute
+ * path. It is kept for good, as the file of the tokens read from there.
+ */
+static char *include_path(const char *from, struct token name)
+{
+    const char *slash = strrchr(from, '/');
+    size_t dir = slash != NULL && name.start[1] != '/' ? (size_t)(slash - from + 1) : 0;
+    size_t len = name.len - 2;  /* without the quotes */
+    char *path;
+
+    path = grow(NULL, dir + len + 1);
+    memcpy(path, from, dir);
+    memcpy(path + dir, name.start + 1, len);
+    path[dir + len] = '\0';
+    return path;
+}
+
+/*
+ * control-line:
+ *     '#' 'include' string-literal new-line
+ *
+ * Read the file the string names, as if it were where the line is, and then
+ * the rest of this one (C99 6.10.2). Its text is kept for good: the tokens
+ * point into it. An if-section must end in the file it starts in.
+ */
+static void include(struct pp *pp, struct token directive)
+{
+    struct token name;
+    struct include *inc;
+    char *path, *src;
+
+    if (at_line_end(&pp->sc))
+        pp_error(pp, directive, "'#include' needs a file name");
+    name = next_token(&pp->sc);
+    if (name.kind != TOK_STRING || name.start[0] != '"')
+        pp_error(pp, name, "expected a file name in quotes after '#include', found '%.*s'", name.len, name.start);
+    check_line_end(pp, directive);
+    if (pp->nincludes == MAX_INCLUDES)
+        pp_error(pp, directive, "'#include' nested more than %d deep", MAX_INCLUDES);
+    path = include_path(pp->sc.filename, name);
+    src = read_file(path);
+    if (src == NULL)
+        pp_error(pp, name, "can't open %.*s: %s", name.len, name.start, strerror(errno));
+    pp->includes = grow(pp->includes, (pp->nincludes + 1) * sizeof(*pp->includes));
+    inc = &pp->includes[pp->nincludes++];
+    inc->sc = pp->sc;
+    inc->nifs = pp->nifs;
+    scanner_init(&pp->sc, path, src);
+}
+
 /*
  * control-line:
  *     '#' new-line
  *     '#' 'define' ...
  *     '#' 'undef' ...
+ *     '#' 'include' ...
  *
  * if-section:
  *     '#' 'if' ...
@@ -952,6 +1060,8 @@ static void directive(struct pp *pp)
         define(pp, name);
     else if (is_word(name, "undef"))
         undef(pp, name);
+    else if (is_word(name, "include"))
+        include(pp, name);
     else if (is_word(name, "if"))
         if_line(pp, name);
     else if (is_word(name, "ifdef"))
@@ -1021,7 +1131,8 @@ static struct token end_of_argument(void)
  * expansion doesn't end here but gives an end of file, for expand_argument to
  * stop at. A '#' that starts a line in the file begins a directive, which is
  * carried out and makes no token; a '#' anywhere else is an ordinary token,
- * for the parser to reject.
+ * for the parser to reject. At the end of an included file, reading goes on
+ * in the file that included it.
  */
 static struct token unexpanded_token(struct pp *pp)
 {
@@ -1043,9 +1154,13 @@ static struct token unexpanded_token(struct pp *pp)
         if (e != NULL)
             return e->toks[e->pos++];
         t = next_token(&pp->sc);
-        if (t.kind == TOK_EOF && pp->nifs > 0) {
+        if (t.kind == TOK_EOF && pp->nifs > outer_ifs(pp)) {
             t = pp->ifs[pp->nifs - 1];
             pp_error(pp, t, "'#%.*s' without '#endif'", t.len, t.start);
+        }
+        if (t.kind == TOK_EOF && pp->nincludes > 0) {
+            pp->sc = pp->includes[--pp->nincludes].sc;
+            continue;
         }
         if (t.kind != TOK_HASH || !t.bol) {
             reject_va_args(pp, t);

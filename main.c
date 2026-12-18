@@ -1,53 +1,9 @@
-#include <errno.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include "ast.h"
 #include "parser.h"
 #include "pp.h"
-
-/* Read the whole file into a NUL-terminated buffer. */
-static char *read_file(const char *path)
-{
-    FILE *fp;
-    char *buf;
-    long size;
-
-    fp = fopen(path, "rb");
-    if (fp == NULL) {
-        perror(path);
-        exit(1);
-    }
-
-    if (fseek(fp, 0, SEEK_END) != 0) {
-        fprintf(stderr, "chk: fseek: %s\n", strerror(errno));
-        exit(1);
-    }
-
-    size = ftell(fp);
-    if (size < 0) {
-        fprintf(stderr, "chk: ftell: %s\n", strerror(errno));
-        exit(1);
-    }
-
-    if (fseek(fp, 0, SEEK_SET) != 0) {
-        fprintf(stderr, "chk: fseek: %s\n", strerror(errno));
-        exit(1);
-    }
-
-    buf = malloc(size + 1);
-    if (buf == NULL) {
-        fprintf(stderr, "chk: out of memory\n");
-        exit(1);
-    }
-    if (fread(buf, 1, size, fp) != (size_t)size) {
-        perror(path);
-        exit(1);
-    }
-    buf[size] = '\0';
-    fclose(fp);
-    return buf;
-}
 
 /*
  * Print the tokens of a file after preprocessing, for chk -E: each line of
@@ -96,6 +52,10 @@ int main(int argc, char **argv)
     }
 
     src = read_file(path);
+    if (src == NULL) {
+        perror(path);
+        return 1;
+    }
     if (tokens) {
         print_tokens(path, src);
         free(src);
