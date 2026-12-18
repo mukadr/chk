@@ -1,0 +1,32 @@
+unit
+  struct Point
+    field int x
+    field int y
+  struct Shape
+    field int kind
+    field struct Point corners[4]
+  var unsigned long y
+    offsetof struct Point
+      designator y
+  var unsigned long c
+    offsetof struct Shape
+      designator corners
+      designator
+        number 2
+      designator y
+  typedef struct Shape Shape
+  var unsigned long k
+    binary +
+      offsetof struct Shape
+        designator kind
+      number 1
+  var char pad[__builtin_offsetof(struct Shape, corners[1 + 1])]
+  func int f
+    param int i
+    block
+      return
+        offsetof struct Shape
+          designator corners
+          designator
+            ident i
+          designator x

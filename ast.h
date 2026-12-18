@@ -69,6 +69,9 @@
  *     compound
  *             type: the object's type; lhs: its init node (C99: (int[]) { 1, 2 })
  *     va_arg  type: the type asked for; lhs: the va_list (GCC's __builtin_va_arg)
+ *     offsetof
+ *             type: the struct or union; lhs: designators, the first for the member's
+ *             name, as in a designation (GCC's __builtin_offsetof)
  */
 
 enum node_kind {
@@ -105,6 +108,7 @@ enum node_kind {
     NODE_INIT,
     NODE_LABEL,
     NODE_NUMBER,
+    NODE_OFFSETOF,
     NODE_PARAM,
     NODE_POSTFIX,
     NODE_RETURN,

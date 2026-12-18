@@ -107,6 +107,8 @@ static const char *node_name(enum node_kind kind)
         return "label";
     case NODE_NUMBER:
         return "number";
+    case NODE_OFFSETOF:
+        return "offsetof";
     case NODE_PARAM:
         return "param";
     case NODE_POSTFIX:
@@ -232,6 +234,14 @@ static void print_expr(const struct node *n)
         print_type_name(n->type);
         printf(") ");
         print_operand(n->lhs);
+        break;
+    case NODE_OFFSETOF:
+        printf("__builtin_offsetof(");
+        print_type_name(n->type);
+        printf(", %.*s", n->lhs->tok.len, n->lhs->tok.start);
+        for (arg = n->lhs->next; arg != NULL; arg = arg->next)
+            print_expr(arg);
+        printf(")");
         break;
     case NODE_VA_ARG:
         printf("__builtin_va_arg(");

@@ -958,6 +958,39 @@ static struct node *parse_compound_literal(struct parser *p, struct node *type)
 }
 
 /*
+ * member-designator:
+ *     identifier ('.' identifier | '[' expression ']')*
+ *
+ * The member that __builtin_offsetof is about, such as a.b[2]: a list of
+ * designator nodes, as a designation has, the first for the name it starts
+ * with. An index may be any expression, as GCC allows.
+ */
+static struct node *parse_member_designator(struct parser *p)
+{
+    struct node *first, *d;
+    struct node **tail;     /* where the next designator goes */
+
+    first = new_node(NODE_DESIGNATOR);
+    expect(p, TOK_IDENT);
+    first->tok = p->prev;
+    tail = &first->next;
+    while (p->tok.kind == TOK_DOT || p->tok.kind == TOK_LBRACKET) {
+        d = new_node(NODE_DESIGNATOR);
+        if (accept(p, TOK_DOT)) {
+            expect(p, TOK_IDENT);
+            d->tok = p->prev;
+        } else {
+            expect(p, TOK_LBRACKET);
+            d->lhs = parse_expression(p);
+            expect(p, TOK_RBRACKET);
+        }
+        *tail = d;
+        tail = &d->next;
+    }
+    return first;
+}
+
+/*
  * primary-expression:
  *     identifier
  *     number
@@ -967,13 +1000,15 @@ static struct node *parse_compound_literal(struct parser *p, struct node *type)
  *     '(' expression ')'
  *     compound-literal
  *     '__builtin_va_arg' '(' assignment-expression ',' type-name ')'
+ *     '__builtin_offsetof' '(' type-name ',' member-designator ')'
  *
  * A compound literal is a postfix expression in C's grammar, but it starts
  * with a '(', so it is read here. A cast can't stand where a primary
  * expression does, as in ++(int) x, so after '(' type-name ')' only a '{' may
  * follow. __builtin_va_arg, GCC's, is what <stdarg.h> makes va_arg(ap, T)
  * into: the next argument of type T from the va_list ap. It takes a type, so
- * it can't be a call.
+ * it can't be a call, and nor can __builtin_offsetof, which <stddef.h> makes
+ * offsetof(T, m) into: where the member m starts in the struct T.
  */
 static struct node *parse_primary_expression(struct parser *p)
 {
@@ -995,6 +1030,17 @@ static struct node *parse_primary_expression(struct parser *p)
         if (!is_type_start(p))
             expected(p, "type");
         n->type = parse_type_name(p)->type;
+        expect(p, TOK_RPAREN);
+        return n;
+    }
+    if (accept(p, TOK_BUILTIN_OFFSETOF)) {
+        expect(p, TOK_LPAREN);
+        n = new_node(NODE_OFFSETOF);
+        if (!is_type_start(p))
+            expected(p, "type");
+        n->type = parse_type_name(p)->type;
+        expect(p, TOK_COMMA);
+        n->lhs = parse_member_designator(p);
         expect(p, TOK_RPAREN);
         return n;
     }
