@@ -2,66 +2,66 @@ unit
   var int a[10]
   var int m[2][3]
   var int *p
-  func int f
+  func int *f
     param void
   func int main
     param void
     block
       var int i
       expr
-        assign =
-          index
+        assign = : int
+          index : int
             ident a -> var 2:5 : int [10]
             number 0 : int
           number 1 : int
       expr
-        assign =
-          index
-            index
+        assign = : int
+          index : int
+            index : int [3]
               ident m -> var 2:12 : int [2][3]
               number 1 : int
             number 2 : int
-          index
+          index : int
             ident a -> var 2:5 : int [10]
             binary + : int
               ident i -> var 7:9 : int
               number 1 : int
       expr
-        postfix ++
-          index
+        postfix ++ : int
+          index : int
             ident p -> var 2:22 : int *
             ident i -> var 7:9 : int
       expr
         assign = : int
           ident i -> var 7:9 : int
-          binary +
+          binary + : int
             unary * : int
               ident a -> var 2:5 : int [10]
-            unary -
-              index
+            unary - : int
+              index : int
                 ident a -> var 2:5 : int [10]
                 number 0 : int
       expr
         assign = : int
           ident i -> var 7:9 : int
-          index
-            call : int
-              ident f -> func 3:5 : int (void)
-            index
+          index : int
+            call : int *
+              ident f -> func 3:6 : int *(void)
+            index : int
               ident a -> var 2:5 : int [10]
               number 1 : int
       expr
         assign = : int
           ident i -> var 7:9 : int
-          index
+          index : int
             ident a -> var 2:5 : int [10]
             binary , : int
               ident i -> var 7:9 : int
               number 0 : int
       return
-        binary !=
-          unary &
-            index
+        binary != : int
+          unary & : int *
+            index : int
               ident a -> var 2:5 : int [10]
               number 1 : int
           ident p -> var 2:22 : int *

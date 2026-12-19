@@ -52,7 +52,7 @@ unit
       return
         binary +
           dot value
-            index
+            index : struct Node@2:8
               ident p -> var 11:21 : struct Node@2:8 *
               number 0 : int
           arrow value

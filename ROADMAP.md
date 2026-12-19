@@ -994,7 +994,9 @@ a comma has its right operand's value. Whether the right operand of `=` may be s
 one waits for the assignment checks. A call (167) has the type its function returns, without
 qualifiers: it calls a function or a pointer to one, and what it returns must be complete there; its
 arguments wait for the assignment checks. A call node keeps its `(`, and an index its `[`, for
-errors.
+errors. An index `a[i]` (168) is `*(a + i)`: the element, an lvalue with its qualifiers; one operand
+a pointer or an array and the other an integer, in either order, the pointer to an object of known
+size.
 `check()` runs after `parse()`, so `--dump-ast` and plain `chk` report its errors alike.
 
 A pass over the tree after parsing, with a symbol table (the parser's name table, grown up), a tag

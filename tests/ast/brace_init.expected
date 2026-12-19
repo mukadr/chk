@@ -65,7 +65,7 @@ unit
             ident x -> var 14:9 : int
       return
         binary +
-          index
+          index : int
             ident v -> var 15:9 : int [3]
             number 0 : int
           dot y

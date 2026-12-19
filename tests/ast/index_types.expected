@@ -1,0 +1,57 @@
+unit
+  struct S
+    field int x
+  func void t
+    param int *p
+    param const int *cp
+    param char c
+    param unsigned long n
+    param struct S@2:8 *s
+    param int (*ap)[3]
+    block
+      var int a[3]
+      var int m[2][3]
+      expr
+        index : int
+          ident a -> var 6:9 : int [3]
+          number 1 : int
+      expr
+        index : int
+          number 1 : int
+          ident a -> var 6:9 : int [3]
+      expr
+        index : int
+          ident p -> param 4:13 : int *
+          ident c -> param 4:36 : char
+      expr
+        index : int
+          ident p -> param 4:13 : int *
+          ident n -> param 4:53 : unsigned long
+      expr
+        index : const int
+          ident cp -> param 4:27 : const int *
+          number 0 : int
+      expr
+        index : int [3]
+          ident m -> var 7:9 : int [2][3]
+          number 1 : int
+      expr
+        index : int
+          index : int [3]
+            ident m -> var 7:9 : int [2][3]
+            number 1 : int
+          number 2 : int
+      expr
+        index : struct S@2:8
+          ident s -> param 4:66 : struct S@2:8 *
+          number 0 : int
+      expr
+        index : int [3]
+          ident ap -> param 4:75 : int (*)[3]
+          number 0 : int
+      expr
+        index : int
+          index : int [3]
+            ident ap -> param 4:75 : int (*)[3]
+            number 0 : int
+          number 1 : int

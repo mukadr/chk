@@ -25,8 +25,8 @@ unit
     param char *argv[]
     block
       return
-        index
-          index
+        index : char
+          index : char *
             ident argv -> param 12:26 : char **
             binary - : int
               ident argc -> param 12:14 : int

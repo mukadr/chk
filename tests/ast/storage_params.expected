@@ -10,9 +10,9 @@ unit
     param register const char *s
     block
       return
-        binary +
+        binary + : int
           ident n -> param 5:22 : int
-          index
+          index : const char
             ident s -> param 5:46 : const char *
             number 0 : int
   func int main

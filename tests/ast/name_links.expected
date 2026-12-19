@@ -24,8 +24,8 @@ unit
         var int x
           ident B -> enumerator 8:12 : int
         expr
-          assign =
-            index
+          assign = : int
+            index : int
               ident a -> param 5:18 : int *
               number 0 : int
             ident x -> var 13:13 : int
@@ -45,8 +45,8 @@ unit
             ident x -> var 2:5 : int
             ident i -> var 16:14 : int
       expr
-        assign =
-          index
+        assign = : int
+          index : int
             ident a -> param 5:18 : int *
             number 1 : int
           ident i -> var 9:9 : int

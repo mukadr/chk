@@ -1,6 +1,6 @@
 /* a[i] is a postfix operator, and names an element: an lvalue. */
 int a[10], m[2][3], *p;
-int f(void);
+int *f(void);               /* returns a pointer, which can be indexed */
 
 int main(void)
 {

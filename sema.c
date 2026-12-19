@@ -880,6 +880,33 @@ static struct type *assignment_type(struct sema *s, struct node *n)
 }
 
 /*
+ * The type of the index n, a[i] (C99 6.5.2.1): the element, what the pointer
+ * points to, as an lvalue that keeps its qualifiers. a[i] is *(a + i), so one
+ * operand is a pointer, or an array, which is one here, and the other an
+ * integer, in either order: i[a] is a[i]. The pointer must point to an
+ * object of known size, as for a + i.
+ */
+static struct type *index_type(struct sema *s, struct node *n)
+{
+    struct type *a, *b, *ptr;
+
+    if (n->lhs->etype == NULL || n->rhs->etype == NULL)     /* an operand of a kind not typed yet */
+        return NULL;
+    a = converted(n->lhs->etype);
+    b = converted(n->rhs->etype);
+    if (a->kind == TY_PTR && is_integer(b))
+        ptr = a;
+    else if (is_integer(a) && b->kind == TY_PTR)
+        ptr = b;
+    else if (a->kind == TY_PTR || b->kind == TY_PTR)
+        error_at(n->tok, "an index must be an integer");
+    else
+        error_at(n->tok, "only an array or a pointer can be indexed");
+    check_arithmetic_pointer(s, n, ptr);
+    return ptr->base;
+}
+
+/*
  * The type of the call n (C99 6.5.2.2): the return type of the function it
  * calls, without qualifiers. What is called must be a function or a pointer to
  * one, which the conversions make the same, so f(), (*f)() and fp() all call;
@@ -1184,8 +1211,13 @@ static void check_expression(struct sema *s, struct node *n)
         check_expressions(s, n->rhs);
         n->etype = call_type(s, n);
         break;
+    case NODE_INDEX:
+        check_expression(s, n->lhs);
+        check_expression(s, n->rhs);
+        n->etype = index_type(s, n);
+        break;
     default:
-        /* an operator: unary, postfix, binary, assign, index, dot, arrow or cond */
+        /* dot, arrow or cond */
         check_expression(s, n->lhs);
         if (n->rhs != NULL)
             check_expression(s, n->rhs);
