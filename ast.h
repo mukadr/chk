@@ -45,8 +45,8 @@
  *     if      lhs: the condition; rhs: the then branch; els: the else branch, or NULL
  *     while   lhs: the condition; rhs: the body
  *     switch  lhs: the expression; rhs: the body
- *     case    lhs: the value; rhs: the statement the label is on
- *     default lhs: the statement the label is on
+ *     case    tok: the keyword, for errors; lhs: the value; rhs: the statement the label is on
+ *     default tok: the keyword, for errors; lhs: the statement the label is on
  *     do      lhs: the body; rhs: the condition (source order)
  *     for     lhs: init, condition, step, each an expr or empty node, and init may be a
  *             decl node (C99); rhs: the body

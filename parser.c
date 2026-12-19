@@ -1701,7 +1701,7 @@ static struct node *parse_statement(struct parser *p)
         break;
     case TOK_CASE:
         advance(p);
-        n = new_node(NODE_CASE);
+        n = new_leaf(NODE_CASE, p->prev);
         /* a constant-expression, as in an array size: no assignment, no comma */
         n->lhs = parse_conditional_expression(p);
         expect(p, TOK_COLON);
@@ -1709,7 +1709,7 @@ static struct node *parse_statement(struct parser *p)
         break;
     case TOK_DEFAULT:
         advance(p);
-        n = new_node(NODE_DEFAULT);
+        n = new_leaf(NODE_DEFAULT, p->prev);
         expect(p, TOK_COLON);
         n->lhs = parse_statement(p);
         break;

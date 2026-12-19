@@ -71,9 +71,16 @@ static void check_statement(struct sema *s, struct node *n)
         s->switches--;
         break;
     case NODE_CASE:
+        /* C99 6.8.4.2: a case label is in a switch's body, however deep */
+        if (s->switches == 0)
+            error_at(n->tok, "'case' outside a switch");
         check_statement(s, n->rhs);
         break;
     case NODE_DEFAULT:
+        if (s->switches == 0)
+            error_at(n->tok, "'default' outside a switch");
+        check_statement(s, n->lhs);
+        break;
     case NODE_LABEL:
         check_statement(s, n->lhs);
         break;
