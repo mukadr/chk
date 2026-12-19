@@ -680,6 +680,45 @@ What the target changes in the checks, each in the step that needs it:
   alignment of the whole, bit-fields included
 - whether a `char` constant like `'\xff'` is negative
 
+### Name design
+
+The first part of "Names and scopes": every name used in an expression is linked to the
+declaration it means, and a name with none is an error.
+
+- **The parser links, the semantic phase checks.** The parser already knows every ordinary
+  name in scope, to tell a typedef name from the others ("Typedef design"). So its symbol
+  records the node that declared the name, and an `ident` node gets a `decl` field, set where
+  the parser reads it: the declaration in scope at that point, or NULL. The scope rules stay in
+  one place, the parser, where they are already right:
+  - a block, a `for` header, a parameter list, and a function body with its parameters
+  - an enumerator's scope begins after its value: in `enum { A, B = A }`, the `A` is the first
+    enumerator
+  - a variable's scope begins after its declarator, so in `int x = x;` the second `x` is the new
+    variable itself, not an `x` from outside
+- **The dump shows each link**, as `ident x -> var 3:9`: the kind of the declaring node and where
+  its name is. Most golden files change, but only their `ident` lines.
+- **The semantic phase walks every expression** and reports `'x' undeclared` where `decl` is
+  NULL. Expressions are not only in statements: initializers, enumerator values, bit-field
+  widths, case values, designator indexes, and array sizes inside types, `int a[n]`,
+  `sizeof (int[n])` and a parameter's `int a[n]`. This walk is the one the step that gives
+  every expression a type builds on.
+- **C99 declares no function by itself.** C89 took `f();` with no `f` in scope as a function
+  returning `int`; in C99 it is an undeclared name like any other.
+- **Built-in functions are declared before any file**, as `__builtin_va_list` is: GCC's
+  `<stdarg.h>` makes `va_start`, `va_end` and `va_copy` into calls of `__builtin_va_start`,
+  `__builtin_va_end` and `__builtin_va_copy`, which no header declares. Each is a `func` node.
+  Their arguments are not like any declared function's (`va_start` takes a parameter's name),
+  so the step that checks calls will treat them apart.
+- **`__func__` is declared in every function body** (C99 6.4.2.2), as
+  `static const char __func__[]` holding the function's name: a `var` node of its own, which
+  is in no block's list.
+- **Corpus tests that use a name they never declare** were valid to the parser. Each is fixed,
+  with a declaration, in the step that makes it an error.
+
+The steps: 149a, the links and the dump; 149b, the walk and `'x' undeclared`, with the
+built-ins; 149c, `__func__`. Tags, labels and members are names of their own kinds, each a
+later step.
+
 ### Semantic phase
 
 The steps, in order: the target; a pass over the tree in `sema.c`, after parsing, whose findings
