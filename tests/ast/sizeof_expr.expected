@@ -7,42 +7,42 @@ unit
       var int x
       var int *p
       expr
-        assign =
+        assign = : int
           ident x -> var 6:9 : int
           binary +
             unary sizeof
               ident x -> var 6:9 : int
             number 1 : int
       expr
-        assign =
+        assign = : int
           ident x -> var 6:9 : int
           binary *
             unary sizeof
               ident x -> var 6:9 : int
             number 2 : int
       expr
-        assign =
+        assign = : int
           ident x -> var 6:9 : int
           unary sizeof
             unary * : int
               ident p -> var 6:13 : int *
       expr
-        assign =
+        assign = : int
           ident x -> var 6:9 : int
           unary sizeof
             unary - : int
               ident x -> var 6:9 : int
       expr
-        assign =
+        assign = : int
           ident x -> var 6:9 : int
           unary sizeof
             call
               ident f -> func 2:5 : int (void)
       expr
-        assign =
+        assign = : int
           ident x -> var 6:9 : int
           unary sizeof
-            postfix ++
+            postfix ++ : int
               ident x -> var 6:9 : int
       return
         unary sizeof

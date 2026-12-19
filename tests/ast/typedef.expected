@@ -12,7 +12,7 @@ unit
       var int y
       var unsigned long **q
       expr
-        assign =
+        assign = : int
           ident y -> var 10:7 : int
           ident x -> var 4:3 : int
       return

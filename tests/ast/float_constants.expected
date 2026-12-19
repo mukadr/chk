@@ -4,27 +4,27 @@ unit
     block
       var double d
       expr
-        assign =
+        assign = : double
           ident d -> var 4:12 : double
           number 1.5 : double
       expr
-        assign =
+        assign = : double
           ident d -> var 4:12 : double
           number 1. : double
       expr
-        assign =
+        assign = : double
           ident d -> var 4:12 : double
           number .5 : double
       expr
-        assign =
+        assign = : double
           ident d -> var 4:12 : double
           number 08.5 : double
       expr
-        assign =
+        assign = : double
           ident d -> var 4:12 : double
           number 0. : double
       expr
-        assign =
+        assign = : double
           ident d -> var 4:12 : double
           binary - : double
             binary * : double
@@ -32,7 +32,7 @@ unit
               number 2. : double
             number .5 : double
       expr
-        assign =
+        assign = : double
           ident d -> var 4:12 : double
           binary + : double
             ident d -> var 4:12 : double

@@ -17,14 +17,14 @@ unit
       var int size
       var struct L@10:12 *l
       expr
-        assign =
+        assign = : int
           ident size -> var 9:9 : int
           unary sizeof
             type struct S@12:27
               struct S
                 field int s[N]
       expr
-        assign =
+        assign = : int
           ident size -> var 9:9 : int
           binary +
             unary sizeof
@@ -34,7 +34,7 @@ unit
                     ident N -> enumerator 2:8 : int
             ident E -> enumerator 13:27 : int
       expr
-        assign =
+        assign = : int
           ident size -> var 9:9 : int
           cast int
             cast struct C@14:26 *
@@ -42,7 +42,7 @@ unit
                 field int c
               number 0 : int
       expr
-        assign =
+        assign = : struct L@10:12 *
           ident l -> var 10:15 : struct L@10:12 *
           unary &
             compound struct L@10:12
@@ -51,7 +51,7 @@ unit
               init
                 number 1 : int
       expr
-        assign =
+        assign = : int
           ident size -> var 9:9 : int
           arrow v
             va_arg struct V@16:40 *
@@ -59,7 +59,7 @@ unit
                 field int v
               ident ap -> var 8:23 : __builtin_va_list
       expr
-        assign =
+        assign = : int
           ident size -> var 9:9 : int
           offsetof struct O@17:38
             struct O
@@ -67,7 +67,7 @@ unit
               field int b
             designator b
       expr
-        assign =
+        assign = : int
           ident size -> var 9:9 : int
           unary sizeof
             type struct A@18:27 (*)(struct B@18:51)

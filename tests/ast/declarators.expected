@@ -20,9 +20,9 @@ unit
       var int i
       var int j
       expr
-        assign =
+        assign = : int
           ident i -> var 10:9 : int
-          assign =
+          assign = : int
             ident j -> var 10:12 : int
             number 0 : int
       return

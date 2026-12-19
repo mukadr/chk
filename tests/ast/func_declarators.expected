@@ -25,7 +25,7 @@ unit
       var int z
       var int (*p)(void)
       expr
-        assign =
+        assign = : int (*)(void)
           ident p -> var 19:11 : int (*)(void)
           ident fp -> var 5:7 : int (*)(void)
       return

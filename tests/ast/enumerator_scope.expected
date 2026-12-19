@@ -16,7 +16,7 @@ unit
       block
         var int *y
         expr
-          assign =
+          assign = : int *
             ident y -> var 14:13 : int *
             unary & : int *
               ident x -> var 6:9 : int

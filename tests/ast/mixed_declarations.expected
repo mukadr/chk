@@ -7,7 +7,7 @@ unit
       var int x
         number 1 : int
       expr
-        assign =
+        assign = : int
           ident x -> var 7:9 : int
           binary + : int
             ident x -> var 7:9 : int
@@ -17,11 +17,11 @@ unit
           ident x -> var 7:9 : int
           number 2 : int
       expr
-        postfix ++
+        postfix ++ : int
           ident y -> var 10:9 : int
       var int *p
       expr
-        assign =
+        assign = : int *
           ident p -> var 12:9 : int *
           unary & : int *
             ident y -> var 10:9 : int
@@ -36,13 +36,13 @@ unit
             ident p -> var 12:9 : int *
       block
         expr
-          assign =
+          assign = : int
             ident x -> var 7:9 : int
             number 0 : int
         var int z
           ident x -> var 7:9 : int
         expr
-          postfix --
+          postfix -- : int
             ident z -> var 18:13 : int
       label T
         empty

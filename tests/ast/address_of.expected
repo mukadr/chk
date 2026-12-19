@@ -8,28 +8,28 @@ unit
       var int *p
       var int **pp
       expr
-        assign =
+        assign = : int *
           ident p -> var 7:10 : int *
           unary & : int *
             ident x -> var 6:9 : int
       expr
-        assign =
+        assign = : int **
           ident pp -> var 8:11 : int **
           unary & : int **
             ident p -> var 7:10 : int *
       expr
-        assign =
+        assign = : int *
           ident p -> var 7:10 : int *
           unary & : int *
             ident x -> var 6:9 : int
       expr
-        assign =
+        assign = : int
           unary * : int
             unary & : int *
               ident x -> var 6:9 : int
           number 1 : int
       expr
-        assign =
+        assign = : int *
           ident p -> var 7:10 : int *
           unary & : int *
             unary * : int
@@ -40,7 +40,7 @@ unit
           unary & : int *
             ident x -> var 6:9 : int
       expr
-        assign =
+        assign = : int
           ident x -> var 6:9 : int
           binary &
             ident x -> var 6:9 : int
@@ -49,7 +49,7 @@ unit
                 ident x -> var 6:9 : int
               number 0 : int
       expr
-        assign =
+        assign = : int
           ident x -> var 6:9 : int
           binary && : int
             ident x -> var 6:9 : int

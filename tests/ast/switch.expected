@@ -7,18 +7,18 @@ unit
         ident x -> var 4:9 : int
         block
           expr
-            assign =
+            assign = : int
               ident x -> var 4:9 : int
               number 1 : int
           break
       switch
-        binary ,
+        binary , : int
           binary + : int
             ident x -> var 4:9 : int
             number 1 : int
           ident x -> var 4:9 : int
         expr
-          assign =
+          assign = : int
             ident x -> var 4:9 : int
             number 2 : int
       switch

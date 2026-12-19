@@ -4,12 +4,12 @@ unit
     block
       var int x
       expr
-        assign =
+        assign = : int
           ident x -> var 4:9 : int
           number 0 : int
       label again
         expr
-          assign =
+          assign = : int
             ident x -> var 4:9 : int
             binary + : int
               ident x -> var 4:9 : int
@@ -22,7 +22,7 @@ unit
       block
         label first
           expr
-            assign =
+            assign = : int
               ident x -> var 4:9 : int
               cond
                 ident x -> var 4:9 : int

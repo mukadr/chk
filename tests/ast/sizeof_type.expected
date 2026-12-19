@@ -5,32 +5,32 @@ unit
     block
       var int x
       expr
-        assign =
+        assign = : int
           ident x -> var 6:9 : int
           unary sizeof
             type int
       expr
-        assign =
+        assign = : int
           ident x -> var 6:9 : int
           unary sizeof
             type char **
       expr
-        assign =
+        assign = : int
           ident x -> var 6:9 : int
           unary sizeof
             type unsigned long
       expr
-        assign =
+        assign = : int
           ident x -> var 6:9 : int
           binary +
             unary sizeof
               type unsigned long *
             number 1 : int
       expr
-        assign =
+        assign = : int
           ident x -> var 6:9 : int
           unary sizeof
-            postfix ++
+            postfix ++ : int
               ident x -> var 6:9 : int
       return
         ident x -> var 6:9 : int
@@ -38,7 +38,7 @@ unit
     param int T
     block
       expr
-        assign =
+        assign = : int
           ident T -> param 16:12 : int
           unary sizeof
             ident T -> param 16:12 : int

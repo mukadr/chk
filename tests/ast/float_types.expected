@@ -15,7 +15,7 @@ unit
     block
       var float x
       expr
-        assign =
+        assign = : float
           ident x -> var 14:11 : float
           cast float
             unary sizeof

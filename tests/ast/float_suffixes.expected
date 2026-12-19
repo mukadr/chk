@@ -5,31 +5,31 @@ unit
       var float f
       var long double ld
       expr
-        assign =
+        assign = : float
           ident f -> var 4:11 : float
           number 1.5f : float
       expr
-        assign =
+        assign = : float
           ident f -> var 4:11 : float
           number 1.F : float
       expr
-        assign =
+        assign = : float
           ident f -> var 4:11 : float
           number 1e5f : float
       expr
-        assign =
+        assign = : long double
           ident ld -> var 5:17 : long double
           number 2e3L : long double
       expr
-        assign =
+        assign = : long double
           ident ld -> var 5:17 : long double
           number .5l : long double
       expr
-        assign =
+        assign = : float
           ident f -> var 4:11 : float
           number 0x1f : int
       expr
-        assign =
+        assign = : long double
           ident ld -> var 5:17 : long double
           number 10L : long
       return

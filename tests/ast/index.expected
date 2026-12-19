@@ -32,7 +32,7 @@ unit
             ident p -> var 2:22 : int *
             ident i -> var 7:9 : int
       expr
-        assign =
+        assign = : int
           ident i -> var 7:9 : int
           binary +
             unary * : int
@@ -42,7 +42,7 @@ unit
                 ident a -> var 2:5 : int [10]
                 number 0 : int
       expr
-        assign =
+        assign = : int
           ident i -> var 7:9 : int
           index
             call
@@ -51,11 +51,11 @@ unit
               ident a -> var 2:5 : int [10]
               number 1 : int
       expr
-        assign =
+        assign = : int
           ident i -> var 7:9 : int
           index
             ident a -> var 2:5 : int [10]
-            binary ,
+            binary , : int
               ident i -> var 7:9 : int
               number 0 : int
       return

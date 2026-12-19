@@ -6,40 +6,40 @@ unit
       var int *p
       var int **pp
       expr
-        assign =
+        assign = : int
           unary * : int
             ident p -> var 5:10 : int *
           number 1 : int
       expr
-        assign =
+        assign = : int
           ident x -> var 4:9 : int
           unary * : int
             ident p -> var 5:10 : int *
       expr
-        assign =
+        assign = : int
           unary * : int
             unary * : int *
               ident pp -> var 6:11 : int **
           number 2 : int
       expr
-        unary *
-          postfix ++
+        unary * : int
+          postfix ++ : int *
             ident p -> var 5:10 : int *
       expr
-        postfix ++
+        postfix ++ : int
           unary * : int
             ident p -> var 5:10 : int *
       expr
-        unary ++
+        unary ++ : int
           unary * : int
             ident p -> var 5:10 : int *
       expr
-        assign +=
+        assign += : int
           unary * : int
             ident p -> var 5:10 : int *
           number 1 : int
       expr
-        assign =
+        assign = : int
           ident x -> var 4:9 : int
           binary * : int
             unary * : int
@@ -47,7 +47,7 @@ unit
             unary * : int
               ident p -> var 5:10 : int *
       expr
-        assign =
+        assign = : int
           ident x -> var 4:9 : int
           binary * : int
             number 2 : int

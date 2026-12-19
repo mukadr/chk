@@ -15,7 +15,7 @@ unit
       var unsigned long u
       var long l
       expr
-        assign =
+        assign = : int
           ident t -> var 10:7 : int
           number 1 : int
       return

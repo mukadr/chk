@@ -15,7 +15,7 @@ unit
     block
       var char c
       expr
-        assign =
+        assign = : char
           ident c -> var 15:10 : char
           unary *
             cast char *const *

@@ -7,27 +7,27 @@ unit
     block
       var int x
       expr
-        assign =
+        assign = : int
           ident x -> var 8:9 : int
           unary sizeof
             type int [3]
       expr
-        assign =
+        assign = : int
           ident x -> var 8:9 : int
           unary sizeof
             type int *[3]
       expr
-        assign =
+        assign = : int
           ident x -> var 8:9 : int
           unary sizeof
             type int (*)[3]
       expr
-        assign =
+        assign = : int (*)(void)
           ident fp -> var 3:7 : int (*)(void)
           cast int (*)(void)
             number 0 : int
       expr
-        assign =
+        assign = : int
           ident x -> var 8:9 : int
           binary +
             unary sizeof
@@ -35,12 +35,12 @@ unit
             unary sizeof
               type int (*)()
       expr
-        assign =
+        assign = : int
           ident x -> var 8:9 : int
           unary sizeof
             type int (int)
       expr
-        assign =
+        assign = : int
           ident x -> var 8:9 : int
           unary sizeof
             type int ()

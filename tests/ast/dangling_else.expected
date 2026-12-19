@@ -10,11 +10,11 @@ unit
         if
           ident b -> var 5:9 : int
           expr
-            assign =
+            assign = : int
               ident x -> var 6:9 : int
               number 1 : int
           expr
-            assign =
+            assign = : int
               ident x -> var 6:9 : int
               number 2 : int
       if
@@ -23,11 +23,11 @@ unit
           if
             ident b -> var 5:9 : int
             expr
-              assign =
+              assign = : int
                 ident x -> var 6:9 : int
                 number 3 : int
         expr
-          assign =
+          assign = : int
             ident x -> var 6:9 : int
             number 4 : int
       return

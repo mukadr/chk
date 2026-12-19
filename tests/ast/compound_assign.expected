@@ -6,64 +6,64 @@ unit
       var int b
       var int c
       expr
-        assign +=
+        assign += : int
           ident a -> var 4:9 : int
           number 1 : int
       expr
-        assign -=
+        assign -= : int
           ident a -> var 4:9 : int
           number 1 : int
       expr
-        assign *=
+        assign *= : int
           ident a -> var 4:9 : int
           number 2 : int
       expr
-        assign /=
+        assign /= : int
           ident a -> var 4:9 : int
           number 2 : int
       expr
-        assign %=
+        assign %= : int
           ident a -> var 4:9 : int
           number 3 : int
       expr
-        assign &=
+        assign &= : int
           ident a -> var 4:9 : int
           ident b -> var 5:9 : int
       expr
-        assign ^=
+        assign ^= : int
           ident a -> var 4:9 : int
           ident b -> var 5:9 : int
       expr
-        assign |=
+        assign |= : int
           ident a -> var 4:9 : int
           ident b -> var 5:9 : int
       expr
-        assign <<=
+        assign <<= : int
           ident a -> var 4:9 : int
           number 1 : int
       expr
-        assign >>=
+        assign >>= : int
           ident a -> var 4:9 : int
           number 1 : int
       expr
-        assign +=
+        assign += : int
           ident a -> var 4:9 : int
-          assign -=
+          assign -= : int
             ident b -> var 5:9 : int
             ident c -> var 6:9 : int
       expr
-        assign *=
+        assign *= : int
           ident a -> var 4:9 : int
           binary + : int
             ident b -> var 5:9 : int
             ident c -> var 6:9 : int
       expr
-        assign =
+        assign = : int
           ident a -> var 4:9 : int
           unary - : int
             ident b -> var 5:9 : int
       expr
-        assign -=
+        assign -= : int
           ident a -> var 4:9 : int
           unary - : int
             ident b -> var 5:9 : int

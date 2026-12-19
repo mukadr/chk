@@ -39,7 +39,7 @@ unit
           number 1 : int
       var enum Dir@18:10 d
       expr
-        assign =
+        assign = : enum Dir@18:10
           ident d -> var 18:36 : enum Dir@18:10
           cast enum Dir@18:10
             number 1 : int

@@ -21,7 +21,7 @@ unit
   var int (*fp)(void)
     ident f -> func 4:5 : int (void)
   var int t
-    binary ,
+    binary , : int
       number 1 : int
       number 2 : int
   func int main

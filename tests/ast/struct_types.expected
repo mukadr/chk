@@ -18,7 +18,7 @@ unit
       var struct S@16:12 *U
       var struct S@16:12 *q
       expr
-        assign =
+        assign = : struct S@16:12 *
           ident q -> var 18:15 : struct S@16:12 *
           cast struct S@16:12 *
             number 0 : int

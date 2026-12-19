@@ -55,7 +55,7 @@ unit
             number 1 : int
           unary sizeof
             ident x -> var 14:9 : int
-          binary ,
+          binary , : int
             ident x -> var 14:9 : int
             number 2 : int
       var struct Point@2:8 p

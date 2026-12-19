@@ -4,63 +4,63 @@ unit
     block
       var char c
       expr
-        assign =
+        assign = : char
           ident c -> var 4:10 : char
           char 'a' : int
       expr
-        assign =
+        assign = : char
           ident c -> var 4:10 : char
           char ' ' : int
       expr
-        assign =
+        assign = : char
           ident c -> var 4:10 : char
           char '"' : int
       expr
-        assign =
+        assign = : char
           ident c -> var 4:10 : char
           char '\n' : int
       expr
-        assign =
+        assign = : char
           ident c -> var 4:10 : char
           char '\t' : int
       expr
-        assign =
+        assign = : char
           ident c -> var 4:10 : char
           char '\v' : int
       expr
-        assign =
+        assign = : char
           ident c -> var 4:10 : char
           char '\b' : int
       expr
-        assign =
+        assign = : char
           ident c -> var 4:10 : char
           char '\r' : int
       expr
-        assign =
+        assign = : char
           ident c -> var 4:10 : char
           char '\f' : int
       expr
-        assign =
+        assign = : char
           ident c -> var 4:10 : char
           char '\a' : int
       expr
-        assign =
+        assign = : char
           ident c -> var 4:10 : char
           char '\\' : int
       expr
-        assign =
+        assign = : char
           ident c -> var 4:10 : char
           char '\'' : int
       expr
-        assign =
+        assign = : char
           ident c -> var 4:10 : char
           char '\"' : int
       expr
-        assign =
+        assign = : char
           ident c -> var 4:10 : char
           char '\?' : int
       expr
-        assign =
+        assign = : char
           ident c -> var 4:10 : char
           char 'ab' : int
       return

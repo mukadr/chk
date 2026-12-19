@@ -15,7 +15,7 @@ unit
       var const char ch
       var int x
       expr
-        assign =
+        assign = : int
           ident x -> var 15:9 : int
           cast const int
             ident ch -> var 14:16 : const char

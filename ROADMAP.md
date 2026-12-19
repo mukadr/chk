@@ -987,7 +987,11 @@ pointer constants, and stays untyped until then. Pointer arithmetic (165): a poi
 in either order for `+`, give the pointer's type, and `-` of two pointers to compatible types the
 target's `ptrdiff_t`; the pointer must point to an object of known size, so not to `void`, a
 function, or a type not yet complete, which GCC allows for `void` and functions only as an
-extension.
+extension. Assignments (166a) have their left operand's type without its qualifiers, and a compound
+one such as `%=` takes the operands its operator takes, but no pointer on the right of `+=` or `-=`;
+`++` and `--` keep their operand's type, which must be real or a pointer to an object of known size;
+a comma has its right operand's value. Whether the right operand of `=` may be stored in the left
+one waits for the assignment checks.
 `check()` runs after `parse()`, so `--dump-ast` and plain `chk` report its errors alike.
 
 A pass over the tree after parsing, with a symbol table (the parser's name table, grown up), a tag

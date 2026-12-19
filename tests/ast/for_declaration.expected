@@ -14,10 +14,10 @@ unit
             ident i -> var 8:14 : int
             number 3 : int
         expr
-          postfix ++
+          postfix ++ : int
             ident i -> var 8:14 : int
         expr
-          assign +=
+          assign += : int
             ident sum -> var 6:9 : int
             ident i -> var 8:14 : int
       for
@@ -31,10 +31,10 @@ unit
             ident i -> var 10:14 : int
             ident j -> var 10:21 : int
         expr
-          binary ,
-            postfix ++
+          binary , : int
+            postfix ++ : int
               ident i -> var 10:14 : int
-            postfix --
+            postfix -- : int
               ident j -> var 10:21 : int
         empty
       for
@@ -53,10 +53,10 @@ unit
             ident T -> var 14:12 : int
             number 3 : int
         expr
-          postfix ++
+          postfix ++ : int
             ident T -> var 14:12 : int
         expr
-          assign =
+          assign = : int
             ident sum -> var 6:9 : int
             binary * : int
               ident sum -> var 6:9 : int
@@ -72,13 +72,13 @@ unit
             ident k -> var 17:14 : int
             number 2 : int
         expr
-          postfix ++
+          postfix ++ : int
             ident k -> var 17:14 : int
         block
           var int k2
             ident k -> var 17:14 : int
           expr
-            assign +=
+            assign += : int
               ident sum -> var 6:9 : int
               ident k2 -> var 18:13 : int
       return

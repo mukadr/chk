@@ -30,7 +30,7 @@ unit
       var static int calls
       var extern int count
       expr
-        assign =
+        assign = : int
           ident r -> var 22:18 : int
           ident a -> var 21:14 : int
       return

@@ -702,9 +702,10 @@ static struct type *pointer_arithmetic_type(struct sema *s, struct node *n, stru
         return b;
     }
     if (n->tok.kind == TOK_PLUS)
-        error_at(n->tok, "'+' needs numbers, or a pointer and an integer");
+        error_at(n->tok, "'%.*s' needs numbers, or a pointer and an integer", n->tok.len, n->tok.start);
     if (a->kind != TY_PTR || b->kind != TY_PTR)
-        error_at(n->tok, "'-' needs numbers, a pointer and an integer, or two pointers");
+        error_at(n->tok, "'%.*s' needs numbers, a pointer and an integer, or two pointers", n->tok.len,
+            n->tok.start);
     if (!same_target(a, b))
         error_at(n->tok, "'-' subtracts pointers to different types");
     check_arithmetic_pointer(s, n, a);
@@ -794,11 +795,88 @@ static struct type *binary_type(struct sema *s, struct node *n)
         if (!is_integer(a) || !is_integer(b))
             error_at(n->tok, "'%.*s' needs integer operands", n->tok.len, n->tok.start);
         return promoted(a);
-    case TOK_COMMA:     /* typed with the assignments */
-        return NULL;
+    case TOK_COMMA:     /* C99 6.5.17: the right operand's value, an array a pointer */
+        return b;
     default:
         return comparison_type(n, a, b);
     }
+}
+
+/*
+ * The type of ++ or --, prefix or postfix (C99 6.5.2.4, 6.5.3.1): the
+ * operand's own type without its qualifiers, not promoted. It must be real,
+ * not complex, or a pointer to an object of known size, as for p + 1. Whether
+ * the operand may be changed is a question for the lvalue checks.
+ */
+static struct type *increment_type(struct sema *s, struct node *n)
+{
+    struct type *t;
+
+    if (n->lhs->etype == NULL)  /* an operand of a kind not typed yet */
+        return NULL;
+    t = converted(n->lhs->etype);
+    if (t->kind == TY_PTR)
+        check_arithmetic_pointer(s, n, t);
+    else if (!is_real(t))
+        error_at(n->tok, "'%.*s' needs a real number or a pointer", n->tok.len, n->tok.start);
+    return unqualified(n->lhs->etype);
+}
+
+/*
+ * The binary operator that the compound assignment op applies, such as + for
+ * +=, or TOK_EOF for a plain =.
+ */
+static enum token_kind assigned_operator(enum token_kind op)
+{
+    switch (op) {
+    case TOK_PLUS_ASSIGN:
+        return TOK_PLUS;
+    case TOK_MINUS_ASSIGN:
+        return TOK_MINUS;
+    case TOK_STAR_ASSIGN:
+        return TOK_STAR;
+    case TOK_SLASH_ASSIGN:
+        return TOK_SLASH;
+    case TOK_PERCENT_ASSIGN:
+        return TOK_PERCENT;
+    case TOK_AMP_ASSIGN:
+        return TOK_AMP;
+    case TOK_CARET_ASSIGN:
+        return TOK_CARET;
+    case TOK_PIPE_ASSIGN:
+        return TOK_PIPE;
+    case TOK_SHL_ASSIGN:
+        return TOK_SHL;
+    case TOK_SHR_ASSIGN:
+        return TOK_SHR;
+    default:
+        return TOK_EOF;
+    }
+}
+
+/*
+ * The type of the assignment n (C99 6.5.16): its left operand's, without its
+ * qualifiers, as the value it stores. A compound assignment such as %= takes
+ * the operands its operator does, which binary_type checks, with the errors
+ * naming %=; += and -= take an arithmetic left operand, or a pointer and an
+ * integer, but not a pointer on the right nor two pointers, whose difference
+ * is no pointer to store. Whether the right operand of = may be stored in the
+ * left one is checked by a later step.
+ */
+static struct type *assignment_type(struct sema *s, struct node *n)
+{
+    struct node op;
+
+    if (n->lhs->etype == NULL)  /* an operand of a kind not typed yet */
+        return NULL;
+    op = *n;
+    op.tok.kind = assigned_operator(n->tok.kind);
+    if (op.tok.kind != TOK_EOF && n->rhs->etype != NULL) {
+        if ((op.tok.kind == TOK_PLUS || op.tok.kind == TOK_MINUS) && converted(n->rhs->etype)->kind == TY_PTR)
+            error_at(n->tok, "'%.*s' needs numbers, or a pointer and an integer", n->tok.len, n->tok.start);
+        binary_type(s, &op);
+    }
+    return unqualified(n->lhs->etype);
 }
 
 /*
@@ -1035,7 +1113,19 @@ static void check_expression(struct sema *s, struct node *n)
         break;
     case NODE_UNARY:
         check_expression(s, n->lhs);
-        n->etype = unary_type(n);
+        if (n->tok.kind == TOK_INC || n->tok.kind == TOK_DEC)
+            n->etype = increment_type(s, n);
+        else
+            n->etype = unary_type(n);
+        break;
+    case NODE_POSTFIX:
+        check_expression(s, n->lhs);
+        n->etype = increment_type(s, n);
+        break;
+    case NODE_ASSIGN:
+        check_expression(s, n->lhs);
+        check_expression(s, n->rhs);
+        n->etype = assignment_type(s, n);
         break;
     case NODE_BINARY:
         check_expression(s, n->lhs);

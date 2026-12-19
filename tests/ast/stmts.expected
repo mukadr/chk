@@ -12,7 +12,7 @@ unit
         var int z
         empty
       expr
-        assign =
+        assign = : int
           ident x -> var 6:9 : int
           call
             ident f -> func 2:5 : int (int a, int b)

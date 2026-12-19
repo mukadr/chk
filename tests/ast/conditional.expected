@@ -37,7 +37,7 @@ unit
           ident c -> var 6:9 : int
           ident d -> var 7:9 : int
       expr
-        assign =
+        assign = : int
           ident x -> var 9:9 : int
           cond
             ident a -> var 4:9 : int
@@ -46,7 +46,7 @@ unit
       expr
         cond
           ident a -> var 4:9 : int
-          assign =
+          assign = : int
             ident x -> var 9:9 : int
             number 1 : int
           ident c -> var 6:9 : int

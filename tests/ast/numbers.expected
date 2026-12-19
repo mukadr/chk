@@ -4,27 +4,27 @@ unit
     block
       var int x
       expr
-        assign =
+        assign = : int
           ident x -> var 4:9 : int
           number 0x1F : int
       expr
-        assign =
+        assign = : int
           ident x -> var 4:9 : int
           number 0XabC : int
       expr
-        assign =
+        assign = : int
           ident x -> var 4:9 : int
           number 017 : int
       expr
-        assign =
+        assign = : int
           ident x -> var 4:9 : int
           number 0 : int
       expr
-        assign =
+        assign = : int
           ident x -> var 4:9 : int
           number 00 : int
       expr
-        assign =
+        assign = : int
           ident x -> var 4:9 : int
           number 1234 : int
       return

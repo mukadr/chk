@@ -8,11 +8,11 @@ unit
       var long x
       var char *S
       expr
-        assign =
+        assign = : long
           ident T -> var 7:10 : long
           number 1 : int
       expr
-        assign =
+        assign = : char *
           ident S -> var 8:7 : char *
           number 0 : int
       expr

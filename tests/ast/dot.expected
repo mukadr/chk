@@ -34,7 +34,7 @@ unit
             ident l -> var 12:17 : struct Line@5:8
           ident x -> var 13:9 : int
       expr
-        assign =
+        assign = : int
           ident x -> var 13:9 : int
           binary +
             dot x

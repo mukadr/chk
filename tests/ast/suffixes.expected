@@ -4,43 +4,43 @@ unit
     block
       var long x
       expr
-        assign =
+        assign = : long
           ident x -> var 4:10 : long
           number 10u : unsigned int
       expr
-        assign =
+        assign = : long
           ident x -> var 4:10 : long
           number 10U : unsigned int
       expr
-        assign =
+        assign = : long
           ident x -> var 4:10 : long
           number 10l : long
       expr
-        assign =
+        assign = : long
           ident x -> var 4:10 : long
           number 10L : long
       expr
-        assign =
+        assign = : long
           ident x -> var 4:10 : long
           number 10ul : unsigned long
       expr
-        assign =
+        assign = : long
           ident x -> var 4:10 : long
           number 10LU : unsigned long
       expr
-        assign =
+        assign = : long
           ident x -> var 4:10 : long
           number 10uL : unsigned long
       expr
-        assign =
+        assign = : long
           ident x -> var 4:10 : long
           number 0x1Fu : unsigned int
       expr
-        assign =
+        assign = : long
           ident x -> var 4:10 : long
           number 017L : long
       expr
-        assign =
+        assign = : long
           ident x -> var 4:10 : long
           number 0xful : unsigned long
       return

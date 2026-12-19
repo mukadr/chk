@@ -5,8 +5,8 @@ unit
       goto again -> label 5:1
       label again
         if
-          binary >
-            postfix --
+          binary > : int
+            postfix -- : int
               ident n -> param 2:11 : int
             number 0 : int
           goto again -> label 5:1
@@ -17,8 +17,8 @@ unit
     block
       label again
         if
-          binary >
-            postfix --
+          binary > : int
+            postfix -- : int
               ident n -> param 11:11 : int
             number 0 : int
           goto again -> label 13:1

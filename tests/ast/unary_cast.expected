@@ -5,19 +5,19 @@ unit
       var int x
       var char *p
       expr
-        assign =
+        assign = : int
           ident x -> var 4:9 : int
           unary -
             cast int
               ident x -> var 4:9 : int
       expr
-        assign =
+        assign = : int
           ident x -> var 4:9 : int
           unary !
             cast char
               ident x -> var 4:9 : int
       expr
-        assign =
+        assign = : int
           ident x -> var 4:9 : int
           binary *
             unary ~
@@ -25,7 +25,7 @@ unit
                 ident x -> var 4:9 : int
             number 2 : int
       expr
-        assign =
+        assign = : int
           ident x -> var 4:9 : int
           unary *
             cast int *

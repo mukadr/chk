@@ -10,7 +10,7 @@ unit
         var int x
         label U
           expr
-            assign =
+            assign = : int
               ident x -> var 10:11 : int
               number 1 : int
       return

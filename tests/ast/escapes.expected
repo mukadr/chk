@@ -4,39 +4,39 @@ unit
     block
       var char c
       expr
-        assign =
+        assign = : char
           ident c -> var 4:10 : char
           char '\0' : int
       expr
-        assign =
+        assign = : char
           ident c -> var 4:10 : char
           char '\7' : int
       expr
-        assign =
+        assign = : char
           ident c -> var 4:10 : char
           char '\12' : int
       expr
-        assign =
+        assign = : char
           ident c -> var 4:10 : char
           char '\101' : int
       expr
-        assign =
+        assign = : char
           ident c -> var 4:10 : char
           char '\0123' : int
       expr
-        assign =
+        assign = : char
           ident c -> var 4:10 : char
           char '\x41' : int
       expr
-        assign =
+        assign = : char
           ident c -> var 4:10 : char
           char '\xfF' : int
       expr
-        assign =
+        assign = : char
           ident c -> var 4:10 : char
           char '\x00041' : int
       expr
-        assign =
+        assign = : char
           ident c -> var 4:10 : char
           char '\x4g' : int
       return

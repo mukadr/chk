@@ -11,21 +11,21 @@ unit
       var int b
       var int c
       var int x
-        binary ,
+        binary , : int
           ident a -> var 7:9 : int
           ident b -> var 8:9 : int
       expr
-        binary ,
-          binary ,
+        binary , : int
+          binary , : int
             ident a -> var 7:9 : int
             ident b -> var 8:9 : int
           ident c -> var 9:9 : int
       expr
-        binary ,
-          assign =
+        binary , : int
+          assign = : int
             ident a -> var 7:9 : int
             number 1 : int
-          assign =
+          assign = : int
             ident b -> var 8:9 : int
             number 2 : int
       expr
@@ -36,23 +36,23 @@ unit
       expr
         call
           ident g -> func 3:5 : int (int a)
-          binary ,
+          binary , : int
             ident a -> var 7:9 : int
             ident b -> var 8:9 : int
       expr
         cond
           ident a -> var 7:9 : int
-          binary ,
+          binary , : int
             ident b -> var 8:9 : int
             ident c -> var 9:9 : int
           ident x -> var 10:9 : int
       for
         expr
-          binary ,
-            assign =
+          binary , : int
+            assign = : int
               ident a -> var 7:9 : int
               number 0 : int
-            assign =
+            assign = : int
               ident b -> var 8:9 : int
               number 10 : int
         expr
@@ -60,19 +60,19 @@ unit
             ident a -> var 7:9 : int
             ident b -> var 8:9 : int
         expr
-          binary ,
-            assign =
+          binary , : int
+            assign = : int
               ident a -> var 7:9 : int
               binary + : int
                 ident a -> var 7:9 : int
                 number 1 : int
-            assign =
+            assign = : int
               ident b -> var 8:9 : int
               binary - : int
                 ident b -> var 8:9 : int
                 number 1 : int
         empty
       return
-        binary ,
+        binary , : int
           ident a -> var 7:9 : int
           ident b -> var 8:9 : int

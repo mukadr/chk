@@ -7,7 +7,7 @@ unit
       if
         ident i -> var 4:9 : int
         expr
-          assign =
+          assign = : int
             ident n -> var 5:9 : int
             number 1 : int
       if
@@ -15,11 +15,11 @@ unit
           ident i -> var 4:9 : int
           number 2 : int
         expr
-          assign =
+          assign = : int
             ident n -> var 5:9 : int
             number 2 : int
         expr
-          assign =
+          assign = : int
             ident n -> var 5:9 : int
             number 3 : int
       while
@@ -27,7 +27,7 @@ unit
           ident i -> var 4:9 : int
           number 10 : int
         expr
-          assign =
+          assign = : int
             ident i -> var 4:9 : int
             binary + : int
               ident i -> var 4:9 : int
@@ -35,7 +35,7 @@ unit
       do
         block
           expr
-            assign =
+            assign = : int
               ident i -> var 4:9 : int
               binary - : int
                 ident i -> var 4:9 : int
@@ -43,7 +43,7 @@ unit
         ident i -> var 4:9 : int
       for
         expr
-          assign =
+          assign = : int
             ident i -> var 4:9 : int
             number 0 : int
         expr
@@ -51,7 +51,7 @@ unit
             ident i -> var 4:9 : int
             number 10 : int
         expr
-          assign =
+          assign = : int
             ident i -> var 4:9 : int
             binary + : int
               ident i -> var 4:9 : int
@@ -65,7 +65,7 @@ unit
           continue
       for
         expr
-          assign =
+          assign = : int
             ident i -> var 4:9 : int
             number 0 : int
         empty

@@ -11,7 +11,7 @@ unit
       var struct Node@2:8 *p
       var int x
       expr
-        assign =
+        assign = : struct Node@2:8 *
           ident p -> var 11:21 : struct Node@2:8 *
           unary & : struct Node@2:8 *
             ident n -> var 11:17 : struct Node@2:8
@@ -35,18 +35,18 @@ unit
               ident head -> func 7:14 : struct Node@2:8 *(void)
           number 2 : int
       expr
-        assign =
+        assign = : int
           ident x -> var 12:9 : int
           unary -
             arrow value
               ident p -> var 11:21 : struct Node@2:8 *
       while
-        binary >
-          postfix --
+        binary > : int
+          postfix -- : int
             ident x -> var 12:9 : int
           number 0 : int
         expr
-          assign -=
+          assign -= : int
             ident x -> var 12:9 : int
             number 1 : int
       return

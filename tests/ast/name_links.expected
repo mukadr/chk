@@ -17,7 +17,7 @@ unit
             number 1 : int
       var int i
       expr
-        assign =
+        assign = : int
           ident x -> var 2:5 : int
           ident n -> param 5:11 : int
       block
@@ -38,10 +38,10 @@ unit
             ident i -> var 16:14 : int
             number 1 : int
         expr
-          postfix ++
+          postfix ++ : int
             ident i -> var 16:14 : int
         expr
-          assign =
+          assign = : int
             ident x -> var 2:5 : int
             ident i -> var 16:14 : int
       expr

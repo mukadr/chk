@@ -1,0 +1,62 @@
+unit
+  func void f
+    param char c
+    param int i
+    param double d
+    param int *p
+    param const int *cp
+    param _Bool b
+    block
+      var volatile int v
+      var int a[3]
+      expr
+        assign = : int
+          ident i -> param 3:20 : int
+          ident d -> param 3:30 : double
+      expr
+        assign = : int
+          ident v -> var 5:18 : volatile int
+          ident i -> param 3:20 : int
+      expr
+        assign += : char
+          ident c -> param 3:13 : char
+          number 1 : int
+      expr
+        assign *= : double
+          ident d -> param 3:30 : double
+          ident i -> param 3:20 : int
+      expr
+        assign += : int *
+          ident p -> param 3:38 : int *
+          number 1 : int
+      expr
+        assign -= : int *
+          ident p -> param 3:38 : int *
+          ident c -> param 3:13 : char
+      expr
+        assign = : const int *
+          ident cp -> param 3:52 : const int *
+          ident p -> param 3:38 : int *
+      expr
+        postfix ++ : char
+          ident c -> param 3:13 : char
+      expr
+        unary -- : double
+          ident d -> param 3:30 : double
+      expr
+        postfix ++ : int *
+          ident p -> param 3:38 : int *
+      expr
+        postfix ++ : _Bool
+          ident b -> param 3:62 : _Bool
+      expr
+        postfix -- : int
+          ident v -> var 5:18 : volatile int
+      expr
+        binary , : double
+          ident i -> param 3:20 : int
+          ident d -> param 3:30 : double
+      expr
+        binary , : int *
+          ident i -> param 3:20 : int
+          ident a -> var 6:9 : int [3]

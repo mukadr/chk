@@ -12,17 +12,17 @@ unit
     param void
     block
       expr
-        assign =
+        assign = : unsigned long long
           ident e -> var 6:20 : unsigned long long
           number 1ULL : unsigned long long
       expr
-        assign =
+        assign = : long long
           ident a -> var 2:11 : long long
           binary + : long long
             number 1LL : long long
             number 2ll : long long
       expr
-        assign =
+        assign = : unsigned long long
           ident e -> var 6:20 : unsigned long long
           binary + : unsigned long long
             binary + : unsigned long long
@@ -30,7 +30,7 @@ unit
               number 4llu : unsigned long long
             number 5LLU : unsigned long long
       expr
-        assign =
+        assign = : unsigned long long
           ident e -> var 6:20 : unsigned long long
           binary + : unsigned long long
             number 0xffULL : unsigned long long

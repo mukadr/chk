@@ -4,7 +4,7 @@ unit
     param int T
     block
       expr
-        assign =
+        assign = : int
           ident T -> param 4:10 : int
           number 1 : int
       expr
