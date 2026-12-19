@@ -31,8 +31,8 @@ int g(int i, long l, unsigned char uc)
     case -65536 * 32768:        /* the least int, which int holds though its negation doesn't */
     case (-2147483647 - 1) / 2: /* -1073741824: dividing the least int by 2 is fine */
         break;
-    case RED + 5:               /* an enumerator is a constant: its value comes with a later step */
-    case sizeof (int):          /* and so is sizeof, with the layout of types */
+    case RED + 5:               /* 5: an enumerator is a constant */
+    case sizeof (int):          /* and so is sizeof, whose value comes with the layout of types */
     case (int) 3.5:             /* and a floating constant cast to an integer */
     case 1 ? 8 : 9:             /* ?: waits for its type */
         break;

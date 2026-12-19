@@ -1,7 +1,7 @@
 unit
   enum
-    enumerator RED
-    enumerator GREEN
+    enumerator RED = 0
+    enumerator GREEN = 1
   struct point
     field int x
     field int y

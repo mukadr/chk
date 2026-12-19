@@ -1873,7 +1873,12 @@ static enum constness evaluate(struct sema *s, const struct node *n, struct u64 
         *v = char_value(s, n->tok);
         return CONSTANT;
     case NODE_IDENT:
-        return n->decl->kind == NODE_ENUMERATOR ? CONSTANT_LATER : NOT_CONSTANT;    /* its value: 172b */
+        if (n->decl->kind != NODE_ENUMERATOR)
+            return NOT_CONSTANT;
+        if (!n->decl->value_known)      /* one after a sizeof, whose value waits for the layout of types */
+            return CONSTANT_LATER;
+        *v = n->decl->value;
+        return CONSTANT;
     case NODE_OFFSETOF:
         return CONSTANT_LATER;
     case NODE_CAST:
@@ -2087,6 +2092,62 @@ static void check_expression(struct sema *s, struct node *n)
 }
 
 /*
+ * Is v, a value of the integer type t, one that an int has? An unsigned
+ * value of 64 bits with its top bit set is too big, though its low bits
+ * look like a negative int's.
+ */
+static int fits_int(const struct sema *s, struct u64 v, const struct type *t)
+{
+    if (!is_signed_type(s, t) && u64_bit(v, 63))
+        return 0;
+    return u64_cmp(converted_value(s, v, type_basic(TY_INT)), v) == 0;
+}
+
+/*
+ * The enumerators of an enum's body, each declared in turn (C99 6.7.2.2):
+ * its value is the one given, which must be an integer constant expression
+ * an int has, or one more than the one before, the first's 0. The value is
+ * kept on the node, for the dump and for the constants that use it. After a
+ * constant whose value isn't known yet, such as a sizeof, the values that
+ * count on it aren't either.
+ */
+static void check_enumerators(struct sema *s, struct node *list)
+{
+    struct node *item;
+    struct u64 next = u64_zero(), largest;
+    int next_known = 1;
+    enum constness c;
+    char text[22];
+
+    largest = u64_sub(u64_shl(u64_from(1), type_bits(s, type_basic(TY_INT)) - 1), u64_from(1));
+    for (item = list; item != NULL; item = item->next) {
+        check_redeclaration(s, item);
+        if (item->lhs != NULL) {
+            check_expression(s, item->lhs);
+            c = evaluate(s, item->lhs, &next);
+            if (c == NOT_CONSTANT) {
+                error_at(item->tok, "the value of enumerator '%.*s' must be an integer constant expression",
+                    item->tok.len, item->tok.start);
+            }
+            if (c == CONSTANT && !fits_int(s, next, item->lhs->etype)) {
+                u64_format(next, is_signed_type(s, item->lhs->etype), text);
+                error_at(item->tok, "the value of enumerator '%.*s', %s, is not one an int has", item->tok.len,
+                    item->tok.start, text);
+            }
+            next_known = c == CONSTANT;
+        } else if (next_known && u64_cmp(next, u64_add(largest, u64_from(1))) == 0) {
+            error_at(item->tok, "the value of enumerator '%.*s' would be one more than the largest int",
+                item->tok.len, item->tok.start);
+        }
+        if (next_known) {
+            item->value_known = 1;
+            item->value = next;
+            next = u64_add(next, u64_from(1));
+        }
+    }
+}
+
+/*
  * A declaration's node: var, func, typedef, or the body of a struct, union or
  * enum. A function's body is a statement, and is checked by check().
  */
@@ -2129,11 +2190,7 @@ static void check_declaration(struct sema *s, struct node *n)
         break;
     case NODE_ENUM:
         check_tag_node(s, n);
-        for (item = n->lhs; item != NULL; item = item->next) {
-            check_redeclaration(s, item);
-            if (item->lhs != NULL)
-                check_expression(s, item->lhs);
-        }
+        check_enumerators(s, n->lhs);
         if (n->lhs != NULL)
             s->complete = add_node(s->complete, &s->ncomplete, tag_of(n));
         break;

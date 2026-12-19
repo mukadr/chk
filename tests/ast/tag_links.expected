@@ -26,8 +26,8 @@ unit
     field float f
   var union u@27:7 un
   enum e
-    enumerator E1
-    enumerator E2
+    enumerator E1 = 0
+    enumerator E2 = 1
   var enum e@28:6 en
   var enum e@28:6 en2
   struct later -> struct 31:8

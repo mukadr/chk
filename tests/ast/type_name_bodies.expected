@@ -1,6 +1,6 @@
 unit
   enum
-    enumerator N
+    enumerator N = 4
       number 4 : int
   func void proto
     param struct P@4:19 *p
@@ -30,7 +30,7 @@ unit
             unary sizeof : unsigned long
               type enum (anonymous)@13:25
                 enum
-                  enumerator E
+                  enumerator E = 4
                     ident N -> enumerator 2:8 : int
             ident E -> enumerator 13:27 : int
       expr

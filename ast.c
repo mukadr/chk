@@ -460,6 +460,7 @@ static int keeps_keyword(const struct node *n)
 static void dump_node(const struct node *n, int depth)
 {
     struct token name = n->tok;
+    char value[22];
 
     if (keeps_keyword(n))       /* a cast's '(' is no name for its type, nor va_arg's keyword */
         name.len = 0;
@@ -473,6 +474,10 @@ static void dump_node(const struct node *n, int depth)
         print_declarator(n->type, name);
     } else if (name.len > 0) {
         printf(" %.*s", name.len, name.start);
+    }
+    if (n->value_known) {
+        u64_format(n->value, 1, value);
+        printf(" = %s", value);
     }
     if (n->decl != NULL && n->decl->tok.line == 0)    /* declared before any file */
         printf(" -> %s built-in", node_name(n->decl->kind));

@@ -3,6 +3,7 @@
 
 #include "scanner.h"
 #include "type.h"
+#include "u64.h"
 
 /*
  * The syntax tree. One generic node struct serves every kind; a field is
@@ -148,6 +149,8 @@ struct node {
                            written in its type, as in sizeof (struct S { int x; }), or NULL */
     struct type *etype; /* an expression: its type, which the semantic phase sets, or NULL until it does
                            (see ROADMAP.md, "Expression type design") */
+    int value_known;    /* enumerator: 1 once the semantic phase knows its value; 0 if it can't yet */
+    struct u64 value;   /* enumerator: its value, an int, if value_known */
 };
 
 struct node *new_node(enum node_kind kind);

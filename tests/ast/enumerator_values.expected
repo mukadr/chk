@@ -1,0 +1,54 @@
+unit
+  enum A
+    enumerator A0 = 0
+    enumerator A1 = 1
+    enumerator A2 = 2
+  enum B
+    enumerator B0 = 5
+      number 5 : int
+    enumerator B1 = 6
+    enumerator B2 = 11
+      binary + : int
+        ident B0 -> enumerator 3:10 : int
+        ident B1 -> enumerator 3:18 : int
+    enumerator B3 = 12
+  enum C
+    enumerator C0 = -2
+      unary - : int
+        number 2 : int
+    enumerator C1 = -1
+    enumerator C2 = 0
+  enum D
+    enumerator D0 = -56
+      cast char : char
+        number 200 : int
+    enumerator D1 = 97
+      char 'a' : int
+  enum E
+    enumerator E0 = 2147483647
+      number 2147483647 : int
+    enumerator E1 = -2147483648
+      binary - : int
+        unary - : int
+          number 2147483647 : int
+        number 1 : int
+  enum F
+    enumerator F0 = 1
+      binary - : unsigned int
+        number 4294967295u : unsigned int
+        number 4294967294u : unsigned int
+    enumerator F1 = 10
+      number 10L : long
+  enum G
+    enumerator G0
+      unary sizeof : unsigned long
+        type int
+    enumerator G1
+    enumerator G2 = 3
+      number 3 : int
+    enumerator G3 = 4
+  enum H
+    enumerator H0 = 20
+      binary * : int
+        ident A2 -> enumerator 2:18 : int
+        number 10 : int

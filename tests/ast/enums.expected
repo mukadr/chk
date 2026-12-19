@@ -1,27 +1,27 @@
 unit
   enum Color
-    enumerator RED
-    enumerator GREEN
+    enumerator RED = 0
+    enumerator GREEN = 5
       number 5 : int
-    enumerator BLUE
+    enumerator BLUE = 6
       binary + : int
         ident GREEN -> enumerator 2:19 : int
         number 1 : int
   var enum Color@2:6 c
   enum
-    enumerator LOW
-    enumerator HIGH
+    enumerator LOW = 0
+    enumerator HIGH = 1
   var enum (anonymous)@4:6 level
   enum Color -> enum 2:6
   enum
-    enumerator NO
-    enumerator YES
+    enumerator NO = 0
+    enumerator YES = 1
   typedef enum (anonymous)@6:14 Bool
   var const enum Color@2:6 *pc
   struct Light
     enum
-      enumerator OFF
-      enumerator ON
+      enumerator OFF = 0
+      enumerator ON = 1
     field enum (anonymous)@10:10 state
     field unsigned int brightness
       number 7 : int
@@ -32,10 +32,10 @@ unit
     param void
     block
       enum Dir
-        enumerator UP
+        enumerator UP = -1
           unary - : int
             number 1 : int
-        enumerator DOWN
+        enumerator DOWN = 1
           number 1 : int
       var enum Dir@18:10 d
       expr

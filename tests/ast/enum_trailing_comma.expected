@@ -1,24 +1,24 @@
 unit
   enum color
-    enumerator RED
-    enumerator GREEN
-    enumerator BLUE
+    enumerator RED = 0
+    enumerator GREEN = 1
+    enumerator BLUE = 2
   enum
-    enumerator ONE
+    enumerator ONE = 1
       number 1 : int
   enum flags
-    enumerator READ
+    enumerator READ = 1
       number 1 : int
-    enumerator WRITE
+    enumerator WRITE = 2
       number 2 : int
-    enumerator EXEC
+    enumerator EXEC = 4
       number 4 : int
   func int main
     param void
     block
       enum
-        enumerator A
-        enumerator B
+        enumerator A = 0
+        enumerator B = 1
       var enum (anonymous)@12:10 x
         ident B -> enumerator 12:15 : int
       return

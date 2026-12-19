@@ -1116,8 +1116,10 @@ pointed to. Constant expressions (172a) are evaluated where a constant is needed
 each node in its own type with the target's sizes; an operand that is not evaluated, the right one
 of `0 && x`, must still be built of constants but may divide by zero. A case value must be one, and
 two in one switch can't have the same value once converted to the controlling expression's
-promoted type; an error about a value prints it. Enumerators, `sizeof`, `offsetof` and a floating
-constant under a cast are constants whose values come later, and aren't compared yet.
+promoted type; an error about a value prints it. `sizeof`, `offsetof` and a floating constant under
+a cast are constants whose values come later, and aren't compared yet. An enumerator's value (172b)
+is the one given, a constant an int has, or one more than the one before; it is kept on its node,
+which the dump shows as `enumerator B = 1`, and is the enumerator's value in a constant expression.
 `check()` runs after `parse()`, so `--dump-ast` and plain `chk` report its errors alike.
 
 A pass over the tree after parsing, with a symbol table (the parser's name table, grown up), a tag
@@ -1171,8 +1173,7 @@ Nothing is evaluated today; every one of these is kept as written.
 
 - an array size must be a positive constant, so `int a[-1];` is an error ("Declarator design");
   C99 lets an array in a block have a size that isn't constant
-- enumerator values and bit-field widths must be constant; designator indexes too, with the
-  initializers
+- bit-field widths must be constant; designator indexes too, with the initializers
 - a global's initializer must be constant, as must each initializer of an aggregate in C89
   ("Initializer design")
 
