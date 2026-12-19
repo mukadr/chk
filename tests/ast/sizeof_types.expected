@@ -1,0 +1,60 @@
+unit
+  struct B
+    field int w
+      number 3 : int
+    field int n
+  var struct B@3:8 b
+  struct S
+  var int a[3]
+  func int f
+    param void
+  func void t
+    param int n
+    block
+      var unsigned long z
+      expr
+        assign = : unsigned long
+          ident z -> var 10:19 : unsigned long
+          unary sizeof : unsigned long
+            ident a -> var 5:5 : int [3]
+      expr
+        assign = : unsigned long
+          ident z -> var 10:19 : unsigned long
+          unary sizeof : unsigned long
+            type int [n]
+      expr
+        assign = : unsigned long
+          ident z -> var 10:19 : unsigned long
+          unary sizeof : unsigned long
+            unary & : int (*)(void)
+              ident f -> func 6:5 : int (void)
+      expr
+        assign = : unsigned long
+          ident z -> var 10:19 : unsigned long
+          unary sizeof : unsigned long
+            dot n -> field 3:27 : int
+              ident b -> var 3:32 : struct B@3:8
+      expr
+        assign = : unsigned long
+          ident z -> var 10:19 : unsigned long
+          unary sizeof : unsigned long
+            binary + : int
+              dot w -> field 3:16 : int
+                ident b -> var 3:32 : struct B@3:8
+              number 0 : int
+      expr
+        assign = : unsigned long
+          ident z -> var 10:19 : unsigned long
+          unary sizeof : unsigned long
+            type struct S@4:8 *
+      expr
+        assign = : unsigned long
+          ident z -> var 10:19 : unsigned long
+          unary sizeof : unsigned long
+            string "abc" : char [4]
+      expr
+        assign = : unsigned long
+          ident z -> var 10:19 : unsigned long
+          unary sizeof : unsigned long
+            unary sizeof : unsigned long
+              ident a -> var 5:5 : int [3]

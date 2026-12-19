@@ -7,7 +7,7 @@ unit
       block
         enum
           enumerator T
-            unary sizeof
+            unary sizeof : unsigned long
               type int
         expr
           binary * : int

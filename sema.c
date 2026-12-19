@@ -669,10 +669,19 @@ static int same_target(struct type *a, struct type *b)
 }
 
 /*
+ * Is t an incomplete type (C99 6.2.5): void, which no object has, a struct or
+ * union not yet complete, or an array of unknown size? A function type is
+ * neither complete nor incomplete: it is no object type at all.
+ */
+static int is_incomplete(const struct sema *s, const struct type *t)
+{
+    return t->kind == TY_VOID || !is_complete(s, t) || (t->kind == TY_ARRAY && t->size == NULL);
+}
+
+/*
  * Has the pointer t a type of known size to point to, so that an integer can
- * be added to it (C99 6.5.6)? Not void, which no object has, nor a struct or
- * union not yet complete, nor an array of unknown size; and not a function,
- * which is no object. Reports which, at n's operator, if not.
+ * be added to it (C99 6.5.6)? Not an incomplete type, nor a function, which
+ * is no object. Reports which, at n's operator, if not.
  */
 static void check_arithmetic_pointer(const struct sema *s, const struct node *n, const struct type *t)
 {
@@ -680,7 +689,7 @@ static void check_arithmetic_pointer(const struct sema *s, const struct node *n,
 
     if (base->kind == TY_FUNC)
         error_at(n->tok, "arithmetic on a pointer to a function");
-    if (base->kind == TY_VOID || !is_complete(s, base) || (base->kind == TY_ARRAY && base->size == NULL))
+    if (is_incomplete(s, base))
         error_at(n->tok, "arithmetic on a pointer to an incomplete type");
 }
 
@@ -1009,13 +1018,57 @@ static struct type *call_type(struct sema *s, struct node *n)
 }
 
 /*
+ * Has the object an earlier declaration d, or d itself, completed an array
+ * of unknown size that d declares? An initializer completes it (C99 6.7.8:
+ * int a[] = { 1, 2 }), and so does a declaration with a size, whose type
+ * joins with the others' into one, of that size (C99 6.2.7: extern int a[];
+ * int a[3];). A name links to its latest declaration, so the chain is walked
+ * back from it, through declarations in the same scope, then those further
+ * out that a block's extern means.
+ */
+static int is_completed_array(const struct node *d)
+{
+    while (d != NULL) {
+        if (d->kind != NODE_VAR)
+            return 0;
+        if (d->lhs != NULL || d->type->size != NULL)
+            return 1;
+        d = d->redeclares != NULL ? d->redeclares : d->outer;
+    }
+    return 0;
+}
+
+/*
+ * The type of sizeof (C99 6.5.3.4): a size_t, which the target names. Its
+ * operand, a type-name or an expression, which is not converted, so that an
+ * array's size is the whole array's, must have a type of known size: not a
+ * function, nor an incomplete type such as void or a struct before its body,
+ * nor a bit-field, which may start inside a byte.
+ */
+static struct type *sizeof_type(struct sema *s, struct node *n)
+{
+    struct node *operand = n->lhs;
+    struct type *t = operand->kind == NODE_TYPE ? operand->type : operand->etype;
+
+    if (t != NULL) {            /* an operand of a kind not typed yet is not checked */
+        if (t->kind == TY_FUNC)
+            error_at(n->tok, "sizeof can't be applied to a function");
+        if (is_incomplete(s, t) && !(operand->kind == NODE_IDENT && is_completed_array(operand->decl)))
+            error_at(n->tok, "sizeof can't be applied to an incomplete type");
+    }
+    if ((operand->kind == NODE_DOT || operand->kind == NODE_ARROW) && operand->decl->lhs != NULL)
+        error_at(n->tok, "sizeof can't be applied to a bit-field");
+    return type_basic(s->target->size_type);
+}
+
+/*
  * The type of the unary operator n (C99 6.5.3.2, 6.5.3.3), whose operand has
  * been given its type, and an error if the operand has a type the operator
  * can't take: + and - take an arithmetic operand, ~ an integer, and both give
  * it promoted; ! takes a scalar and gives int. * takes a pointer and gives
  * what it points to; & gives a pointer to its operand's own type, which an
  * array or a function keeps, and the parser has checked that it is one & may
- * take. ++, -- and sizeof are typed by later steps.
+ * take. increment_type gives ++ and --, sizeof_type gives sizeof.
  */
 static struct type *unary_type(struct node *n)
 {
@@ -1244,6 +1297,8 @@ static void check_expression(struct sema *s, struct node *n)
         check_expression(s, n->lhs);
         if (n->tok.kind == TOK_INC || n->tok.kind == TOK_DEC)
             n->etype = increment_type(s, n);
+        else if (n->tok.kind == TOK_SIZEOF)
+            n->etype = sizeof_type(s, n);
         else
             n->etype = unary_type(n);
         break;

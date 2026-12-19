@@ -27,7 +27,7 @@ unit
       var struct (anonymous)@17:12 local
       return
         cast int
-          unary sizeof
+          unary sizeof : unsigned long
             type struct (anonymous)@19:33
               struct
                 field int z

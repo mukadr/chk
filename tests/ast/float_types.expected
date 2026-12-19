@@ -18,7 +18,7 @@ unit
         assign = : float
           ident x -> var 14:11 : float
           cast float
-            unary sizeof
+            unary sizeof : unsigned long
               type long double
       return
         cast int

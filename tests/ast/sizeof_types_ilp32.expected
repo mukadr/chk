@@ -1,0 +1,11 @@
+unit
+  var int a[3]
+  func void t
+    param void
+    block
+      var unsigned int z
+        binary + : unsigned int
+          unary sizeof : unsigned int
+            ident a -> var 3:5 : int [3]
+          unary sizeof : unsigned int
+            type long

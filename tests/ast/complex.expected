@@ -12,5 +12,5 @@ unit
       var float _Complex T
       return
         cast int
-          unary sizeof
+          unary sizeof : unsigned long
             type long double _Complex

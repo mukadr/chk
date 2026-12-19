@@ -16,5 +16,5 @@ unit
         number 0 : int
       return
         cast int
-          unary sizeof
+          unary sizeof : unsigned long
             type int *restrict

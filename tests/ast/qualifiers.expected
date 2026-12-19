@@ -20,7 +20,7 @@ unit
           cast const int
             ident ch -> var 14:16 : const char
       return
-        binary +
-          unary sizeof
+        binary + : unsigned long
+          unary sizeof : unsigned long
             type volatile long
           ident x -> var 15:9 : int

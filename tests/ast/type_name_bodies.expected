@@ -19,15 +19,15 @@ unit
       expr
         assign = : int
           ident size -> var 9:9 : int
-          unary sizeof
+          unary sizeof : unsigned long
             type struct S@12:27
               struct S
                 field int s[N]
       expr
         assign = : int
           ident size -> var 9:9 : int
-          binary +
-            unary sizeof
+          binary + : unsigned long
+            unary sizeof : unsigned long
               type enum (anonymous)@13:25
                 enum
                   enumerator E
@@ -69,7 +69,7 @@ unit
       expr
         assign = : int
           ident size -> var 9:9 : int
-          unary sizeof
+          unary sizeof : unsigned long
             type struct A@18:27 (*)(struct B@18:51)
               struct A
                 field int a

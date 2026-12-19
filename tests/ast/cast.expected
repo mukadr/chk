@@ -43,5 +43,5 @@ unit
               ident x -> var 6:9 : int
       return
         cast int
-          unary sizeof
+          unary sizeof : unsigned long
             type int

@@ -850,7 +850,9 @@ Not in these steps:
 - a block's `extern long x;` against a file's `int x;`: they are in different scopes, so not
   linked by `redeclares`. GCC rejects it; linking a block `extern` to the declaration it means is
   a later step.
-- composite types (6.2.7): after `int a[]; int a[3];`, `a` has 3 elements. `sizeof` will need it.
+- composite types (6.2.7): after `int a[]; int a[3];`, `a` has 3 elements. `sizeof` (170a)
+  knows such an array is complete, as one with an initializer is, but its size waits for the
+  step that computes sizes.
 - linkage that disagrees, `int x; static int x;` (6.2.2).
 
 ### Expression type design
@@ -998,7 +1000,10 @@ errors. An index `a[i]` (168) is `*(a + i)`: the element, an lvalue with its qua
 a pointer or an array and the other an integer, in either order, the pointer to an object of known
 size. Member access `s.x` and `p->x` (169) has the member's type with the struct's qualifiers added,
 and links to the field it names, which the dump shows as `-> field L:C`; the members of an anonymous
-struct or union count as the outer one's, and the struct must be complete there.
+struct or union count as the outer one's, and the struct must be complete there. `sizeof` (170a) is
+a `size_t`, which the target names; its operand, which is not converted, must not be a function, an
+incomplete type or a bit-field, and an array of unknown size counts as complete once an initializer
+or an earlier declaration with a size has completed it.
 `check()` runs after `parse()`, so `--dump-ast` and plain `chk` report its errors alike.
 
 A pass over the tree after parsing, with a symbol table (the parser's name table, grown up), a tag

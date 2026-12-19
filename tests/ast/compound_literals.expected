@@ -65,7 +65,7 @@ unit
       expr
         assign = : int
           ident n -> var 11:9 : int
-          unary sizeof
+          unary sizeof : unsigned long
             compound int
               init
                 number 1 : int

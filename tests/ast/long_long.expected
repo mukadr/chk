@@ -38,5 +38,5 @@ unit
       return
         cast int
           cast long long
-            unary sizeof
+            unary sizeof : unsigned long
               type unsigned long long

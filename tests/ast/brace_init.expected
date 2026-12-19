@@ -53,7 +53,7 @@ unit
           binary + : int
             ident x -> var 14:9 : int
             number 1 : int
-          unary sizeof
+          unary sizeof : unsigned long
             ident x -> var 14:9 : int
           binary , : int
             ident x -> var 14:9 : int

@@ -18,7 +18,7 @@ unit
           index : int
             ident a -> var 3:5 : int [2]
             number 1 : int
-          unary sizeof
+          unary sizeof : unsigned long
             index : int
               ident a -> var 3:5 : int [2]
               number 0 : int

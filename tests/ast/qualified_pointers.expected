@@ -23,7 +23,7 @@ unit
       return
         binary +
           binary +
-            unary sizeof
+            unary sizeof : unsigned long
               type int *const
             cast int
               cast const char *

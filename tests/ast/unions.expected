@@ -24,11 +24,11 @@ unit
       var union Value@4:7 v
       var union (anonymous)@18:15 b
       return
-        binary +
-          binary +
-            unary sizeof
+        binary + : unsigned long
+          binary + : unsigned long
+            unary sizeof : unsigned long
               type union U@2:7 *
-            unary sizeof
+            unary sizeof : unsigned long
               ident v -> var 23:17 : union Value@4:7
-          unary sizeof
+          unary sizeof : unsigned long
             ident b -> var 24:10 : union (anonymous)@18:15

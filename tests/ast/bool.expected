@@ -19,7 +19,7 @@ unit
             cast int
               ident b -> var 9:11 : _Bool
             cast int
-              unary sizeof
+              unary sizeof : unsigned long
                 type _Bool
           cast _Bool
             number 2 : int

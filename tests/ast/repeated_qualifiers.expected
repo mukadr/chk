@@ -10,5 +10,5 @@ unit
     block
       return
         cast int
-          unary sizeof
+          unary sizeof : unsigned long
             type const char *volatile

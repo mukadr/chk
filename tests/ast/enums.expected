@@ -44,7 +44,7 @@ unit
           cast enum Dir@18:10
             number 1 : int
       return
-        binary +
-          unary sizeof
+        binary + : unsigned long
+          unary sizeof : unsigned long
             type enum Color@2:6
           ident d -> var 18:36 : enum Dir@18:10

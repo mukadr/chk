@@ -9,17 +9,17 @@ unit
       expr
         assign = : int
           ident x -> var 8:9 : int
-          unary sizeof
+          unary sizeof : unsigned long
             type int [3]
       expr
         assign = : int
           ident x -> var 8:9 : int
-          unary sizeof
+          unary sizeof : unsigned long
             type int *[3]
       expr
         assign = : int
           ident x -> var 8:9 : int
-          unary sizeof
+          unary sizeof : unsigned long
             type int (*)[3]
       expr
         assign = : int (*)(void)
@@ -29,21 +29,21 @@ unit
       expr
         assign = : int
           ident x -> var 8:9 : int
-          binary +
-            unary sizeof
+          binary + : unsigned long
+            unary sizeof : unsigned long
               type char *(*)[2]
-            unary sizeof
+            unary sizeof : unsigned long
               type int (*)()
       expr
         assign = : int
           ident x -> var 8:9 : int
-          unary sizeof
-            type int (int)
+          unary sizeof : unsigned long
+            type int (*)(int (int))
       expr
         assign = : int
           ident x -> var 8:9 : int
-          unary sizeof
-            type int ()
+          unary sizeof : unsigned long
+            type int (*)(int ())
       return
         cast int
           cast char *(*)[2]

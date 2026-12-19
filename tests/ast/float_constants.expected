@@ -38,5 +38,5 @@ unit
             ident d -> var 4:12 : double
             number .5 : double
       return
-        unary sizeof
+        unary sizeof : unsigned long
           number 1.5 : double

@@ -12,8 +12,8 @@ int main(void)
     x = sizeof (int (*)[3]);            /* the parentheses hold only a star: a pointer to an array */
     fp = (int (*)(void)) 0;             /* a pointer to a function */
     x = sizeof (char *(*)[2]) + sizeof (int (*)());
-    x = sizeof (int (T));               /* after a '(', a type starts a parameter list: a function taking a T */
-    x = sizeof (int ());                /* and so does a ')': a function with no parameter list */
+    x = sizeof (int (*)(int (T)));      /* after a '(', a type starts a parameter list: a function taking a T */
+    x = sizeof (int (*)(int ()));       /* and so does a ')': a function with no parameter list */
     return (int) (char *(*)[2]) &names;
 }
 
