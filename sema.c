@@ -29,12 +29,22 @@ struct linked {
     struct linked *next;    /* the next in the same bucket */
 };
 
+/* A case label of a switch, and its value in the type of the controlling expression. */
+struct case_value {
+    struct u64 value;
+    const struct node *label;
+};
+
 struct sema {
     const struct target *target;    /* whose sizes decide some types */
     int file_scope;     /* 1 outside any function body */
     int loops;          /* the loops around the statement being checked */
     int switches;       /* the switches around it */
     struct node *default_label;     /* the default of the innermost switch so far, or NULL */
+    const struct type *switch_type; /* the type its cases are converted to, or NULL if not an integer one */
+    struct case_value *cases;       /* the values of its cases so far, in a list that grow keeps */
+    size_t ncases;
+    int unevaluated;    /* above 0 in an operand of a constant that is not evaluated, as in 0 && x */
     struct node **labels;           /* the labels of the function so far, in a list that grow keeps */
     size_t nlabels;
     struct node **gotos;            /* its gotos so far, linked to their labels once it has been read */
@@ -1393,6 +1403,38 @@ static int longs_of(enum type_kind kind)
     return kind == TY_LONG || kind == TY_ULONG ? 1 : 2;
 }
 
+/* The value of the hexadecimal digit c, which may also be a decimal or octal one. */
+static unsigned digit_value(char c)
+{
+    return isdigit((unsigned char)c) ? (unsigned)(c - '0') : (unsigned)(tolower((unsigned char)c) - 'a' + 10);
+}
+
+/*
+ * The value of the integer constant t, in decimal, octal or hexadecimal, as
+ * its digits say, and in *base, if it is not NULL, which of them. A value of
+ * more than 64 bits is an error. The scanner has checked the digits.
+ */
+static struct u64 integer_value(struct token t, unsigned *base)
+{
+    const char *p = t.start, *end = t.start + t.len;
+    unsigned b = 10;
+    struct u64 value = u64_zero();
+
+    if (p[0] == '0' && (p[1] == 'x' || p[1] == 'X')) {
+        b = 16;
+        p += 2;
+    } else if (p[0] == '0') {
+        b = 8;
+    }
+    for (; p < end && isxdigit((unsigned char)*p); p++) {
+        if (!u64_mul_add(&value, b, digit_value(*p)))
+            error_at(t, "integer constant '%.*s' is too large for any type", t.len, t.start);
+    }
+    if (base != NULL)
+        *base = b;
+    return value;
+}
+
 /*
  * The type of the integer constant t (C99 6.4.4.1): the first type, in the
  * order below, that its suffix allows and that holds its value. A suffix of
@@ -1405,23 +1447,14 @@ static int longs_of(enum type_kind kind)
 static struct type *integer_type(struct sema *s, struct token t)
 {
     static const enum type_kind kinds[] = { TY_INT, TY_UINT, TY_LONG, TY_ULONG, TY_LLONG, TY_ULLONG };
-    const char *p = t.start, *end = t.start + t.len;
-    unsigned base = 10, digit;
+    const char *p = t.start + t.len, *end = p;
+    unsigned base;
     int is_unsigned = 0, longs = 0, bits, size;
     size_t i;
-    struct u64 value = u64_zero();
+    struct u64 value = integer_value(t, &base);
 
-    if (p[0] == '0' && (p[1] == 'x' || p[1] == 'X')) {
-        base = 16;
-        p += 2;
-    } else if (p[0] == '0') {
-        base = 8;
-    }
-    for (; p < end && isxdigit((unsigned char)*p); p++) {
-        digit = isdigit((unsigned char)*p) ? (unsigned)(*p - '0') : (unsigned)(tolower((unsigned char)*p) - 'a' + 10);
-        if (!u64_mul_add(&value, base, digit))
-            error_at(t, "integer constant '%.*s' is too large for any type", t.len, t.start);
-    }
+    while (p > t.start && strchr("uUlL", p[-1]) != NULL)    /* back over the suffix */
+        p--;
     for (; p < end; p++) {
         if (*p == 'u' || *p == 'U')
             is_unsigned = 1;
@@ -1520,6 +1553,426 @@ static struct type *string_type(struct sema *s, struct node *n)
     size.start = text;
     size.len = (int)strlen(text);
     return array_of(type_basic(wide ? s->target->wchar_type : TY_CHAR), new_leaf(NODE_NUMBER, size));
+}
+
+/*
+ * What evaluating an expression where C needs an integer constant finds
+ * (C99 6.6): no constant; a constant, with its value; or a constant whose
+ * value needs what chk doesn't compute yet, the layout of types for sizeof or
+ * offsetof, or the value of a floating constant cast to an integer. See
+ * ROADMAP.md, "Constant expression design".
+ */
+enum constness {
+    NOT_CONSTANT,
+    CONSTANT,
+    CONSTANT_LATER
+};
+
+/* Is the integer type t signed? An enum is unsigned int for now: see promoted. */
+static int is_signed_type(const struct sema *s, const struct type *t)
+{
+    switch (t->kind) {
+    case TY_CHAR:
+        return s->target->char_signed;
+    case TY_SCHAR:
+    case TY_SHORT:
+    case TY_INT:
+    case TY_LONG:
+    case TY_LLONG:
+        return 1;
+    default:
+        return 0;
+    }
+}
+
+/* The width of the integer type t, in bits. */
+static int type_bits(const struct sema *s, const struct type *t)
+{
+    return basic_size(s->target, t->kind == TY_ENUM ? TY_UINT : t->kind) * 8;
+}
+
+/*
+ * The value v converted to the integer type t (C99 6.3.1.2, 6.3.1.3): kept in
+ * as many bits as t has and extended as t's values are, so that the 64 bits
+ * hold the same number. To _Bool, anything but 0 is 1; to an unsigned type
+ * the value wraps; to a signed one too narrow for it, GCC keeps the low bits.
+ */
+static struct u64 converted_value(const struct sema *s, struct u64 v, const struct type *t)
+{
+    if (t->kind == TY_BOOL)
+        return u64_from(!u64_is_zero(v));
+    return u64_cut(v, type_bits(s, t), is_signed_type(s, t));
+}
+
+/* Is v, a value of the integer type t, below 0? */
+static int is_negative_value(const struct sema *s, struct u64 v, const struct type *t)
+{
+    return is_signed_type(s, t) && u64_bit(v, 63);
+}
+
+/* The magnitude of v, a value of the integer type t: |v|. */
+static struct u64 magnitude(const struct sema *s, struct u64 v, const struct type *t)
+{
+    return is_negative_value(s, v, t) ? u64_neg(v) : v;
+}
+
+/*
+ * C99 6.6: a constant must be a value its type has, and n's, of the signed
+ * type t, isn't; unless it is not evaluated, where only its form counts.
+ */
+static void overflow_error(const struct sema *s, const struct node *n, const struct type *t)
+{
+    if (!s->unevaluated)
+        error_at(n->tok, "the value of '%.*s' overflows its type, '%s'", n->tok.len, n->tok.start, type_name(t));
+}
+
+/*
+ * The value of the magnitude m with the sign negative, in the signed type t,
+ * or an error at n if t can't hold it: its values go from -2^(w-1) to
+ * 2^(w-1) - 1, for its width w. overflow says that m needed more than 64 bits.
+ */
+static struct u64 signed_value(const struct sema *s, const struct node *n, struct u64 m, int negative, int overflow,
+    const struct type *t)
+{
+    struct u64 limit = u64_shl(u64_from(1), type_bits(s, t) - 1);   /* 2^(w-1) */
+
+    if (!negative)
+        limit = u64_sub(limit, u64_from(1));
+    if (overflow || u64_cmp(m, limit) > 0)
+        overflow_error(s, n, t);
+    return negative ? u64_neg(m) : m;
+}
+
+/*
+ * The value of the character constant t (C99 6.4.4.4): its character's code,
+ * a byte for a plain one, as a char: '\xff' is -1 where char is signed; and
+ * for L'x' the character written in UTF-8, as a wchar_t. One of several
+ * characters, 'ab', is GCC's: each byte shifted in from the right, as an int.
+ */
+static struct u64 char_value(const struct sema *s, struct token t)
+{
+    const char *p = t.start, *end = t.start + t.len - 1;   /* end: the closing quote */
+    int wide = 0, digits, chars = 0, extra;
+    unsigned long c;
+    struct u64 v = u64_zero();
+
+    if (*p == 'L') {
+        wide = 1;
+        p++;
+    }
+    for (p++; p < end; chars++) {
+        if (*p != '\\') {
+            c = (unsigned char)*p++;
+            if (wide && c >= 0xc0) {    /* UTF-8: the bits of the bytes that follow, 10xxxxxx */
+                extra = c >= 0xf0 ? 3 : c >= 0xe0 ? 2 : 1;
+                c &= 0x3f >> extra;
+                for (; extra > 0 && p < end; extra--)
+                    c = c << 6 | ((unsigned char)*p++ & 0x3f);
+            }
+        } else if (p[1] == 'x') {
+            for (p += 2, c = 0; p < end && isxdigit((unsigned char)*p); p++)
+                c = c * 16 + digit_value(*p);
+        } else if (p[1] >= '0' && p[1] <= '7') {
+            for (p++, c = 0, digits = 0; digits < 3 && *p >= '0' && *p <= '7'; p++, digits++)
+                c = c * 8 + (unsigned long)(*p - '0');
+        } else {
+            c = (unsigned long)(unsigned char)p[1];
+            switch (p[1]) {
+            case 'a': c = 7; break;
+            case 'b': c = 8; break;
+            case 'f': c = 12; break;
+            case 'n': c = 10; break;
+            case 'r': c = 13; break;
+            case 't': c = 9; break;
+            case 'v': c = 11; break;
+            }
+            p += 2;
+        }
+        v = wide ? u64_from(c) : u64_or(u64_shl(v, 8), u64_from(c & 0xff));
+    }
+    if (wide)
+        return converted_value(s, v, type_basic(s->target->wchar_type));
+    if (chars == 1)
+        return converted_value(s, v, type_basic(TY_CHAR));
+    return converted_value(s, v, type_basic(TY_INT));
+}
+
+static enum constness evaluate(struct sema *s, const struct node *n, struct u64 *v);
+
+/*
+ * The value of the binary operator n whose operands are a and b, already
+ * evaluated, in n's type t: the arithmetic and bitwise operators compute in
+ * it, the operands converted to it, and its signed values must not overflow;
+ * a shift computes in the promoted left operand's, by a count that must be
+ * below its width and not negative.
+ */
+static struct u64 binary_value(struct sema *s, const struct node *n, struct u64 a, struct u64 b)
+{
+    const struct type *t = n->etype, *rt;
+    int sa, sb, overflow, count;
+    struct u64 q, rem;
+
+    if (n->tok.kind == TOK_SHL || n->tok.kind == TOK_SHR) {
+        rt = promoted(converted(n->rhs->etype));
+        if (!s->unevaluated &&
+            (is_negative_value(s, b, rt) || u64_cmp(b, u64_from((unsigned long)type_bits(s, t))) >= 0)) {
+            error_at(n->tok, "a shift by a count that is negative or not below the width of '%s'", type_name(t));
+        }
+        count = (int)b.part[0];
+        if (n->tok.kind == TOK_SHR) {
+            if (is_negative_value(s, a, t))     /* GCC's: copies of the sign come in */
+                return u64_not(u64_shr(u64_not(a), count));
+            return u64_shr(a, count);
+        }
+        if (!is_signed_type(s, t))
+            return converted_value(s, u64_shl(a, count), t);
+        if (is_negative_value(s, a, t) && !s->unevaluated)
+            error_at(n->tok, "a left shift of a negative value");
+        q = u64_shl(a, count);
+        return signed_value(s, n, q, 0, u64_cmp(u64_shr(q, count), a) != 0, t);
+    }
+    a = converted_value(s, a, t);
+    b = converted_value(s, b, t);
+    if ((n->tok.kind == TOK_SLASH || n->tok.kind == TOK_PERCENT) && u64_is_zero(b)) {
+        if (!s->unevaluated)
+            error_at(n->tok, "division by zero in a constant expression");
+        return u64_zero();      /* not evaluated: any value will do */
+    }
+    if (!is_signed_type(s, t)) {
+        switch (n->tok.kind) {
+        case TOK_PLUS:
+            return converted_value(s, u64_add(a, b), t);
+        case TOK_MINUS:
+            return converted_value(s, u64_sub(a, b), t);
+        case TOK_STAR:
+            return converted_value(s, u64_mul(a, b, NULL), t);
+        case TOK_SLASH:
+            return u64_div(a, b, &rem);
+        case TOK_PERCENT:
+            u64_div(a, b, &rem);
+            return rem;
+        default:
+            break;
+        }
+    } else if (n->tok.kind == TOK_PLUS || n->tok.kind == TOK_MINUS) {
+        q = n->tok.kind == TOK_PLUS ? u64_add(a, b) : u64_sub(a, b);
+        if (type_bits(s, t) < 64) {     /* both fit in fewer bits, so q is exact: does t hold it? */
+            overflow = u64_cmp(q, converted_value(s, q, t)) != 0;
+        } else {        /* 64 bits: adding two of one sign, or a - b of two, gives one of the other */
+            sa = u64_bit(a, 63);
+            sb = u64_bit(b, 63) != (n->tok.kind == TOK_MINUS);
+            overflow = sa == sb && u64_bit(q, 63) != sa;
+        }
+        if (overflow)
+            overflow_error(s, n, t);
+        return q;
+    } else if (n->tok.kind == TOK_STAR || n->tok.kind == TOK_SLASH || n->tok.kind == TOK_PERCENT) {
+        sa = is_negative_value(s, a, t);
+        sb = is_negative_value(s, b, t);
+        if (n->tok.kind == TOK_STAR) {
+            q = u64_mul(magnitude(s, a, t), magnitude(s, b, t), &overflow);
+            return signed_value(s, n, q, sa != sb, overflow, t);
+        }
+        q = u64_div(magnitude(s, a, t), magnitude(s, b, t), &rem);  /* toward zero (C99 6.5.5) */
+        if (n->tok.kind == TOK_PERCENT)
+            return sa ? u64_neg(rem) : rem;     /* a % b has a's sign */
+        return signed_value(s, n, q, sa != sb, 0, t);
+    }
+    switch (n->tok.kind) {
+    case TOK_AMP:
+        return u64_and(a, b);
+    case TOK_PIPE:
+        return u64_or(a, b);
+    default:    /* TOK_CARET */
+        return u64_xor(a, b);
+    }
+}
+
+/*
+ * Compare a and b, the values of the comparison n's operands, in the type
+ * both are converted to (C99 6.5.8, 6.5.9): 1 if the comparison holds, else 0.
+ */
+static int compare_values(struct sema *s, const struct node *n, struct u64 a, struct u64 b)
+{
+    const struct type *t = arithmetic_type(s, converted(n->lhs->etype), converted(n->rhs->etype));
+    int c;
+
+    a = converted_value(s, a, t);
+    b = converted_value(s, b, t);
+    if (is_signed_type(s, t)) {         /* with the sign bit flipped, the order is the unsigned one */
+        a.part[3] ^= 0x8000;
+        b.part[3] ^= 0x8000;
+    }
+    c = u64_cmp(a, b);
+    switch (n->tok.kind) {
+    case TOK_LT:
+        return c < 0;
+    case TOK_GT:
+        return c > 0;
+    case TOK_LE:
+        return c <= 0;
+    case TOK_GE:
+        return c >= 0;
+    case TOK_EQ:
+        return c == 0;
+    default:    /* TOK_NE */
+        return c != 0;
+    }
+}
+
+/*
+ * The operand n of && or ||, as a truth value in *truth: what an integer
+ * constant's value says, 0 or not.
+ */
+static enum constness evaluate_truth(struct sema *s, const struct node *n, int *truth)
+{
+    struct u64 v;
+    enum constness c = evaluate(s, n, &v);
+
+    *truth = c == CONSTANT && !u64_is_zero(v);
+    return c;
+}
+
+/*
+ * Evaluate the operand n of a constant that is not evaluated, the right one
+ * of 0 && x or the arm ?: doesn't take: it must still be built of constants
+ * (C99 6.6p6), but its value is no matter, so a division by zero in it is
+ * fine, and so is a comma (C99 6.6p3).
+ */
+static enum constness evaluate_unevaluated(struct sema *s, const struct node *n)
+{
+    struct u64 v;
+    enum constness c;
+
+    s->unevaluated++;
+    c = evaluate(s, n, &v);
+    s->unevaluated--;
+    return c;
+}
+
+/*
+ * Evaluate n, an expression that has been given its type, as an integer
+ * constant expression (C99 6.6), into *v if it is a constant whose value is
+ * known; see enum constness. A value that C doesn't allow, such as one that
+ * overflows or a division by zero, is an error at its operator, unless it is
+ * not evaluated: this is only called where a constant is needed.
+ */
+static enum constness evaluate(struct sema *s, const struct node *n, struct u64 *v)
+{
+    struct u64 a, b;
+    enum constness ca, cb;
+    int truth;
+
+    switch (n->kind) {
+    case NODE_NUMBER:
+        if (n->etype == NULL || !is_integer(n->etype))
+            return NOT_CONSTANT;    /* a floating constant is one only under a cast */
+        *v = converted_value(s, integer_value(n->tok, NULL), n->etype);
+        return CONSTANT;
+    case NODE_CHAR:
+        *v = char_value(s, n->tok);
+        return CONSTANT;
+    case NODE_IDENT:
+        return n->decl->kind == NODE_ENUMERATOR ? CONSTANT_LATER : NOT_CONSTANT;    /* its value: 172b */
+    case NODE_OFFSETOF:
+        return CONSTANT_LATER;
+    case NODE_CAST:
+        if (!is_integer(n->etype))
+            return NOT_CONSTANT;
+        if (n->lhs->kind == NODE_NUMBER && n->lhs->etype != NULL && !is_integer(n->lhs->etype))
+            return CONSTANT_LATER;      /* (int) 3.5: a floating constant's value isn't read yet */
+        ca = evaluate(s, n->lhs, &a);
+        if (ca == CONSTANT)
+            *v = converted_value(s, a, n->etype);
+        return ca;
+    case NODE_UNARY:
+        if (n->tok.kind == TOK_SIZEOF)
+            return CONSTANT_LATER;
+        if (n->etype == NULL || !is_integer(n->etype))
+            return NOT_CONSTANT;
+        ca = evaluate(s, n->lhs, &a);
+        if (ca != CONSTANT)
+            return ca;
+        switch (n->tok.kind) {
+        case TOK_PLUS:
+            *v = converted_value(s, a, n->etype);
+            return CONSTANT;
+        case TOK_MINUS:
+            a = converted_value(s, a, n->etype);
+            if (!is_signed_type(s, n->etype))
+                *v = converted_value(s, u64_neg(a), n->etype);
+            else
+                *v = signed_value(s, n, magnitude(s, a, n->etype), !is_negative_value(s, a, n->etype), 0, n->etype);
+            return CONSTANT;
+        case TOK_TILDE:
+            *v = converted_value(s, u64_not(converted_value(s, a, n->etype)), n->etype);
+            return CONSTANT;
+        case TOK_BANG:
+            *v = u64_from(u64_is_zero(a));
+            return CONSTANT;
+        default:        /* & and * give no integer constant */
+            return NOT_CONSTANT;
+        }
+    case NODE_BINARY:
+        if (n->tok.kind == TOK_COMMA) {
+            if (!s->unevaluated)
+                return NOT_CONSTANT;
+            ca = evaluate(s, n->lhs, &a);
+            cb = evaluate(s, n->rhs, &b);
+            return ca == NOT_CONSTANT || cb == NOT_CONSTANT ? NOT_CONSTANT : CONSTANT_LATER;
+        }
+        if (n->tok.kind == TOK_ANDAND || n->tok.kind == TOK_OROR) {
+            ca = evaluate_truth(s, n->lhs, &truth);
+            if (ca == NOT_CONSTANT)
+                return NOT_CONSTANT;
+            if (ca == CONSTANT && truth == (n->tok.kind == TOK_OROR)) {     /* 1 || x and 0 && x */
+                *v = u64_from(truth);
+                return evaluate_unevaluated(s, n->rhs) == NOT_CONSTANT ? NOT_CONSTANT : CONSTANT;
+            }
+            cb = evaluate_truth(s, n->rhs, &truth);
+            if (cb == NOT_CONSTANT || ca == CONSTANT_LATER || cb == CONSTANT_LATER)
+                return cb == NOT_CONSTANT ? NOT_CONSTANT : CONSTANT_LATER;
+            *v = u64_from(truth);
+            return CONSTANT;
+        }
+        if (n->etype == NULL || !is_integer(n->etype) || !is_integer(converted(n->lhs->etype)) ||
+            !is_integer(converted(n->rhs->etype)))
+            return NOT_CONSTANT;
+        ca = evaluate(s, n->lhs, &a);
+        cb = evaluate(s, n->rhs, &b);
+        if (ca == NOT_CONSTANT || cb == NOT_CONSTANT)
+            return NOT_CONSTANT;
+        if (ca == CONSTANT_LATER || cb == CONSTANT_LATER)
+            return CONSTANT_LATER;
+        switch (n->tok.kind) {
+        case TOK_LT:
+        case TOK_GT:
+        case TOK_LE:
+        case TOK_GE:
+        case TOK_EQ:
+        case TOK_NE:
+            *v = u64_from(compare_values(s, n, a, b));
+            break;
+        default:
+            *v = binary_value(s, n, a, b);
+            break;
+        }
+        return CONSTANT;
+    case NODE_COND:     /* not typed yet: a constant, if what it takes is, whose value waits for its type */
+        ca = evaluate_truth(s, n->lhs, &truth);
+        if (ca == NOT_CONSTANT)
+            return NOT_CONSTANT;
+        if (ca == CONSTANT) {
+            if (evaluate_unevaluated(s, truth ? n->els : n->rhs) == NOT_CONSTANT)
+                return NOT_CONSTANT;
+            return evaluate(s, truth ? n->rhs : n->els, &a) == NOT_CONSTANT ? NOT_CONSTANT : CONSTANT_LATER;
+        }
+        if (evaluate(s, n->rhs, &a) == NOT_CONSTANT || evaluate(s, n->els, &b) == NOT_CONSTANT)
+            return NOT_CONSTANT;
+        return CONSTANT_LATER;
+    default:
+        return NOT_CONSTANT;
+    }
 }
 
 /*
@@ -1747,6 +2200,38 @@ static void link_gotos(struct sema *s)
 }
 
 /*
+ * C99 6.8.4.2: a case's value must be an integer constant expression, and no
+ * two in one switch may have the same value once converted to the promoted
+ * type of its controlling expression: with an unsigned one, case -1 and case
+ * 0xffffffff are the same. A constant whose value isn't known yet is not
+ * compared.
+ */
+static void check_case(struct sema *s, const struct node *n)
+{
+    struct u64 v;
+    enum constness c = evaluate(s, n->lhs, &v);
+    size_t i;
+    char text[22];
+
+    if (c == NOT_CONSTANT)
+        error_at(n->tok, "a case value must be an integer constant expression");
+    if (c != CONSTANT || s->switch_type == NULL)
+        return;
+    v = converted_value(s, v, s->switch_type);
+    for (i = 0; i < s->ncases; i++) {
+        if (u64_cmp(s->cases[i].value, v) == 0) {
+            u64_format(v, is_signed_type(s, s->switch_type), text);
+            error_at(n->tok, "case value %s is already used on line %d", text, s->cases[i].label->tok.line);
+        }
+    }
+    if (may_be_full(s->ncases))
+        s->cases = grow(s->cases, (s->ncases > 0 ? 2 * s->ncases : 1) * sizeof(*s->cases));
+    s->cases[s->ncases].value = v;
+    s->cases[s->ncases].label = n;
+    s->ncases++;
+}
+
+/*
  * A statement, and the statements, declarations and expressions inside it.
  * A declaration has no statement inside it, and nor has an expression.
  */
@@ -1754,6 +2239,9 @@ static void check_statement(struct sema *s, struct node *n)
 {
     struct node *item;
     struct node *outer_default;
+    const struct type *outer_type;
+    struct case_value *outer_cases;
+    size_t outer_ncases;
 
     switch (n->kind) {
     case NODE_BLOCK:
@@ -1801,19 +2289,32 @@ static void check_statement(struct sema *s, struct node *n)
         break;
     case NODE_SWITCH:
         check_expression(s, n->lhs);
-        /* a switch inside it has defaults of its own */
+        /* a switch inside it has a default and cases of its own */
         outer_default = s->default_label;
+        outer_type = s->switch_type;
+        outer_cases = s->cases;
+        outer_ncases = s->ncases;
         s->default_label = NULL;
+        s->switch_type = NULL;
+        if (n->lhs->etype != NULL && is_integer(converted(n->lhs->etype)))
+            s->switch_type = promoted(converted(n->lhs->etype));
+        s->cases = NULL;
+        s->ncases = 0;
         s->switches++;
         check_statement(s, n->rhs);
         s->switches--;
+        free(s->cases);
         s->default_label = outer_default;
+        s->switch_type = outer_type;
+        s->cases = outer_cases;
+        s->ncases = outer_ncases;
         break;
     case NODE_CASE:
         /* C99 6.8.4.2: a case label is in a switch's body, however deep */
         if (s->switches == 0)
             error_at(n->tok, "'case' outside a switch");
         check_expression(s, n->lhs);
+        check_case(s, n);
         check_statement(s, n->rhs);
         break;
     case NODE_DEFAULT:

@@ -31,7 +31,7 @@ unit
                 number 3 : int
             case
               cond
-                ident x -> var 4:9 : int
+                number 1 : int
                 number 8 : int
                 number 9 : int
               expr

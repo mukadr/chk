@@ -13,7 +13,7 @@ int main(void)
         n = 2;
         break;
     case 1 + 2 * 3:         /* the value is an expression, kept as written */
-    case x ? 8 : 9:         /* a conditional is the widest a case value can be */
+    case 1 ? 8 : 9:         /* a conditional is the widest a case value can be */
         n = 3;
     default:
         n = 4;

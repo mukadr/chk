@@ -968,7 +968,8 @@ the semantic phase evaluates them on the tree, after their types, with the targe
 character constants, enumerators, `sizeof` of a type that isn't a variable length array, casts to
 an integer type, and operators other than assignment, `++`, `--`, a call and the comma; a floating
 constant only right under a cast to an integer type, `(int) 3.5`. An operand that is never
-evaluated may be anything, as C99 6.6p3 says: `0 && 1 / 0` is a constant, 0.
+evaluated must still be built of constants, but its value doesn't count, and it may hold a comma
+(C99 6.6p3): `0 && 1 / 0` is a constant, 0, but `1 || x` is none.
 
 **Values.** A value is the 64-bit helper of 161b, `struct u64`, with the arithmetic it lacks today:
 add, subtract, multiply, divide, the remainder, the shifts, the bitwise operators, comparison
@@ -1111,7 +1112,12 @@ can't take a bit-field, nor a `register` variable or a member of one, `&rs.m`; a
 through a pointer, even a `register` one, is in another object. What `=`, `++` and `--` store
 into (171c) must be a modifiable lvalue: not an array, not of incomplete type, not const, and not a
 struct or union with a const member at any depth, held in a member or an array element but not
-pointed to.
+pointed to. Constant expressions (172a) are evaluated where a constant is needed, in `struct u64`,
+each node in its own type with the target's sizes; an operand that is not evaluated, the right one
+of `0 && x`, must still be built of constants but may divide by zero. A case value must be one, and
+two in one switch can't have the same value once converted to the controlling expression's
+promoted type; an error about a value prints it. Enumerators, `sizeof`, `offsetof` and a floating
+constant under a cast are constants whose values come later, and aren't compared yet.
 `check()` runs after `parse()`, so `--dump-ast` and plain `chk` report its errors alike.
 
 A pass over the tree after parsing, with a symbol table (the parser's name table, grown up), a tag
@@ -1131,7 +1137,6 @@ today.
 
 **Statements in context** ("Statement label design")
 
-- two `case`s with the same value (172a, "Constant expression design")
 
 **Declarations**
 
@@ -1166,8 +1171,8 @@ Nothing is evaluated today; every one of these is kept as written.
 
 - an array size must be a positive constant, so `int a[-1];` is an error ("Declarator design");
   C99 lets an array in a block have a size that isn't constant
-- case values, enumerator values and bit-field widths must be constant; designator indexes too,
-  with the initializers
+- enumerator values and bit-field widths must be constant; designator indexes too, with the
+  initializers
 - a global's initializer must be constant, as must each initializer of an aggregate in C89
   ("Initializer design")
 
