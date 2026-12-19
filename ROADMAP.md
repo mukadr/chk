@@ -882,7 +882,8 @@ as is `enum E` before E's enumerators (153d). A tag is complete from the `}` of 
 the pass, walking in order, records as it passes; an object at file scope with no initializer is a
 tentative definition, so its type is looked at again when the file ends (C99 6.9.2). A member
 declared twice in one struct or union is an error (154), where an anonymous struct or union's
-members count as the outer one's, however deep.
+members count as the outer one's, however deep. Two declarations of one name with linkage in one
+scope must have compatible types (155a, see "Type compatibility design").
 `check()` runs after `parse()`, so `--dump-ast` and plain `chk` report its errors alike.
 
 A pass over the tree after parsing, with a symbol table (the parser's name table, grown up), a tag

@@ -76,16 +76,116 @@ static int has_linkage(const struct sema *s, const struct node *n)
     return n->kind == NODE_VAR && (s->file_scope || n->storage.kind == TOK_EXTERN);
 }
 
+static int compatible(struct type *a, struct type *b);
+
+/*
+ * The type of a parameter as the function sees it (C99 6.7.5.3): an array is
+ * a pointer to its element, and a function a pointer to the function.
+ */
+static struct type *adjusted(struct type *t)
+{
+    if (t->kind == TY_ARRAY)
+        return pointer_to(t->base);
+    if (t->kind == TY_FUNC)
+        return pointer_to(t);
+    return t;
+}
+
+/* t without its own qualifiers: a copy, as a type may be shared. What t points to keeps its own. */
+static struct type *unqualified(struct type *t)
+{
+    struct type *u;
+
+    if (t->quals == 0)
+        return t;
+    u = alloc(sizeof(*u));
+    *u = *t;
+    u->quals = 0;
+    return u;
+}
+
+/*
+ * Are a function's parameters, a and b, compatible (C99 6.7.5.3)? NULL is (),
+ * no prototype: against a prototype it is taken as compatible for now. Two
+ * prototypes need as many parameters and the same ..., and each pair, once
+ * adjusted, compatible whatever qualifiers the parameter itself has: int f(int
+ * a[]) and int f(int *const b) agree. (void) is one void parameter, which only
+ * another (void) matches.
+ */
+static int compatible_params(struct node *a, struct node *b)
+{
+    if (a == NULL || b == NULL)
+        return 1;
+    for (; a != NULL && b != NULL; a = a->next, b = b->next) {
+        if (a->kind != b->kind)     /* a parameter against the ellipsis */
+            return 0;
+        if (a->kind == NODE_PARAM && !compatible(unqualified(adjusted(a->type)), unqualified(adjusted(b->type))))
+            return 0;
+    }
+    return a == NULL && b == NULL;
+}
+
+/*
+ * Are types a and b compatible, so that two declarations of one thing may
+ * have them (C99 6.2.7)? Typedef names are resolved already. See ROADMAP.md,
+ * "Type compatibility design".
+ */
+static int compatible(struct type *a, struct type *b)
+{
+    if (a == b)
+        return 1;
+    if (a->quals != b->quals)
+        return 0;
+    /* an enum is int or unsigned int, as its values decide, which aren't known yet: either will do */
+    if ((a->kind == TY_ENUM && (b->kind == TY_INT || b->kind == TY_UINT)) ||
+        (b->kind == TY_ENUM && (a->kind == TY_INT || a->kind == TY_UINT)))
+        return 1;
+    if (a->kind != b->kind)
+        return 0;
+    switch (a->kind) {
+    case TY_PTR:
+    case TY_ARRAY:      /* the sizes aren't compared: they aren't evaluated yet */
+        return compatible(a->base, b->base);
+    case TY_FUNC:
+        return compatible(a->base, b->base) && compatible_params(a->params, b->params);
+    case TY_STRUCT:
+    case TY_UNION:
+    case TY_ENUM:
+        return a->decl == b->decl;
+    default:
+        return 1;       /* a basic type: the same kind is the same type */
+    }
+}
+
+/*
+ * Do declarations a and b, of one name, declare compatible types? A function's
+ * node holds its return type, and its parameters as lhs.
+ */
+static int same_type(struct node *a, struct node *b)
+{
+    if (a->kind != b->kind)     /* a variable and a function */
+        return 0;
+    if (a->kind == NODE_FUNC)
+        return compatible(a->type, b->type) && compatible_params(a->lhs, b->lhs);
+    return compatible(a->type, b->type);
+}
+
 /*
  * C99 6.7: a name with no linkage is declared once in a scope. A name with
- * linkage may be declared again, int x; int x;, as both mean one object; that
- * the types agree is for a later step.
+ * linkage may be declared again, int x; int x;, as both mean one object, but
+ * then the types must be compatible.
  */
 static void check_redeclaration(struct sema *s, struct node *n)
 {
-    if (n->redeclares != NULL && !(has_linkage(s, n) && has_linkage(s, n->redeclares))) {
+    if (n->redeclares == NULL)
+        return;
+    if (!(has_linkage(s, n) && has_linkage(s, n->redeclares))) {
         error_at(n->tok, "'%.*s' is declared twice in one scope: the first is on line %d", n->tok.len, n->tok.start,
             n->redeclares->tok.line);
+    }
+    if (!same_type(n, n->redeclares)) {
+        error_at(n->tok, "'%.*s' is declared again with another type: the first is on line %d", n->tok.len,
+            n->tok.start, n->redeclares->tok.line);
     }
 }
 
