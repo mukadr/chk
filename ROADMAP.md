@@ -820,9 +820,9 @@ test, for assignments, pointer comparisons and calls.
     is an error.
   - **Pointers**, the same qualifiers on the pointer and compatible types pointed to:
     `int *p; const int *p;` is an error.
-  - **Arrays**, compatible elements. Sizes aren't compared yet: they are expressions, which
-    nothing evaluates until "constant expressions", so `int a[3]; int a[4];` passes for now, and
-    `int a[]; int a[3];` always will.
+  - **Arrays**, compatible elements, and two sizes whose values are known the same (172d):
+    `int a[3]; int a[4];` is an error, but `int a[]; int a[3];` isn't, nor a size that is no
+    constant, or whose value comes later, `sizeof (int)`.
   - **Structs, unions and enums**, the same tag: the same node, through the links of "Tag design".
     Two `struct S` in different scopes are two types.
   - **An enum and an integer type**: GCC gives an enum `unsigned int`, or `int` when a value is
@@ -1121,6 +1121,11 @@ is the one given, a constant an int has, or one more than the one before; it is 
 which the dump shows as `enumerator B = 1`, and is the enumerator's value in a constant expression.
 An enum's integer type (172c) is `unsigned int`, or `int` once one of its values is negative, as GCC
 has it: in the promotions, in compatibility, and for a value of the enum's type, `(enum E) -1`.
+An array's size (172d) is an integer, greater than zero if it is a constant, whose value is then
+kept for compatibility. One that is no constant, even only by a comma, is evaluated quietly, so
+`n * (1 / 0)` is no error; it makes the type variably modified, which only a block's identifier
+with no linkage may be, and not a member; a block's `static` object may point to a variable length
+array but not be one.
 `check()` runs after `parse()`, so `--dump-ast` and plain `chk` report its errors alike.
 
 A pass over the tree after parsing, with a symbol table (the parser's name table, grown up), a tag
@@ -1130,9 +1135,6 @@ named in a heading explains why the parser leaves that group. Each was checked t
 today.
 
 **Names and scopes**
-
-- declarations of one name with linkage agree in type (155, 159, see "Type compatibility
-  design"), but array sizes wait for constant expressions: `int a[3]; int a[4];`
 
 **Statements in context** ("Statement label design")
 
@@ -1168,8 +1170,6 @@ today.
 
 Nothing is evaluated today; every one of these is kept as written.
 
-- an array size must be a positive constant, so `int a[-1];` is an error ("Declarator design");
-  C99 lets an array in a block have a size that isn't constant
 - bit-field widths must be constant; designator indexes too, with the initializers
 - a global's initializer must be constant, as must each initializer of an aggregate in C89
   ("Initializer design")

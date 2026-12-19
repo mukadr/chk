@@ -45,6 +45,7 @@ struct sema {
     struct case_value *cases;       /* the values of its cases so far, in a list that grow keeps */
     size_t ncases;
     int unevaluated;    /* above 0 in an operand of a constant that is not evaluated, as in 0 && x */
+    int quiet;          /* above 0 while a value is evaluated only to learn whether it is a constant */
     struct node **labels;           /* the labels of the function so far, in a list that grow keeps */
     size_t nlabels;
     struct node **gotos;            /* its gotos so far, linked to their labels once it has been read */
@@ -219,7 +220,11 @@ static int compatible(struct type *a, struct type *b)
         return 0;
     switch (a->kind) {
     case TY_PTR:
-    case TY_ARRAY:      /* the sizes aren't compared: they aren't evaluated yet */
+        return compatible(a->base, b->base);
+    case TY_ARRAY:      /* two sizes whose values are known must be the same */
+        if (a->size != NULL && b->size != NULL && a->size->value_known && b->size->value_known &&
+            u64_cmp(a->size->value, b->size->value) != 0)
+            return 0;
         return compatible(a->base, b->base);
     case TY_FUNC:
         return compatible(a->base, b->base) && compatible_params(a->params, b->params);
@@ -518,6 +523,8 @@ static void check_expressions(struct sema *s, struct node *list)
         check_expression(s, list);
 }
 
+static void check_array_size(struct sema *s, struct node *size);
+
 /*
  * The expressions inside a type: the size of an array, such as int a[n], and
  * the types of a function's parameters, with any body written in one,
@@ -540,7 +547,7 @@ static void check_type(struct sema *s, struct type *t)
                 t->base->tag.len, t->base->tag.start);
         }
         if (t->kind == TY_ARRAY && t->size != NULL)
-            check_expression(s, t->size);
+            check_array_size(s, t->size);
         if (t->kind == TY_FUNC) {
             for (param = t->params; param != NULL; param = param->next)
                 check_param(s, param);
@@ -1634,7 +1641,7 @@ static struct u64 magnitude(const struct sema *s, struct u64 v, const struct typ
  */
 static void overflow_error(const struct sema *s, const struct node *n, const struct type *t)
 {
-    if (!s->unevaluated)
+    if (!s->unevaluated && !s->quiet)
         error_at(n->tok, "the value of '%.*s' overflows its type, '%s'", n->tok.len, n->tok.start, type_name(t));
 }
 
@@ -1726,7 +1733,7 @@ static struct u64 binary_value(struct sema *s, const struct node *n, struct u64 
 
     if (n->tok.kind == TOK_SHL || n->tok.kind == TOK_SHR) {
         rt = promoted(converted(n->rhs->etype));
-        if (!s->unevaluated &&
+        if (!s->unevaluated && !s->quiet &&
             (is_negative_value(s, b, rt) || u64_cmp(b, u64_from((unsigned long)type_bits(s, t))) >= 0)) {
             error_at(n->tok, "a shift by a count that is negative or not below the width of '%s'", type_name(t));
         }
@@ -1738,7 +1745,7 @@ static struct u64 binary_value(struct sema *s, const struct node *n, struct u64 
         }
         if (!is_signed_type(s, t))
             return converted_value(s, u64_shl(a, count), t);
-        if (is_negative_value(s, a, t) && !s->unevaluated)
+        if (is_negative_value(s, a, t) && !s->unevaluated && !s->quiet)
             error_at(n->tok, "a left shift of a negative value");
         q = u64_shl(a, count);
         return signed_value(s, n, q, 0, u64_cmp(u64_shr(q, count), a) != 0, t);
@@ -1746,7 +1753,7 @@ static struct u64 binary_value(struct sema *s, const struct node *n, struct u64 
     a = converted_value(s, a, t);
     b = converted_value(s, b, t);
     if ((n->tok.kind == TOK_SLASH || n->tok.kind == TOK_PERCENT) && u64_is_zero(b)) {
-        if (!s->unevaluated)
+        if (!s->unevaluated && !s->quiet)
             error_at(n->tok, "division by zero in a constant expression");
         return u64_zero();      /* not evaluated: any value will do */
     }
@@ -2164,6 +2171,100 @@ static void check_enumerators(struct sema *s, struct node *enum_tag, struct node
 }
 
 /*
+ * An array's size (C99 6.7.5.2): an integer, and if it is a constant, one
+ * greater than zero, whose value is kept on the node for compatible. A size
+ * that is no constant makes a variable length array, where a value C would
+ * forbid in a constant, as in n * (1 / 0), is no error: so the size is first
+ * evaluated quietly, to learn whether it is a constant.
+ */
+static void check_array_size(struct sema *s, struct node *size)
+{
+    struct u64 v;
+    enum constness c;
+    char text[22];
+
+    check_expression(s, size);
+    if (size->etype == NULL)
+        return;
+    if (!is_integer(converted(size->etype)))
+        error_at(size->tok, "an array size must be an integer");
+    s->quiet++;
+    c = evaluate(s, size, &v);
+    s->quiet--;
+    if (c != NOT_CONSTANT)
+        c = evaluate(s, size, &v);
+    if (c != CONSTANT)
+        return;
+    if (u64_is_zero(v) || is_negative_value(s, v, converted(size->etype))) {
+        u64_format(v, is_signed_type(s, converted(size->etype)), text);
+        error_at(size->tok, "an array size must be greater than zero, not %s", text);
+    }
+    size->value_known = 1;
+    size->value = v;
+}
+
+/*
+ * Is the array size size, of a type that has been checked, no constant? It
+ * is evaluated quietly: check_array_size has reported its errors already.
+ */
+static int is_variable_size(struct sema *s, const struct node *size)
+{
+    struct u64 v;
+    enum constness c;
+
+    if (size == NULL || size->value_known)
+        return 0;
+    s->quiet++;
+    c = evaluate(s, size, &v);
+    s->quiet--;
+    return c == NOT_CONSTANT;
+}
+
+/*
+ * Is t variably modified (C99 6.7.5p3): an array whose size is no constant,
+ * or [*], or a type derived from one, such as a pointer to it? A function's
+ * parameters don't count, as they are adjusted in their own scope.
+ */
+static int is_variably_modified(struct sema *s, const struct type *t)
+{
+    for (; t != NULL; t = t->base) {
+        if (t->kind == TY_ARRAY && (t->array_star || is_variable_size(s, t->size)))
+            return 1;
+    }
+    return 0;
+}
+
+/* Is t itself a variable length array, an array whose size or whose element's is no constant? */
+static int is_variable_length_array(struct sema *s, const struct type *t)
+{
+    for (; t != NULL && t->kind == TY_ARRAY; t = t->base) {
+        if (t->array_star || is_variable_size(s, t->size))
+            return 1;
+    }
+    return 0;
+}
+
+/*
+ * C99 6.7.5.2: only an identifier of block scope with no linkage may be
+ * variably modified, as in int a[n] or int (*p)[n], and a static object of
+ * block scope can't be a variable length array, though it may point to one.
+ * A member can't be variably modified either (C99 6.7.2.1).
+ */
+static void check_variable_size(struct sema *s, struct node *n)
+{
+    if (!is_variably_modified(s, n->type))
+        return;
+    if (n->kind == NODE_FIELD)
+        error_at(n->tok, "member '%.*s' can't be variably modified", n->tok.len, n->tok.start);
+    if (s->file_scope)
+        error_at(n->tok, "'%.*s' can't be variably modified at file scope", n->tok.len, n->tok.start);
+    if (n->kind != NODE_TYPEDEF && has_linkage(s, n))
+        error_at(n->tok, "'%.*s' has linkage, so it can't be variably modified", n->tok.len, n->tok.start);
+    if (n->storage.kind == TOK_STATIC && is_variable_length_array(s, n->type))
+        error_at(n->tok, "'%.*s' is static, so its size must be a constant", n->tok.len, n->tok.start);
+}
+
+/*
  * A declaration's node: var, func, typedef, or the body of a struct, union or
  * enum. A function's body is a statement, and is checked by check().
  */
@@ -2173,21 +2274,24 @@ static void check_declaration(struct sema *s, struct node *n)
 
     switch (n->kind) {
     case NODE_VAR:
-        check_redeclaration(s, n);
         check_complete(s, n);   /* before check_type, for a message that names n */
-        check_type(s, n->type);
+        check_type(s, n->type); /* before check_redeclaration, which compares its array sizes */
+        check_variable_size(s, n);
+        check_redeclaration(s, n);
         if (n->lhs != NULL)
             check_expression(s, n->lhs);
         break;
     case NODE_FUNC:
-        check_redeclaration(s, n);
         check_type(s, n->type);
         for (item = n->lhs; item != NULL; item = item->next)
             check_param(s, item);
+        check_variable_size(s, n);
+        check_redeclaration(s, n);
         break;
     case NODE_TYPEDEF:
-        check_redeclaration(s, n);
         check_type(s, n->type);
+        check_variable_size(s, n);
+        check_redeclaration(s, n);
         break;
     case NODE_STRUCT:
     case NODE_UNION:
@@ -2201,6 +2305,7 @@ static void check_declaration(struct sema *s, struct node *n)
     case NODE_FIELD:
         check_complete(s, n);
         check_type(s, n->type);
+        check_variable_size(s, n);
         if (n->lhs != NULL)
             check_expression(s, n->lhs);
         break;
