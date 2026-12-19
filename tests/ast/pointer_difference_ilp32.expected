@@ -1,0 +1,9 @@
+unit
+  func void f
+    param char *p
+    param char *q
+    block
+      expr
+        binary - : int
+          ident p -> param 3:14 : char *
+          ident q -> param 3:23 : char *

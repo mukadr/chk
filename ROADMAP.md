@@ -979,12 +979,15 @@ The operators take an operand's value, which `converted()` gives: an array or a 
 a pointer, and an lvalue loses its qualifiers. The arithmetic and bitwise operators (163):
 `* / % + -` and `& ^ |` give their operands' common type, by the usual arithmetic conversions,
 which the target decides (`unsigned int + long` is `long` on `x86_64-linux`, `unsigned long` on
-`i386-linux`); a shift gives its left operand promoted. `+` and `-` with a pointer wait for
-pointer arithmetic. Comparisons and the logical operators (164) give `int`: `<` and its kin
-compare real numbers or pointers to compatible object types, `==` and `!=` numbers, complex ones
-too, or pointers to compatible types, or an object pointer and a `void *`, and `&&` and `||`
-take scalars. `==` or `!=` of a pointer and an integer waits for null pointer constants, and stays
-untyped until then.
+`i386-linux`); a shift gives its left operand promoted. Comparisons and the logical operators (164)
+give `int`: `<` and its kin compare real numbers or pointers to compatible object types, `==` and
+`!=` numbers, complex ones too, or pointers to compatible types, or an object pointer and a
+`void *`, and `&&` and `||` take scalars. `==` or `!=` of a pointer and an integer waits for null
+pointer constants, and stays untyped until then. Pointer arithmetic (165): a pointer and an integer,
+in either order for `+`, give the pointer's type, and `-` of two pointers to compatible types the
+target's `ptrdiff_t`; the pointer must point to an object of known size, so not to `void`, a
+function, or a type not yet complete, which GCC allows for `void` and functions only as an
+extension.
 `check()` runs after `parse()`, so `--dump-ast` and plain `chk` report its errors alike.
 
 A pass over the tree after parsing, with a symbol table (the parser's name table, grown up), a tag

@@ -669,6 +669,49 @@ static int same_target(struct type *a, struct type *b)
 }
 
 /*
+ * Has the pointer t a type of known size to point to, so that an integer can
+ * be added to it (C99 6.5.6)? Not void, which no object has, nor a struct or
+ * union not yet complete, nor an array of unknown size; and not a function,
+ * which is no object. Reports which, at n's operator, if not.
+ */
+static void check_arithmetic_pointer(const struct sema *s, const struct node *n, const struct type *t)
+{
+    const struct type *base = t->base;
+
+    if (base->kind == TY_FUNC)
+        error_at(n->tok, "arithmetic on a pointer to a function");
+    if (base->kind == TY_VOID || !is_complete(s, base) || (base->kind == TY_ARRAY && base->size == NULL))
+        error_at(n->tok, "arithmetic on a pointer to an incomplete type");
+}
+
+/*
+ * The type of + or - with a pointer operand (C99 6.5.6): a pointer and an
+ * integer, in either order for +, give the pointer's type, which points as
+ * far past it as the integer says, in elements; two pointers to compatible
+ * types, whatever their qualifiers, give their distance for -, a ptrdiff_t,
+ * which the target names. The pointers must point to objects of known size.
+ */
+static struct type *pointer_arithmetic_type(struct sema *s, struct node *n, struct type *a, struct type *b)
+{
+    if (a->kind == TY_PTR && is_integer(b)) {
+        check_arithmetic_pointer(s, n, a);
+        return a;
+    }
+    if (n->tok.kind == TOK_PLUS && is_integer(a) && b->kind == TY_PTR) {
+        check_arithmetic_pointer(s, n, b);
+        return b;
+    }
+    if (n->tok.kind == TOK_PLUS)
+        error_at(n->tok, "'+' needs numbers, or a pointer and an integer");
+    if (a->kind != TY_PTR || b->kind != TY_PTR)
+        error_at(n->tok, "'-' needs numbers, a pointer and an integer, or two pointers");
+    if (!same_target(a, b))
+        error_at(n->tok, "'-' subtracts pointers to different types");
+    check_arithmetic_pointer(s, n, a);
+    return type_basic(s->target->ptrdiff_type);
+}
+
+/*
  * The type of the comparison or logical operator n (C99 6.5.8, 6.5.9, 6.5.13,
  * 6.5.14), whose operands a and b have been converted: int, and an error if
  * they are not of types it may compare. < <= > >= compare real numbers, or
@@ -717,7 +760,7 @@ static struct type *comparison_type(struct node *n, struct type *a, struct type 
  * arithmetic operands, %, &, ^ and | integers, and all of them give their
  * operands' common type; << and >> take integers and give the left one
  * promoted, as the right one only counts the bits. + and - take arithmetic
- * operands too, or a pointer, which a later step types. The comparisons and
+ * operands too, or a pointer: see pointer_arithmetic_type. The comparisons and
  * the logical operators are typed by comparison_type.
  */
 static struct type *binary_type(struct sema *s, struct node *n)
@@ -732,7 +775,7 @@ static struct type *binary_type(struct sema *s, struct node *n)
     case TOK_PLUS:
     case TOK_MINUS:
         if (a->kind == TY_PTR || b->kind == TY_PTR)
-            return NULL;
+            return pointer_arithmetic_type(s, n, a, b);
         /* fall through */
     case TOK_STAR:
     case TOK_SLASH:
