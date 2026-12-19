@@ -1,6 +1,8 @@
 #include <stdarg.h>
 #include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
+#include "alloc.h"
 #include "ast.h"
 #include "sema.h"
 
@@ -19,6 +21,8 @@ struct sema {
     int loops;          /* the loops around the statement being checked */
     int switches;       /* the switches around it */
     struct node *default_label;     /* the default of the innermost switch so far, or NULL */
+    struct node **labels;           /* the labels of the function so far, in a list that grow keeps */
+    size_t nlabels;
 };
 
 /* Report an error at token t and stop. */
@@ -203,6 +207,27 @@ static void check_loop_body(struct sema *s, struct node *body)
 }
 
 /*
+ * A label, added to its function's labels. C99 6.8.1: labels have function
+ * scope, so a name may label only one statement in a function, however deep
+ * the two are, and whatever blocks they are in.
+ */
+static void check_label(struct sema *s, struct node *label)
+{
+    size_t i;
+    struct node *first;
+
+    for (i = 0; i < s->nlabels; i++) {
+        first = s->labels[i];
+        if (first->tok.len == label->tok.len && memcmp(first->tok.start, label->tok.start, label->tok.len) == 0)
+            error_at(label->tok, "label '%.*s' is defined twice in one function: the first is on line %d",
+                label->tok.len, label->tok.start, first->tok.line);
+    }
+    if (may_be_full(s->nlabels))
+        s->labels = grow(s->labels, (s->nlabels > 0 ? 2 * s->nlabels : 1) * sizeof(*s->labels));
+    s->labels[s->nlabels++] = label;
+}
+
+/*
  * A statement, and the statements, declarations and expressions inside it.
  * A declaration has no statement inside it, and nor has an expression.
  */
@@ -282,6 +307,7 @@ static void check_statement(struct sema *s, struct node *n)
         check_statement(s, n->lhs);
         break;
     case NODE_LABEL:
+        check_label(s, n);
         check_statement(s, n->lhs);
         break;
     case NODE_BREAK:
@@ -307,11 +333,14 @@ void check(struct node *unit)
     s.loops = 0;
     s.switches = 0;
     s.default_label = NULL;
+    s.labels = NULL;
     for (n = unit->lhs; n != NULL; n = n->next) {
         s.file_scope = 1;
         check_declaration(&s, n);
         s.file_scope = 0;
+        s.nlabels = 0;  /* each function has labels of its own */
         if (n->kind == NODE_FUNC && n->rhs != NULL)
             check_statement(&s, n->rhs);
     }
+    free(s.labels);
 }

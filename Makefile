@@ -14,7 +14,7 @@ parser.o: alloc.h ast.h chk.h parser.h pp.h scanner.h target.h type.h
 ast.o: alloc.h ast.h scanner.h type.h
 type.o: alloc.h type.h
 target.o: chk.h scanner.h target.h type.h
-sema.o: ast.h scanner.h sema.h type.h
+sema.o: alloc.h ast.h scanner.h sema.h type.h
 
 test: chk
 	CC="$(CC)" sh tests/run.sh
