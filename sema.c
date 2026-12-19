@@ -12,6 +12,7 @@
 struct sema {
     int loops;          /* the loops around the statement being checked */
     int switches;       /* the switches around it */
+    struct node *default_label;     /* the default of the innermost switch so far, or NULL */
 };
 
 /* Report an error at token t and stop. */
@@ -47,6 +48,7 @@ static void check_loop_body(struct sema *s, struct node *body)
 static void check_statement(struct sema *s, struct node *n)
 {
     struct node *item;
+    struct node *outer_default;
 
     switch (n->kind) {
     case NODE_BLOCK:
@@ -66,9 +68,13 @@ static void check_statement(struct sema *s, struct node *n)
         check_loop_body(s, n->lhs);
         break;
     case NODE_SWITCH:
+        /* a switch inside it has defaults of its own */
+        outer_default = s->default_label;
+        s->default_label = NULL;
         s->switches++;
         check_statement(s, n->rhs);
         s->switches--;
+        s->default_label = outer_default;
         break;
     case NODE_CASE:
         /* C99 6.8.4.2: a case label is in a switch's body, however deep */
@@ -79,6 +85,10 @@ static void check_statement(struct sema *s, struct node *n)
     case NODE_DEFAULT:
         if (s->switches == 0)
             error_at(n->tok, "'default' outside a switch");
+        /* C99 6.8.4.2: at most one default in a switch */
+        if (s->default_label != NULL)
+            error_at(n->tok, "a second 'default' in one switch: the first is on line %d", s->default_label->tok.line);
+        s->default_label = n;
         check_statement(s, n->lhs);
         break;
     case NODE_LABEL:
@@ -106,6 +116,7 @@ void check(struct node *unit)
 
     s.loops = 0;
     s.switches = 0;
+    s.default_label = NULL;
     for (n = unit->lhs; n != NULL; n = n->next) {
         if (n->kind == NODE_FUNC && n->rhs != NULL)
             check_statement(&s, n->rhs);
