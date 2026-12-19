@@ -730,7 +730,8 @@ outside a loop (step 147), `case` and `default` outside a switch (148a), and two
 one switch (148b). The pass walks the statements of each function body, counting the loops and
 switches around the statement it is at: a switch counts for `break`, not `continue`, and only a
 switch counts for `case`. Each switch keeps its own `default`, which a switch inside it saves
-and gives back.
+and gives back. Each name in an expression is linked to its declaration (149a, see "Name
+design").
 `check()` runs after `parse()`, so `--dump-ast` and plain `chk` report its errors alike.
 
 A pass over the tree after parsing, with a symbol table (the parser's name table, grown up), a tag

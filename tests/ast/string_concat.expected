@@ -5,36 +5,36 @@ unit
     block
       expr
         call
-          ident puts
+          ident puts -> func 2:5
           string "hello"
       expr
         call
-          ident puts
+          ident puts -> func 2:5
           string
             string "hello, "
             string "world"
       expr
         call
-          ident puts
+          ident puts -> func 2:5
           string
             string "a"
             string "b"
             string "c"
       expr
         call
-          ident puts
+          ident puts -> func 2:5
           string
             string "one"
             string "two"
       expr
         call
-          ident puts
+          ident puts -> func 2:5
           string
             string "a"
             string "b"
       expr
         call
-          ident puts
+          ident puts -> func 2:5
           string
             string "\x4"
             string "1"

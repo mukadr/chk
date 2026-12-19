@@ -17,36 +17,36 @@ unit
       expr
         assign =
           dot x
-            ident p
+            ident p -> var 11:18
           number 1
       expr
         assign =
           dot y
             index
               dot a
-                ident l
+                ident l -> var 12:17
               number 0
           dot y
-            ident p
+            ident p -> var 11:18
       expr
         assign =
           dot T
-            ident l
-          ident x
+            ident l -> var 12:17
+          ident x -> var 13:9
       expr
         assign =
-          ident x
+          ident x -> var 13:9
           binary +
             dot x
               call
-                ident origin
+                ident origin -> func 7:14
             unary -
               dot y
-                ident p
+                ident p -> var 11:18
       expr
         postfix ++
           dot x
-            ident p
+            ident p -> var 11:18
       return
         dot x
-          ident p
+          ident p -> var 11:18

@@ -7,40 +7,40 @@ unit
       var char *s
       expr
         assign =
-          ident x
+          ident x -> var 6:9
           cast int
             unary -
               number 1
       expr
         assign =
-          ident x
+          ident x -> var 6:9
           binary -
-            ident x
+            ident x -> var 6:9
             number 1
       expr
         assign =
-          ident s
+          ident s -> var 7:11
           cast char *
             number 0
       expr
         assign =
-          ident x
+          ident x -> var 6:9
           cast int
             cast char
-              ident x
+              ident x -> var 6:9
       expr
         assign =
-          ident x
+          ident x -> var 6:9
           binary *
             cast long
-              ident x
+              ident x -> var 6:9
             number 2
       expr
         assign =
-          ident x
+          ident x -> var 6:9
           cast int
             postfix ++
-              ident x
+              ident x -> var 6:9
       return
         cast int
           unary sizeof

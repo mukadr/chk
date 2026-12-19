@@ -10,9 +10,9 @@ unit
         number 1
       expr
         assign =
-          ident local
+          ident local -> var 9:23
           number 2
       return
         binary +
-          ident local
+          ident local -> var 9:23
           number 1

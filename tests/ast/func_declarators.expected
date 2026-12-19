@@ -26,13 +26,13 @@ unit
       var int (*p)(void)
       expr
         assign =
-          ident p
-          ident fp
+          ident p -> var 19:11
+          ident fp -> var 5:7
       return
         binary +
           call
             unary *
-              ident p
+              ident p -> var 19:11
           call
-            ident local
-            ident z
+            ident local -> func 18:9
+            ident z -> var 18:21

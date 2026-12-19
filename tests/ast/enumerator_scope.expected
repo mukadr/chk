@@ -11,14 +11,14 @@ unit
               type int
         expr
           binary *
-            ident T
-            ident x
+            ident T -> enumerator 9:16
+            ident x -> var 6:9
       block
         var int *y
         expr
           assign =
-            ident y
+            ident y -> var 14:13
             unary &
-              ident x
+              ident x -> var 6:9
       return
-        ident x
+        ident x -> var 6:9

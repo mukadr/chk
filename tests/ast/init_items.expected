@@ -14,15 +14,15 @@ unit
       var int v[3]
         init
           dot x
-            ident p
+            ident p -> var 2:28
           index
-            ident a
+            ident a -> var 3:5
             number 1
           unary sizeof
             index
-              ident a
+              ident a -> var 3:5
               number 0
       return
         index
-          ident v
+          ident v -> var 9:9
           number 0

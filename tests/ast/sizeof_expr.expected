@@ -8,43 +8,43 @@ unit
       var int *p
       expr
         assign =
-          ident x
+          ident x -> var 6:9
           binary +
             unary sizeof
-              ident x
+              ident x -> var 6:9
             number 1
       expr
         assign =
-          ident x
+          ident x -> var 6:9
           binary *
             unary sizeof
-              ident x
+              ident x -> var 6:9
             number 2
       expr
         assign =
-          ident x
+          ident x -> var 6:9
           unary sizeof
             unary *
-              ident p
+              ident p -> var 6:13
       expr
         assign =
-          ident x
+          ident x -> var 6:9
           unary sizeof
             unary -
-              ident x
+              ident x -> var 6:9
       expr
         assign =
-          ident x
+          ident x -> var 6:9
           unary sizeof
             call
-              ident f
+              ident f -> func 2:5
       expr
         assign =
-          ident x
+          ident x -> var 6:9
           unary sizeof
             postfix ++
-              ident x
+              ident x -> var 6:9
       return
         unary sizeof
           unary sizeof
-            ident x
+            ident x -> var 6:9

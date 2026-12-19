@@ -5,27 +5,27 @@ unit
     block
       expr
         call
-          ident puts
+          ident puts -> func 2:5
           string "hello, world\n"
       expr
         call
-          ident puts
+          ident puts -> func 2:5
           string ""
       expr
         call
-          ident puts
+          ident puts -> func 2:5
           string "it's"
       expr
         call
-          ident puts
+          ident puts -> func 2:5
           string "say \"hi\""
       expr
         call
-          ident puts
+          ident puts -> func 2:5
           string "\x41\102\t\\"
       expr
         call
-          ident puts
+          ident puts -> func 2:5
           string "/* not a comment */"
       expr
         string "unused"

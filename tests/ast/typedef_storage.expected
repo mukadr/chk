@@ -16,7 +16,7 @@ unit
       var long l
       expr
         assign =
-          ident t
+          ident t -> var 10:7
           number 1
       return
-        ident t
+        ident t -> var 10:7

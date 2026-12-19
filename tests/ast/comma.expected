@@ -12,67 +12,67 @@ unit
       var int c
       var int x
         binary ,
-          ident a
-          ident b
+          ident a -> var 7:9
+          ident b -> var 8:9
       expr
         binary ,
           binary ,
-            ident a
-            ident b
-          ident c
+            ident a -> var 7:9
+            ident b -> var 8:9
+          ident c -> var 9:9
       expr
         binary ,
           assign =
-            ident a
+            ident a -> var 7:9
             number 1
           assign =
-            ident b
+            ident b -> var 8:9
             number 2
       expr
         call
-          ident f
-          ident a
-          ident b
+          ident f -> func 2:5
+          ident a -> var 7:9
+          ident b -> var 8:9
       expr
         call
-          ident g
+          ident g -> func 3:5
           binary ,
-            ident a
-            ident b
+            ident a -> var 7:9
+            ident b -> var 8:9
       expr
         cond
-          ident a
+          ident a -> var 7:9
           binary ,
-            ident b
-            ident c
-          ident x
+            ident b -> var 8:9
+            ident c -> var 9:9
+          ident x -> var 10:9
       for
         expr
           binary ,
             assign =
-              ident a
+              ident a -> var 7:9
               number 0
             assign =
-              ident b
+              ident b -> var 8:9
               number 10
         expr
           binary <
-            ident a
-            ident b
+            ident a -> var 7:9
+            ident b -> var 8:9
         expr
           binary ,
             assign =
-              ident a
+              ident a -> var 7:9
               binary +
-                ident a
+                ident a -> var 7:9
                 number 1
             assign =
-              ident b
+              ident b -> var 8:9
               binary -
-                ident b
+                ident b -> var 8:9
                 number 1
         empty
       return
         binary ,
-          ident a
-          ident b
+          ident a -> var 7:9
+          ident b -> var 8:9

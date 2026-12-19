@@ -52,7 +52,8 @@
  *             decl node (C99); rhs: the body
  *     decl    lhs: the nodes of a declaration in a for header, as a block lists them
  *
- *     ident   tok: the name
+ *     ident   tok: the name; decl: the var, func, param or enumerator node that declares it, the
+ *             innermost one in scope where it is used, or NULL if none is
  *     number  tok: the number, as written
  *     char    tok: the character constant, as written, quotes included
  *     string  tok: the string literal, as written, quotes included;
@@ -136,6 +137,7 @@ struct node {
     struct node *rhs;
     struct node *els;
     struct node *next;  /* next node in the same list */
+    struct node *decl;  /* ident: the node that declares the name, or NULL */
 };
 
 struct node *new_node(enum node_kind kind);

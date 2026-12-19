@@ -5,13 +5,13 @@ unit
       var int x
       var int n
       switch
-        ident x
+        ident x -> var 4:9
         block
           case
             number 0
             expr
               assign =
-                ident n
+                ident n -> var 5:9
                 number 1
           break
           case
@@ -20,7 +20,7 @@ unit
               number 2
               expr
                 assign =
-                  ident n
+                  ident n -> var 5:9
                   number 2
           break
           case
@@ -31,32 +31,32 @@ unit
                 number 3
             case
               cond
-                ident x
+                ident x -> var 4:9
                 number 8
                 number 9
               expr
                 assign =
-                  ident n
+                  ident n -> var 5:9
                   number 3
           default
             expr
               assign =
-                ident n
+                ident n -> var 5:9
                 number 4
       switch
-        ident x
+        ident x -> var 4:9
         default
           empty
       switch
-        ident x
+        ident x -> var 4:9
         block
           expr
             assign =
-              ident n
+              ident n -> var 5:9
               number 0
           default
             case
               char 'a'
               empty
       return
-        ident n
+        ident n -> var 5:9

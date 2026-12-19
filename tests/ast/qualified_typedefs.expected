@@ -19,7 +19,7 @@ unit
       var const int x
       return
         binary +
-          ident x
+          ident x -> var 19:13
           unary *
             cast int *const
               number 0

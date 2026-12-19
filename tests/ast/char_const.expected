@@ -5,67 +5,67 @@ unit
       var char c
       expr
         assign =
-          ident c
+          ident c -> var 4:10
           char 'a'
       expr
         assign =
-          ident c
+          ident c -> var 4:10
           char ' '
       expr
         assign =
-          ident c
+          ident c -> var 4:10
           char '"'
       expr
         assign =
-          ident c
+          ident c -> var 4:10
           char '\n'
       expr
         assign =
-          ident c
+          ident c -> var 4:10
           char '\t'
       expr
         assign =
-          ident c
+          ident c -> var 4:10
           char '\v'
       expr
         assign =
-          ident c
+          ident c -> var 4:10
           char '\b'
       expr
         assign =
-          ident c
+          ident c -> var 4:10
           char '\r'
       expr
         assign =
-          ident c
+          ident c -> var 4:10
           char '\f'
       expr
         assign =
-          ident c
+          ident c -> var 4:10
           char '\a'
       expr
         assign =
-          ident c
+          ident c -> var 4:10
           char '\\'
       expr
         assign =
-          ident c
+          ident c -> var 4:10
           char '\''
       expr
         assign =
-          ident c
+          ident c -> var 4:10
           char '\"'
       expr
         assign =
-          ident c
+          ident c -> var 4:10
           char '\?'
       expr
         assign =
-          ident c
+          ident c -> var 4:10
           char 'ab'
       return
         binary ==
-          ident c
+          ident c -> var 4:10
           binary +
             char 'z'
             number 1

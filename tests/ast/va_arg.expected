@@ -7,15 +7,15 @@ unit
       var __builtin_va_list ap
       var int total
         va_arg int
-          ident ap
+          ident ap -> var 5:13
       var double d
         binary *
           va_arg double
-            ident ap
+            ident ap -> var 5:13
           number 2
       var char *s
         va_arg const char *
-          ident ap
+          ident ap -> var 5:13
       var int a[sizeof (__builtin_va_arg(ap, long))]
       return
-        ident total
+        ident total -> var 6:9

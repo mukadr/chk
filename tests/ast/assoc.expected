@@ -10,36 +10,36 @@ unit
       expr
         binary -
           binary -
-            ident a
-            ident b
-          ident c
+            ident a -> var 6:9
+            ident b -> var 7:9
+          ident c -> var 8:9
       expr
         binary *
           binary /
-            ident a
-            ident b
-          ident c
+            ident a -> var 6:9
+            ident b -> var 7:9
+          ident c -> var 8:9
       expr
         binary <
           binary <
-            ident a
-            ident b
-          ident c
+            ident a -> var 6:9
+            ident b -> var 7:9
+          ident c -> var 8:9
       expr
         assign =
-          ident a
+          ident a -> var 6:9
           assign =
-            ident b
-            ident c
+            ident b -> var 7:9
+            ident c -> var 8:9
       expr
         unary -
           unary !
-            ident a
+            ident a -> var 6:9
       expr
         call
           call
-            ident f
-            ident a
-          ident b
+            ident f -> func 2:5
+            ident a -> var 6:9
+          ident b -> var 7:9
       return
         number 0

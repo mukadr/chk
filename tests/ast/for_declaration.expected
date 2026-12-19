@@ -11,15 +11,15 @@ unit
             number 0
         expr
           binary <
-            ident i
+            ident i -> var 8:14
             number 3
         expr
           postfix ++
-            ident i
+            ident i -> var 8:14
         expr
           assign +=
-            ident sum
-            ident i
+            ident sum -> var 6:9
+            ident i -> var 8:14
       for
         decl
           var int i
@@ -28,14 +28,14 @@ unit
             number 10
         expr
           binary <
-            ident i
-            ident j
+            ident i -> var 10:14
+            ident j -> var 10:21
         expr
           binary ,
             postfix ++
-              ident i
+              ident i -> var 10:14
             postfix --
-              ident j
+              ident j -> var 10:21
         empty
       for
         decl
@@ -50,36 +50,36 @@ unit
             number 0
         expr
           binary <
-            ident T
+            ident T -> var 14:12
             number 3
         expr
           postfix ++
-            ident T
+            ident T -> var 14:12
         expr
           assign =
-            ident sum
+            ident sum -> var 6:9
             binary *
-              ident sum
-              ident T
+              ident sum -> var 6:9
+              ident T -> var 14:12
       var int x
-        ident sum
+        ident sum -> var 6:9
       for
         decl
           var int k
             number 0
         expr
           binary <
-            ident k
+            ident k -> var 17:14
             number 2
         expr
           postfix ++
-            ident k
+            ident k -> var 17:14
         block
           var int k2
-            ident k
+            ident k -> var 17:14
           expr
             assign +=
-              ident sum
-              ident k2
+              ident sum -> var 6:9
+              ident k2 -> var 18:13
       return
-        ident x
+        ident x -> var 16:7

@@ -5,7 +5,7 @@ unit
     number 1
   var static int *ph
     unary &
-      ident hidden
+      ident hidden -> var 5:12
   var static int late
   var static const char *name
   var static int t
@@ -20,7 +20,7 @@ unit
     param void
     block
       return
-        ident hidden
+        ident hidden -> var 5:12
   func int main
     param void
     block
@@ -31,14 +31,14 @@ unit
       var extern int count
       expr
         assign =
-          ident r
-          ident a
+          ident r -> var 22:18
+          ident a -> var 21:14
       return
         binary +
           binary +
             binary +
-              ident r
-              ident calls
-            ident count
+              ident r -> var 22:18
+              ident calls -> var 23:16
+            ident count -> var 24:16
           call
-            ident helper
+            ident helper -> func 14:12

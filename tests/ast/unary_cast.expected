@@ -6,33 +6,33 @@ unit
       var char *p
       expr
         assign =
-          ident x
+          ident x -> var 4:9
           unary -
             cast int
-              ident x
+              ident x -> var 4:9
       expr
         assign =
-          ident x
+          ident x -> var 4:9
           unary !
             cast char
-              ident x
+              ident x -> var 4:9
       expr
         assign =
-          ident x
+          ident x -> var 4:9
           binary *
             unary ~
               cast long
-                ident x
+                ident x -> var 4:9
             number 2
       expr
         assign =
-          ident x
+          ident x -> var 4:9
           unary *
             cast int *
-              ident p
+              ident p -> var 5:11
       return
         unary +
           cast int
             unary -
               cast char
-                ident x
+                ident x -> var 4:9

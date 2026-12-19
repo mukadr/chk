@@ -5,27 +5,27 @@ unit
       var double d
       expr
         assign =
-          ident d
+          ident d -> var 4:12
           number 1.5
       expr
         assign =
-          ident d
+          ident d -> var 4:12
           number 1.
       expr
         assign =
-          ident d
+          ident d -> var 4:12
           number .5
       expr
         assign =
-          ident d
+          ident d -> var 4:12
           number 08.5
       expr
         assign =
-          ident d
+          ident d -> var 4:12
           number 0.
       expr
         assign =
-          ident d
+          ident d -> var 4:12
           binary -
             binary *
               number 3.14159
@@ -33,9 +33,9 @@ unit
             number .5
       expr
         assign =
-          ident d
+          ident d -> var 4:12
           binary +
-            ident d
+            ident d -> var 4:12
             number .5
       return
         unary sizeof

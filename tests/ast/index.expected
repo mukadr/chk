@@ -11,58 +11,58 @@ unit
       expr
         assign =
           index
-            ident a
+            ident a -> var 2:5
             number 0
           number 1
       expr
         assign =
           index
             index
-              ident m
+              ident m -> var 2:12
               number 1
             number 2
           index
-            ident a
+            ident a -> var 2:5
             binary +
-              ident i
+              ident i -> var 7:9
               number 1
       expr
         postfix ++
           index
-            ident p
-            ident i
+            ident p -> var 2:22
+            ident i -> var 7:9
       expr
         assign =
-          ident i
+          ident i -> var 7:9
           binary +
             unary *
-              ident a
+              ident a -> var 2:5
             unary -
               index
-                ident a
+                ident a -> var 2:5
                 number 0
       expr
         assign =
-          ident i
+          ident i -> var 7:9
           index
             call
-              ident f
+              ident f -> func 3:5
             index
-              ident a
+              ident a -> var 2:5
               number 1
       expr
         assign =
-          ident i
+          ident i -> var 7:9
           index
-            ident a
+            ident a -> var 2:5
             binary ,
-              ident i
+              ident i -> var 7:9
               number 0
       return
         binary !=
           unary &
             index
-              ident a
+              ident a -> var 2:5
               number 1
-          ident p
+          ident p -> var 2:22
   var int b[sizeof (a[0])]

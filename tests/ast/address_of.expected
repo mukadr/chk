@@ -9,48 +9,48 @@ unit
       var int **pp
       expr
         assign =
-          ident p
+          ident p -> var 7:10
           unary &
-            ident x
+            ident x -> var 6:9
       expr
         assign =
-          ident pp
+          ident pp -> var 8:11
           unary &
-            ident p
+            ident p -> var 7:10
       expr
         assign =
-          ident p
+          ident p -> var 7:10
           unary &
-            ident x
+            ident x -> var 6:9
       expr
         assign =
           unary *
             unary &
-              ident x
+              ident x -> var 6:9
           number 1
       expr
         assign =
-          ident p
+          ident p -> var 7:10
           unary &
             unary *
-              ident p
+              ident p -> var 7:10
       expr
         call
-          ident f
+          ident f -> func 2:5
           unary &
-            ident x
+            ident x -> var 6:9
       expr
         assign =
-          ident x
+          ident x -> var 6:9
           binary &
-            ident x
+            ident x -> var 6:9
             unary &
-              ident x
+              ident x -> var 6:9
       expr
         assign =
-          ident x
+          ident x -> var 6:9
           binary &&
-            ident x
-            ident x
+            ident x -> var 6:9
+            ident x -> var 6:9
       return
         number 0

@@ -6,31 +6,31 @@ unit
       var long double ld
       expr
         assign =
-          ident f
+          ident f -> var 4:11
           number 1.5f
       expr
         assign =
-          ident f
+          ident f -> var 4:11
           number 1.F
       expr
         assign =
-          ident f
+          ident f -> var 4:11
           number 1e5f
       expr
         assign =
-          ident ld
+          ident ld -> var 5:17
           number 2e3L
       expr
         assign =
-          ident ld
+          ident ld -> var 5:17
           number .5l
       expr
         assign =
-          ident f
+          ident f -> var 4:11
           number 0x1f
       expr
         assign =
-          ident ld
+          ident ld -> var 5:17
           number 10L
       return
         number 0

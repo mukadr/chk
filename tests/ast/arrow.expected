@@ -12,49 +12,49 @@ unit
       var int x
       expr
         assign =
-          ident p
+          ident p -> var 11:21
           unary &
-            ident n
+            ident n -> var 11:17
       expr
         assign =
           arrow value
-            ident p
+            ident p -> var 11:21
           number 1
       expr
         assign =
           arrow next
             arrow next
-              ident p
+              ident p -> var 11:21
           dot next
             unary *
-              ident p
+              ident p -> var 11:21
       expr
         assign =
           arrow value
             call
-              ident head
+              ident head -> func 7:14
           number 2
       expr
         assign =
-          ident x
+          ident x -> var 12:9
           unary -
             arrow value
-              ident p
+              ident p -> var 11:21
       while
         binary >
           postfix --
-            ident x
+            ident x -> var 12:9
           number 0
         expr
           assign -=
-            ident x
+            ident x -> var 12:9
             number 1
       return
         binary +
           dot value
             index
-              ident p
+              ident p -> var 11:21
               number 0
           arrow value
             unary &
-              ident n
+              ident n -> var 11:17

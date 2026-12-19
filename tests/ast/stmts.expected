@@ -13,19 +13,19 @@ unit
         empty
       expr
         assign =
-          ident x
+          ident x -> var 6:9
           call
-            ident f
-            ident y
+            ident f -> func 2:5
+            ident y -> var 7:9
             number 2
       expr
         call
-          ident f
+          ident f -> func 2:5
           number 1
           number 2
       empty
       return
-        ident x
+        ident x -> var 6:9
   func void g
     param void
     block

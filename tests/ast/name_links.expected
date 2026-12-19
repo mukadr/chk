@@ -1,0 +1,57 @@
+unit
+  var int x
+  enum
+    enumerator B
+      number 2
+  func int f
+    param int n
+    param int a[]
+    block
+      var void *self
+        unary &
+          ident self -> var 7:11
+      enum
+        enumerator B
+          binary +
+            ident B -> enumerator 3:8
+            number 1
+      var int i
+      expr
+        assign =
+          ident x -> var 2:5
+          ident n -> param 5:11
+      block
+        var int x
+          ident B -> enumerator 8:12
+        expr
+          assign =
+            index
+              ident a -> param 5:18
+              number 0
+            ident x -> var 13:13
+      for
+        decl
+          var int i
+            number 0
+        expr
+          binary <
+            ident i -> var 16:14
+            number 1
+        expr
+          postfix ++
+            ident i -> var 16:14
+        expr
+          assign =
+            ident x -> var 2:5
+            ident i -> var 16:14
+      expr
+        assign =
+          index
+            ident a -> param 5:18
+            number 1
+          ident i -> var 9:9
+      return
+        call
+          ident f -> func 5:5
+          ident x -> var 2:5
+          ident a -> param 5:18

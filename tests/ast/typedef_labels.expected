@@ -11,7 +11,7 @@ unit
         label U
           expr
             assign =
-              ident x
+              ident x -> var 10:11
               number 1
       return
         number 0

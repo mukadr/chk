@@ -13,17 +13,17 @@ unit
     block
       expr
         assign =
-          ident e
+          ident e -> var 6:20
           number 1ULL
       expr
         assign =
-          ident a
+          ident a -> var 2:11
           binary +
             number 1LL
             number 2ll
       expr
         assign =
-          ident e
+          ident e -> var 6:20
           binary +
             binary +
               number 3uLL
@@ -31,7 +31,7 @@ unit
             number 5LLU
       expr
         assign =
-          ident e
+          ident e -> var 6:20
           binary +
             number 0xffULL
             number 017LL

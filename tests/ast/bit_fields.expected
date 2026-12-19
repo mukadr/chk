@@ -23,8 +23,8 @@ unit
       expr
         assign =
           dot mode
-            ident f
+            ident f -> var 13:18
           number 5
       return
         dot ready
-          ident f
+          ident f -> var 13:18

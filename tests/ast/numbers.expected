@@ -5,27 +5,27 @@ unit
       var int x
       expr
         assign =
-          ident x
+          ident x -> var 4:9
           number 0x1F
       expr
         assign =
-          ident x
+          ident x -> var 4:9
           number 0XabC
       expr
         assign =
-          ident x
+          ident x -> var 4:9
           number 017
       expr
         assign =
-          ident x
+          ident x -> var 4:9
           number 0
       expr
         assign =
-          ident x
+          ident x -> var 4:9
           number 00
       expr
         assign =
-          ident x
+          ident x -> var 4:9
           number 1234
       return
         binary +

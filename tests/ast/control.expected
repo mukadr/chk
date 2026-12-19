@@ -5,68 +5,68 @@ unit
       var int i
       var int n
       if
-        ident i
+        ident i -> var 4:9
         expr
           assign =
-            ident n
+            ident n -> var 5:9
             number 1
       if
         binary <
-          ident i
+          ident i -> var 4:9
           number 2
         expr
           assign =
-            ident n
+            ident n -> var 5:9
             number 2
         expr
           assign =
-            ident n
+            ident n -> var 5:9
             number 3
       while
         binary <
-          ident i
+          ident i -> var 4:9
           number 10
         expr
           assign =
-            ident i
+            ident i -> var 4:9
             binary +
-              ident i
+              ident i -> var 4:9
               number 1
       do
         block
           expr
             assign =
-              ident i
+              ident i -> var 4:9
               binary -
-                ident i
+                ident i -> var 4:9
                 number 1
-        ident i
+        ident i -> var 4:9
       for
         expr
           assign =
-            ident i
+            ident i -> var 4:9
             number 0
         expr
           binary <
-            ident i
+            ident i -> var 4:9
             number 10
         expr
           assign =
-            ident i
+            ident i -> var 4:9
             binary +
-              ident i
+              ident i -> var 4:9
               number 1
         block
           if
             binary ==
-              ident i
+              ident i -> var 4:9
               number 5
             break
           continue
       for
         expr
           assign =
-            ident i
+            ident i -> var 4:9
             number 0
         empty
         empty
@@ -74,8 +74,8 @@ unit
       for
         empty
         expr
-          ident i
+          ident i -> var 4:9
         empty
         empty
       return
-        ident n
+        ident n -> var 5:9

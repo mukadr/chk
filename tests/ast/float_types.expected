@@ -16,10 +16,10 @@ unit
       var float x
       expr
         assign =
-          ident x
+          ident x -> var 14:11
           cast float
             unary sizeof
               type long double
       return
         cast int
-          ident x
+          ident x -> var 14:11

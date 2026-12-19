@@ -19,7 +19,7 @@ unit
     block
       expr
         assign +=
-          ident n
+          ident n -> var 8:5
           number 1
       return
-        ident n
+        ident n -> var 8:5

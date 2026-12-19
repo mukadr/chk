@@ -6,8 +6,8 @@ unit
     block
       return
         binary *
-          ident x
-          ident x
+          ident x -> param 3:30
+          ident x -> param 3:30
   func static inline int cube
     param int x
   func extern inline long f
@@ -20,5 +20,5 @@ unit
         param void
       return
         call
-          ident square
+          ident square -> func 3:19
           number 2

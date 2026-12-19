@@ -446,8 +446,9 @@ static int keeps_keyword(const struct node *n)
 }
 
 /*
- * Print one node per line: its kind, then its type and name if it has them.
- * Its children follow, indented by 2 more spaces than itself.
+ * Print one node per line: its kind, then its type and name if it has them,
+ * and for a name, the kind of node that declares it and where. Its children
+ * follow, indented by 2 more spaces than itself.
  */
 static void dump_node(const struct node *n, int depth)
 {
@@ -462,6 +463,8 @@ static void dump_node(const struct node *n, int depth)
     } else if (n->tok.len > 0 && !keeps_keyword(n)) {
         printf(" %.*s", n->tok.len, n->tok.start);
     }
+    if (n->decl != NULL)
+        printf(" -> %s %d:%d", node_name(n->decl->kind), n->decl->tok.line, n->decl->tok.col);
     printf("\n");
     dump_list(n->lhs, depth + 1);
     dump_list(n->rhs, depth + 1);

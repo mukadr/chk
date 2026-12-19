@@ -76,11 +76,11 @@ unit
           designation
             designator x
             dot y
-              ident p
+              ident p -> var 5:14
           designation
             designator y
             unary -
               number 1
       return
         dot x
-          ident q
+          ident q -> var 18:18

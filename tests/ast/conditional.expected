@@ -10,50 +10,50 @@ unit
       var int x
       expr
         cond
-          ident a
-          ident b
-          ident c
+          ident a -> var 4:9
+          ident b -> var 5:9
+          ident c -> var 6:9
       expr
         cond
-          ident a
-          ident b
+          ident a -> var 4:9
+          ident b -> var 5:9
           cond
-            ident c
-            ident d
-            ident e
+            ident c -> var 6:9
+            ident d -> var 7:9
+            ident e -> var 8:9
       expr
         cond
-          ident a
+          ident a -> var 4:9
           cond
-            ident b
-            ident c
-            ident d
-          ident e
+            ident b -> var 5:9
+            ident c -> var 6:9
+            ident d -> var 7:9
+          ident e -> var 8:9
       expr
         cond
           binary ||
-            ident a
-            ident b
-          ident c
-          ident d
+            ident a -> var 4:9
+            ident b -> var 5:9
+          ident c -> var 6:9
+          ident d -> var 7:9
       expr
         assign =
-          ident x
+          ident x -> var 9:9
           cond
-            ident a
-            ident b
-            ident c
+            ident a -> var 4:9
+            ident b -> var 5:9
+            ident c -> var 6:9
       expr
         cond
-          ident a
+          ident a -> var 4:9
           assign =
-            ident x
+            ident x -> var 9:9
             number 1
-          ident c
+          ident c -> var 6:9
       return
         cond
           binary <
-            ident a
-            ident b
-          ident a
-          ident b
+            ident a -> var 4:9
+            ident b -> var 5:9
+          ident a -> var 4:9
+          ident b -> var 5:9

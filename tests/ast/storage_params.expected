@@ -11,9 +11,9 @@ unit
     block
       return
         binary +
-          ident n
+          ident n -> param 5:22
           index
-            ident s
+            ident s -> param 5:46
             number 0
   func int main
     param void
@@ -21,7 +21,7 @@ unit
       return
         binary +
           call
-            ident sum
+            ident sum -> func 5:5
             number 1
             string "a"
           cast int

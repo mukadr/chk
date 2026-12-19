@@ -29,6 +29,6 @@ unit
             unary sizeof
               type union U *
             unary sizeof
-              ident v
+              ident v -> var 23:17
           unary sizeof
-            ident b
+            ident b -> var 24:10

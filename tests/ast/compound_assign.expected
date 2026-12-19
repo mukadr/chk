@@ -7,65 +7,65 @@ unit
       var int c
       expr
         assign +=
-          ident a
+          ident a -> var 4:9
           number 1
       expr
         assign -=
-          ident a
+          ident a -> var 4:9
           number 1
       expr
         assign *=
-          ident a
+          ident a -> var 4:9
           number 2
       expr
         assign /=
-          ident a
+          ident a -> var 4:9
           number 2
       expr
         assign %=
-          ident a
+          ident a -> var 4:9
           number 3
       expr
         assign &=
-          ident a
-          ident b
+          ident a -> var 4:9
+          ident b -> var 5:9
       expr
         assign ^=
-          ident a
-          ident b
+          ident a -> var 4:9
+          ident b -> var 5:9
       expr
         assign |=
-          ident a
-          ident b
+          ident a -> var 4:9
+          ident b -> var 5:9
       expr
         assign <<=
-          ident a
+          ident a -> var 4:9
           number 1
       expr
         assign >>=
-          ident a
+          ident a -> var 4:9
           number 1
       expr
         assign +=
-          ident a
+          ident a -> var 4:9
           assign -=
-            ident b
-            ident c
+            ident b -> var 5:9
+            ident c -> var 6:9
       expr
         assign *=
-          ident a
+          ident a -> var 4:9
           binary +
-            ident b
-            ident c
+            ident b -> var 5:9
+            ident c -> var 6:9
       expr
         assign =
-          ident a
+          ident a -> var 4:9
           unary -
-            ident b
+            ident b -> var 5:9
       expr
         assign -=
-          ident a
+          ident a -> var 4:9
           unary -
-            ident b
+            ident b -> var 5:9
       return
-        ident a
+        ident a -> var 4:9

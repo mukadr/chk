@@ -8,51 +8,51 @@ unit
       expr
         assign =
           unary *
-            ident p
+            ident p -> var 5:10
           number 1
       expr
         assign =
-          ident x
+          ident x -> var 4:9
           unary *
-            ident p
+            ident p -> var 5:10
       expr
         assign =
           unary *
             unary *
-              ident pp
+              ident pp -> var 6:11
           number 2
       expr
         unary *
           postfix ++
-            ident p
+            ident p -> var 5:10
       expr
         postfix ++
           unary *
-            ident p
+            ident p -> var 5:10
       expr
         unary ++
           unary *
-            ident p
+            ident p -> var 5:10
       expr
         assign +=
           unary *
-            ident p
+            ident p -> var 5:10
           number 1
       expr
         assign =
-          ident x
+          ident x -> var 4:9
           binary *
             unary *
-              ident p
+              ident p -> var 5:10
             unary *
-              ident p
+              ident p -> var 5:10
       expr
         assign =
-          ident x
+          ident x -> var 4:9
           binary *
             number 2
             unary *
-              ident p
+              ident p -> var 5:10
       return
         unary *
-          ident p
+          ident p -> var 5:10

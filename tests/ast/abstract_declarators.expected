@@ -8,27 +8,27 @@ unit
       var int x
       expr
         assign =
-          ident x
+          ident x -> var 8:9
           unary sizeof
             type int [3]
       expr
         assign =
-          ident x
+          ident x -> var 8:9
           unary sizeof
             type int *[3]
       expr
         assign =
-          ident x
+          ident x -> var 8:9
           unary sizeof
             type int (*)[3]
       expr
         assign =
-          ident fp
+          ident fp -> var 3:7
           cast int (*)(void)
             number 0
       expr
         assign =
-          ident x
+          ident x -> var 8:9
           binary +
             unary sizeof
               type char *(*)[2]
@@ -36,17 +36,17 @@ unit
               type int (*)()
       expr
         assign =
-          ident x
+          ident x -> var 8:9
           unary sizeof
             type int (int)
       expr
         assign =
-          ident x
+          ident x -> var 8:9
           unary sizeof
             type int ()
       return
         cast int
           cast char *(*)[2]
             unary &
-              ident names
+              ident names -> var 4:7
   var int a[sizeof (int (*)(char, int *))]

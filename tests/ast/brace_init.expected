@@ -51,22 +51,22 @@ unit
       var int v[3]
         init
           binary +
-            ident x
+            ident x -> var 14:9
             number 1
           unary sizeof
-            ident x
+            ident x -> var 14:9
           binary ,
-            ident x
+            ident x -> var 14:9
             number 2
       var struct Point p
         init
-          ident x
+          ident x -> var 14:9
           unary -
-            ident x
+            ident x -> var 14:9
       return
         binary +
           index
-            ident v
+            ident v -> var 15:9
             number 0
           dot y
-            ident p
+            ident p -> var 16:18

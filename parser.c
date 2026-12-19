@@ -10,7 +10,8 @@
 /*
  * A declared name. The parser needs these to tell a typedef name from any
  * other name, and records the others too because they can hide a typedef
- * name: in a block with int T; the T is no longer a type.
+ * name: in a block with int T; the T is no longer a type. Each knows the node
+ * that declared it, which a name used in an expression is linked to.
  *
  * Every identifier the parser reads is looked up, and the system headers
  * declare thousands of names, so the symbols are spread over SYMBOL_BUCKETS
@@ -27,6 +28,7 @@ struct symbol {
     struct token name;
     int is_typedef;
     struct type *type;      /* the type the typedef name stands for */
+    struct node *decl;      /* the node that declared it, or NULL for a built-in typedef name */
     struct symbol *next;    /* the symbol declared before it */
     struct symbol *shadowed;    /* the next symbol in the same bucket, older */
 };
@@ -124,8 +126,11 @@ static struct symbol **symbol_bucket(struct parser *p, struct token t)
     return &p->buckets[token_hash(t) & (SYMBOL_BUCKETS - 1)];
 }
 
-/* Record a name, in the current scope: a typedef name for type, or another name. */
-static void add_symbol(struct parser *p, struct token name, int is_typedef, struct type *type)
+/*
+ * Record a name, in the current scope: a typedef name for type, or another
+ * name. decl is the node that declares it.
+ */
+static void add_symbol(struct parser *p, struct token name, int is_typedef, struct type *type, struct node *decl)
 {
     struct symbol *sym;
     struct symbol **bucket;
@@ -134,6 +139,7 @@ static void add_symbol(struct parser *p, struct token name, int is_typedef, stru
     sym->name = name;
     sym->is_typedef = is_typedef;
     sym->type = type;
+    sym->decl = decl;
     bucket = symbol_bucket(p, name);
     sym->shadowed = *bucket;
     *bucket = sym;
@@ -157,9 +163,9 @@ static void end_scope(struct parser *p, struct symbol *outer)
 }
 
 /* Record the name a node declares, in the current scope. */
-static void declare(struct parser *p, const struct node *n)
+static void declare(struct parser *p, struct node *n)
 {
-    add_symbol(p, n->tok, n->kind == NODE_TYPEDEF, n->type);
+    add_symbol(p, n->tok, n->kind == NODE_TYPEDEF, n->type, n);
 }
 
 /*
@@ -177,7 +183,19 @@ static void predeclare(struct parser *p)
     name.start = "__builtin_va_list";
     name.len = (int)strlen(name.start);
     name.file = "<built-in>";
-    add_symbol(p, name, 1, type_basic(TY_VA_LIST));
+    add_symbol(p, name, 1, type_basic(TY_VA_LIST), NULL);
+}
+
+/* The innermost declaration of the name t in scope, or NULL if there is none. */
+static struct symbol *lookup(struct parser *p, struct token t)
+{
+    struct symbol *sym;
+
+    for (sym = *symbol_bucket(p, t); sym != NULL; sym = sym->shadowed) {
+        if (sym->name.len == t.len && memcmp(sym->name.start, t.start, t.len) == 0)
+            return sym;
+    }
+    return NULL;
 }
 
 /*
@@ -190,11 +208,8 @@ static struct type *typedef_type(struct parser *p)
 
     if (p->tok.kind != TOK_IDENT)
         return NULL;
-    for (sym = *symbol_bucket(p, p->tok); sym != NULL; sym = sym->shadowed) {
-        if (sym->name.len == p->tok.len && memcmp(sym->name.start, p->tok.start, p->tok.len) == 0)
-            return sym->is_typedef ? sym->type : NULL;
-    }
-    return NULL;
+    sym = lookup(p, p->tok);
+    return sym != NULL && sym->is_typedef ? sym->type : NULL;
 }
 
 /*
@@ -1074,9 +1089,15 @@ static struct node *parse_member_designator(struct parser *p)
 static struct node *parse_primary_expression(struct parser *p)
 {
     struct node *n;
+    struct symbol *sym;
 
-    if (accept(p, TOK_IDENT))
-        return new_leaf(NODE_IDENT, p->prev);
+    if (accept(p, TOK_IDENT)) {
+        n = new_leaf(NODE_IDENT, p->prev);
+        sym = lookup(p, p->prev);
+        if (sym != NULL)
+            n->decl = sym->decl;    /* an undeclared name is for the semantic phase */
+        return n;
+    }
     if (accept(p, TOK_NUMBER) || accept(p, TOK_FLOATCONST))
         return new_leaf(NODE_NUMBER, p->prev);
     if (accept(p, TOK_CHARCONST))
