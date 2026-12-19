@@ -463,7 +463,9 @@ static void dump_node(const struct node *n, int depth)
     } else if (n->tok.len > 0 && !keeps_keyword(n)) {
         printf(" %.*s", n->tok.len, n->tok.start);
     }
-    if (n->decl != NULL)
+    if (n->decl != NULL && n->decl->tok.line == 0)    /* declared before any file */
+        printf(" -> %s built-in", node_name(n->decl->kind));
+    else if (n->decl != NULL)
         printf(" -> %s %d:%d", node_name(n->decl->kind), n->decl->tok.line, n->decl->tok.col);
     printf("\n");
     dump_list(n->lhs, depth + 1);

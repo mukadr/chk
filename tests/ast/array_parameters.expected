@@ -18,7 +18,7 @@ unit
     param int [static 2]
   func void i
     param int m[static 2][3]
-    param int *p[*p]
+    param int *p[*(m[0])]
   typedef int A[3]
   func void j
     param const int x[3]

@@ -7,7 +7,7 @@ void e(int x[const]);                   /* qualifiers with no size */
 void f(int n, int x[*]);                /* a VLA, in a prototype that names no size */
 void g(int x[const *]);
 void h(int [static 2]);                 /* unnamed */
-void i(int m[static 2][3], int *p[*p]); /* only the outermost; [*p] is a size, not [*] */
+void i(int m[static 2][3], int *p[*m[0]]); /* only the outermost; [*m[0]] is a size, not [*] */
 typedef int A[3];
 void j(const A x);                      /* a typedef's array: const goes to the elements, as before */
 typedef int B[const 3];                 /* only valid where it ends up on a parameter: semantic */

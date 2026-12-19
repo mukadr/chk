@@ -4,6 +4,7 @@
 #include <string.h>
 #include "alloc.h"
 #include "ast.h"
+#include "chk.h"
 #include "pp.h"
 #include "parser.h"
 
@@ -168,22 +169,43 @@ static void declare(struct parser *p, struct node *n)
     add_symbol(p, n->tok, n->kind == NODE_TYPEDEF, n->type, n);
 }
 
-/*
- * Declare the typedef names that are there before any file, at file scope.
- * There is one, GCC's __builtin_va_list: GCC's <stdarg.h>, which <stdio.h>
- * includes, makes va_list of it. What it holds is up to the compiler, so to
- * chk it is a type of its own kind, and nothing more.
- */
-static void predeclare(struct parser *p)
+/* A name that is there before any file, as a token of no file. */
+static struct token builtin_name(const char *start)
 {
     struct token name;
 
     memset(&name, 0, sizeof(name));
     name.kind = TOK_IDENT;
-    name.start = "__builtin_va_list";
-    name.len = (int)strlen(name.start);
+    name.start = start;
+    name.len = (int)strlen(start);
     name.file = "<built-in>";
-    add_symbol(p, name, 1, type_basic(TY_VA_LIST), NULL);
+    return name;
+}
+
+/*
+ * Declare the names that are there before any file, at file scope, which
+ * GCC's <stdarg.h>, included by <stdio.h>, uses and no header declares:
+ *
+ * - the typedef name __builtin_va_list, which it makes va_list of. What it
+ *   holds is up to the compiler, so to chk it is a type of its own kind, and
+ *   nothing more.
+ * - the functions __builtin_va_start, __builtin_va_end and __builtin_va_copy,
+ *   which it makes va_start, va_end and va_copy into. Each is a func node with
+ *   no parameter list: va_start takes the name of a parameter, which no
+ *   declared function can, so the arguments are the semantic phase's to check.
+ */
+static void predeclare(struct parser *p)
+{
+    static const char *const functions[] = { "__builtin_va_start", "__builtin_va_end", "__builtin_va_copy" };
+    struct node *func;
+    size_t i;
+
+    add_symbol(p, builtin_name("__builtin_va_list"), 1, type_basic(TY_VA_LIST), NULL);
+    for (i = 0; i < ARRAY_SIZE(functions); i++) {
+        func = new_leaf(NODE_FUNC, builtin_name(functions[i]));
+        func->type = type_basic(TY_VOID);
+        declare(p, func);
+    }
 }
 
 /* The innermost declaration of the name t in scope, or NULL if there is none. */

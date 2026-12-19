@@ -1,0 +1,25 @@
+unit
+  func void f
+    param int n
+    ellipsis
+    block
+      var __builtin_va_list ap
+      var __builtin_va_list copy
+      expr
+        call
+          ident __builtin_va_start -> func built-in
+          ident ap -> var 4:23
+          ident n -> param 2:12
+      expr
+        call
+          ident __builtin_va_copy -> func built-in
+          ident copy -> var 4:27
+          ident ap -> var 4:23
+      expr
+        call
+          ident __builtin_va_end -> func built-in
+          ident copy -> var 4:27
+      expr
+        call
+          ident __builtin_va_end -> func built-in
+          ident ap -> var 4:23

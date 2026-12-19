@@ -7,7 +7,12 @@
 /*
  * The semantic phase walks the tree after parsing. The parser checks the
  * grammar only; this pass checks what C asks of a program beyond it, such as a
- * break outside a loop. See ROADMAP.md, "Semantic phase".
+ * break outside a loop, or a name that nothing declares. See ROADMAP.md,
+ * "Semantic phase".
+ *
+ * The walk reaches every expression: those in statements, and those in
+ * declarations, which are initializers, enumerator values, bit-field widths
+ * and the sizes of arrays in types.
  */
 struct sema {
     int loops;          /* the loops around the statement being checked */
@@ -29,6 +34,129 @@ static void error_at(struct token t, const char *fmt, ...)
 }
 
 static void check_statement(struct sema *s, struct node *n);
+static void check_expression(struct sema *s, struct node *n);
+static void check_declaration(struct sema *s, struct node *n);
+
+/* Each node of a list of expressions, such as a call's arguments. */
+static void check_expressions(struct sema *s, struct node *list)
+{
+    for (; list != NULL; list = list->next)
+        check_expression(s, list);
+}
+
+/*
+ * The expressions inside a type: the size of an array, such as int a[n], and
+ * the types of a function's parameters. A struct's members are in its own
+ * node, not in its type, and so is an enum's.
+ */
+static void check_type(struct sema *s, struct type *t)
+{
+    struct node *param;
+
+    for (; t != NULL; t = t->base) {
+        if (t->kind == TY_ARRAY && t->size != NULL)
+            check_expression(s, t->size);
+        if (t->kind == TY_FUNC) {
+            for (param = t->params; param != NULL; param = param->next)
+                check_type(s, param->type);
+        }
+    }
+}
+
+/*
+ * An expression, and the expressions and types inside it. An initializer's
+ * brace list is one too, with its designations, so that a designator's index,
+ * [i] = 1, is reached.
+ */
+static void check_expression(struct sema *s, struct node *n)
+{
+    switch (n->kind) {
+    case NODE_IDENT:
+        /* C99 6.5.1: a name is an expression only if it is declared; C89 took an undeclared f() as a function */
+        if (n->decl == NULL)
+            error_at(n->tok, "'%.*s' undeclared", n->tok.len, n->tok.start);
+        break;
+    case NODE_NUMBER:
+    case NODE_CHAR:
+    case NODE_STRING:
+        break;
+    case NODE_TYPE:
+    case NODE_CAST:
+    case NODE_COMPOUND:
+    case NODE_VA_ARG:
+    case NODE_OFFSETOF:
+        check_type(s, n->type);
+        if (n->lhs != NULL)
+            check_expressions(s, n->lhs);
+        break;
+    case NODE_DESIGNATOR:
+        if (n->lhs != NULL)     /* [i]; .x names a member, not an ordinary name */
+            check_expression(s, n->lhs);
+        break;
+    case NODE_DESIGNATION:
+        check_expressions(s, n->lhs);
+        check_expression(s, n->rhs);
+        break;
+    case NODE_INIT:
+    case NODE_CALL:
+        check_expressions(s, n->lhs);
+        check_expressions(s, n->rhs);
+        break;
+    default:
+        /* an operator: unary, postfix, binary, assign, index, dot, arrow or cond */
+        check_expression(s, n->lhs);
+        if (n->rhs != NULL)
+            check_expression(s, n->rhs);
+        if (n->els != NULL)
+            check_expression(s, n->els);
+        break;
+    }
+}
+
+/*
+ * A declaration's node: var, func, typedef, or the body of a struct, union or
+ * enum. A function's body is a statement, and is checked by check().
+ */
+static void check_declaration(struct sema *s, struct node *n)
+{
+    struct node *item;
+
+    switch (n->kind) {
+    case NODE_VAR:
+        check_type(s, n->type);
+        if (n->lhs != NULL)
+            check_expression(s, n->lhs);
+        break;
+    case NODE_FUNC:
+        check_type(s, n->type);
+        for (item = n->lhs; item != NULL; item = item->next) {
+            if (item->kind == NODE_PARAM)
+                check_type(s, item->type);
+        }
+        break;
+    case NODE_TYPEDEF:
+        check_type(s, n->type);
+        break;
+    case NODE_STRUCT:
+    case NODE_UNION:
+        for (item = n->lhs; item != NULL; item = item->next)
+            check_declaration(s, item);
+        break;
+    case NODE_FIELD:
+        check_type(s, n->type);
+        if (n->lhs != NULL)
+            check_expression(s, n->lhs);
+        break;
+    case NODE_ENUM:
+        for (item = n->lhs; item != NULL; item = item->next) {
+            if (item->lhs != NULL)
+                check_expression(s, item->lhs);
+        }
+        break;
+    default:
+        break;
+    }
+}
 
 /*
  * The body of a loop: inside it, break and continue are for that loop.
@@ -42,8 +170,8 @@ static void check_loop_body(struct sema *s, struct node *body)
 }
 
 /*
- * A statement, and the statements inside it. A block also holds declarations,
- * which have no statements inside them: C has none inside an expression.
+ * A statement, and the statements, declarations and expressions inside it.
+ * A declaration has no statement inside it, and nor has an expression.
  */
 static void check_statement(struct sema *s, struct node *n)
 {
@@ -55,19 +183,47 @@ static void check_statement(struct sema *s, struct node *n)
         for (item = n->lhs; item != NULL; item = item->next)
             check_statement(s, item);
         break;
+    case NODE_VAR:
+    case NODE_FUNC:
+    case NODE_TYPEDEF:
+    case NODE_STRUCT:
+    case NODE_UNION:
+    case NODE_ENUM:
+        check_declaration(s, n);
+        break;
+    case NODE_DECL:
+        for (item = n->lhs; item != NULL; item = item->next)
+            check_declaration(s, item);
+        break;
+    case NODE_EXPR:
+        check_expression(s, n->lhs);
+        break;
+    case NODE_RETURN:
+        if (n->lhs != NULL)
+            check_expression(s, n->lhs);
+        break;
     case NODE_IF:
+        check_expression(s, n->lhs);
         check_statement(s, n->rhs);
         if (n->els != NULL)
             check_statement(s, n->els);
         break;
     case NODE_WHILE:
+        check_expression(s, n->lhs);
+        check_loop_body(s, n->rhs);
+        break;
     case NODE_FOR:
+        /* the header's three parts, each a declaration, an expression or empty */
+        for (item = n->lhs; item != NULL; item = item->next)
+            check_statement(s, item);
         check_loop_body(s, n->rhs);
         break;
     case NODE_DO:
         check_loop_body(s, n->lhs);
+        check_expression(s, n->rhs);
         break;
     case NODE_SWITCH:
+        check_expression(s, n->lhs);
         /* a switch inside it has defaults of its own */
         outer_default = s->default_label;
         s->default_label = NULL;
@@ -80,6 +236,7 @@ static void check_statement(struct sema *s, struct node *n)
         /* C99 6.8.4.2: a case label is in a switch's body, however deep */
         if (s->switches == 0)
             error_at(n->tok, "'case' outside a switch");
+        check_expression(s, n->lhs);
         check_statement(s, n->rhs);
         break;
     case NODE_DEFAULT:
@@ -105,7 +262,7 @@ static void check_statement(struct sema *s, struct node *n)
             error_at(n->tok, "'continue' outside a loop");
         break;
     default:
-        break;  /* a declaration, or a statement with no statement inside it */
+        break;  /* empty, goto: nothing inside */
     }
 }
 
@@ -118,6 +275,7 @@ void check(struct node *unit)
     s.switches = 0;
     s.default_label = NULL;
     for (n = unit->lhs; n != NULL; n = n->next) {
+        check_declaration(&s, n);
         if (n->kind == NODE_FUNC && n->rhs != NULL)
             check_statement(&s, n->rhs);
     }

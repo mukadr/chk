@@ -735,6 +735,11 @@ types from (see "Target design"), without which `LONG_MAX` would be an undeclare
 149e, the walk and `'x' undeclared`, with the built-ins. Tags, labels and members are names of
 their own kinds, each a later step.
 
+Not done yet: a struct, union or enum body written in a type name or a parameter,
+`sizeof (struct { int a[n]; })` or `void f(struct s { int x : W; } *p)`, is in no node of the tree
+(see `parse_type_specifiers`, whose `def` is NULL there), so the walk doesn't reach the names in
+it. The tags step gives such a body a place.
+
 ### Semantic phase
 
 The steps, in order: the target; a pass over the tree in `sema.c`, after parsing, whose findings
@@ -749,6 +754,7 @@ switch counts for `case`. Each switch keeps its own `default`, which a switch in
 and gives back. Each name in an expression is linked to its declaration (149a, see "Name
 design"), the target predefines the limits of its types (149b), and every function body
 declares `__func__` (149c); the target also predefines the limits of its floating types (149d).
+A name that nothing declares is an error (149e).
 `check()` runs after `parse()`, so `--dump-ast` and plain `chk` report its errors alike.
 
 A pass over the tree after parsing, with a symbol table (the parser's name table, grown up), a tag
@@ -759,8 +765,6 @@ today.
 
 **Names and scopes**
 
-- an undeclared name: `return y;` with no `y`. `__func__` (C99) is declared in every function
-  body, as a `static const char` array holding the function's name
 - a name declared twice in one block, `{ int x; int x; }`, or a parameter named twice,
   `int f(int a, int a);` (at file scope, `int x; int x;` is valid: tentative definitions)
 - tags ("Struct, union and enum design"): linking `struct S` to its definition, incomplete

@@ -8,6 +8,9 @@ unit
   var int f[1 ? 2 : 3]
   var int g[(1, 2)]
   var int h[sizeof "ab" "c"]
+  func int n
+    param int
+    param int
   var int k[n(1, (2, 3))]
   func void fn
     param void

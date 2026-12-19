@@ -10,6 +10,7 @@ int e[(long) 'x' << -1];
 int f[1 ? 2 : 3];
 int g[(1, 2)];              /* a comma needs parentheses here, and keeps them in the dump */
 int h[sizeof "ab" "c"];
+int n(int, int);
 int k[n(1, (2, 3))];        /* not a constant, but grammatically fine: that's for the semantic phase */
 
 void fn(void)
