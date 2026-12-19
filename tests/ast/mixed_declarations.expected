@@ -27,7 +27,7 @@ unit
             ident y -> var 10:9
       struct S
         field int a
-      var struct S s
+      var struct S@14:12 s
       expr
         assign =
           dot a

@@ -1,30 +1,30 @@
 unit
   typedef int U
   struct S
-  var struct S *p
-  var struct S s
-  var struct S *ps[2]
-  var const struct S cs
-  var volatile struct S vs
-  typedef struct S S
-  var struct S *t
-  func struct T f
-    param struct S *
-    param struct T x
+  var struct S@4:8 *p
+  var struct S@4:8 s
+  var struct S@4:8 *ps[2]
+  var const struct S@4:8 cs
+  var volatile struct S@4:8 vs
+  typedef struct S@4:8 S
+  var struct S@4:8 *t
+  func struct T@12:8 f
+    param struct S@4:8 *
+    param struct T@12:8 x
   func int main
     param void
     block
       struct S
-      var struct S U
-      var struct S *q
+      var struct S@16:12 U
+      var struct S@16:12 *q
       expr
         assign =
           ident q -> var 18:15
-          cast struct S *
+          cast struct S@16:12 *
             number 0
       return
         binary +
           unary sizeof
-            type struct S
+            type struct S@16:12
           unary sizeof
             ident q -> var 18:15

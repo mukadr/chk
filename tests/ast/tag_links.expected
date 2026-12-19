@@ -1,0 +1,56 @@
+unit
+  typedef int T
+  struct list
+    field struct list@4:8 *next
+  var struct list@4:8 head
+  struct pair
+  var struct pair@8:8 *before
+  struct pair -> struct 8:8
+    field int a
+    field int b
+  var struct pair@8:8 after
+  struct T
+    field int x
+  var int t
+  var struct T@15:8 st
+  struct outer
+    struct inner
+      field int x
+    field struct inner@22:12 in
+  var struct inner@22:12 i2
+  struct
+    field int y
+  var struct (anonymous)@26:8 anon
+  union u
+    field int i
+    field float f
+  var union u@27:7 un
+  enum e
+    enumerator E1
+    enumerator E2
+  var enum e@28:6 en
+  var enum e@28:6 en2
+  struct later -> struct 31:8
+  var struct later@31:8 *l
+  func void f
+    param struct proto@34:15 *p
+  var struct proto@35:8 *outside
+  func int main
+    param void
+    block
+      var struct list@4:8 *p
+      struct pair
+      var struct pair@40:12 *q
+      var struct local@42:12 *r
+      block
+        struct list
+          field int z
+        var struct list@45:16 l
+        var struct local@42:12 *s
+      expr
+        assign =
+          ident p -> var 39:18
+          unary &
+            ident head -> var 6:3
+      return
+        number 0

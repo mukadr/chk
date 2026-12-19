@@ -1,9 +1,9 @@
 unit
   struct S
     field int x
-    field struct S *next
-  var struct S s
-  var struct S *p
+    field struct S@2:8 *next
+  var struct S@2:8 s
+  var struct S@2:8 *p
   var int a[sizeof (s.x)]
   var int b[sizeof ((p->next)->x)]
   var int c[(sizeof ((&s)->x)) + 1]

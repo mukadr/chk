@@ -15,7 +15,7 @@ unit
   var extern int (*handler)(int)
   struct S
     field int x
-  var static struct S s
+  var static struct S@12:15 s
   func static int helper
     param void
     block

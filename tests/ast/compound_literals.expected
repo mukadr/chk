@@ -9,14 +9,14 @@ unit
   func int main
     param void
     block
-      var struct P p
-        compound struct P
+      var struct P@2:8 p
+        compound struct P@2:8
           init
             number 1
             number 2
-      var struct P *q
+      var struct P@2:8 *q
         unary &
-          compound struct P
+          compound struct P@2:8
             init
               designation
                 designator y
@@ -46,7 +46,7 @@ unit
           ident n -> var 11:9
           binary +
             dot x
-              compound struct P
+              compound struct P@2:8
                 init
                   number 3
                   number 4

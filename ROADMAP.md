@@ -343,10 +343,9 @@ postfix-expression:
   nothing reads them yet, and the node of the body holds them. The semantic phase will add them to
   the type. The dump spells the type as C does, `struct S *p`, and an untagged one as
   `struct (anonymous)`.
-- **The parser doesn't resolve tags.** Each `struct S` makes a type with the name S. Tags don't
-  change the grammar, unlike typedef names, so they stay out of the name table. Linking a use to
-  its definition, incomplete types, a redefinition and a tag declared again in an inner scope are
-  all for the semantic phase, which will keep a tag table of its own.
+- **The parser didn't resolve tags at first.** Each `struct S` made a type with the name S, and
+  tags stayed out of the name table, since they don't change the grammar. Step 153a links each
+  one to its tag, in the parser's table: see "Tag design".
 - **A specifier with a body becomes a node of its own** in the tree: `struct`, `union` or `enum`,
   with the tag in `tok` and the members (`field` nodes) or enumerators (`enumerator` nodes) as
   children. `parse_type_specifiers` hands it out through `def`, and it comes before the
@@ -787,6 +786,9 @@ and report a tag used wrongly.
 The steps:
 
 - **153a:** tags in the parser's table, the `decl` of tagged types and tag nodes, and the dump.
+  Not done: a tag declared in a function definition's parameter list,
+  `void f(struct S { int x; } *p) { struct S s; }`, is gone at its `)`, so the body's `struct S`
+  declares another S. The parameters are declared again for the body; their tags aren't yet.
 - **153b:** a body written in a type name or a parameter, `sizeof (struct S { int x; })` or
   `void f(struct S { int a[n]; } *p)`, gets a place in the tree: the node that holds the type
   (`sizeof`, a cast, a compound literal, `offsetof`, `va_arg`, a parameter) keeps it, the dump
@@ -821,7 +823,8 @@ A label defined twice in one function is an error (152a): labels have function s
 pass keeps each function's labels in one list, whatever blocks they are in. Each `goto` is
 linked to its label, and the dump shows the link (`goto out -> label 12:1`), or a `goto` to a
 label its function doesn't define is an error (152b). A `goto` may jump forward, so the gotos are
-linked once the whole function has been read.
+linked once the whole function has been read. Each `struct S` is linked to the node of its tag,
+which the dump shows in the type, `struct S@4:8` (153a, see "Tag design").
 `check()` runs after `parse()`, so `--dump-ast` and plain `chk` report its errors alike.
 
 A pass over the tree after parsing, with a symbol table (the parser's name table, grown up), a tag

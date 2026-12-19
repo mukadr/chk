@@ -7,27 +7,27 @@ unit
       binary +
         ident GREEN -> enumerator 2:19
         number 1
-  var enum Color c
+  var enum Color@2:6 c
   enum
     enumerator LOW
     enumerator HIGH
-  var enum (anonymous) level
-  enum Color
+  var enum (anonymous)@4:6 level
+  enum Color -> enum 2:6
   enum
     enumerator NO
     enumerator YES
-  typedef enum (anonymous) Bool
-  var const enum Color *pc
+  typedef enum (anonymous)@6:14 Bool
+  var const enum Color@2:6 *pc
   struct Light
     enum
       enumerator OFF
       enumerator ON
-    field enum (anonymous) state
+    field enum (anonymous)@10:10 state
     field unsigned int brightness
       number 7
-  func enum Color pick
-    param enum Color
-    param enum (anonymous)
+  func enum Color@2:6 pick
+    param enum Color@2:6
+    param enum (anonymous)@6:14
   func int main
     param void
     block
@@ -37,14 +37,14 @@ unit
             number 1
         enumerator DOWN
           number 1
-      var enum Dir d
+      var enum Dir@18:10 d
       expr
         assign =
           ident d -> var 18:36
-          cast enum Dir
+          cast enum Dir@18:10
             number 1
       return
         binary +
           unary sizeof
-            type enum Color
+            type enum Color@2:6
           ident d -> var 18:36

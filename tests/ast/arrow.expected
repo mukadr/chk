@@ -1,14 +1,14 @@
 unit
   struct Node
     field int value
-    field struct Node *next
-  func struct Node *head
+    field struct Node@2:8 *next
+  func struct Node@2:8 *head
     param void
   func int main
     param void
     block
-      var struct Node n
-      var struct Node *p
+      var struct Node@2:8 n
+      var struct Node@2:8 *p
       var int x
       expr
         assign =

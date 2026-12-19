@@ -6,26 +6,26 @@ unit
     field char buf[16]
     field int T
     field int *next
-    field int (*cmp)(struct S *, struct S *)
+    field int (*cmp)(struct S@4:8 *, struct S@4:8 *)
   struct P
     field int x
     field int y
-  var struct P origin
-  var struct P *corner
+  var struct P@12:8 origin
+  var struct P@12:8 *corner
   struct L
     field int len
-  typedef struct L L
+  typedef struct L@13:16 L
   struct R
     field int w
-  func struct R area
-    param struct R r
+  func struct R@14:8 area
+    param struct R@14:8 r
   func int main
     param void
     block
       struct B
         field char c
-      var struct B b
+      var struct B@18:12 b
       return
         cast int
           unary sizeof
-            type struct Q
+            type struct Q@21:33

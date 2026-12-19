@@ -16,6 +16,10 @@
  * depth of its scope, so that a second declaration in the same scope can be
  * linked to the first.
  *
+ * A tag is a symbol too, in a name space of its own: is_tag keeps struct T
+ * and a typedef name T apart. Tags have the same scopes as the other names,
+ * so they are kept here with them. See ROADMAP.md, "Tag design".
+ *
  * Every identifier the parser reads is looked up, and the system headers
  * declare thousands of names, so the symbols are spread over SYMBOL_BUCKETS
  * lists by a hash of the name. Each symbol is also in one list of them all,
@@ -30,6 +34,7 @@
 struct symbol {
     struct token name;
     int is_typedef;
+    int is_tag;             /* 1 for the tag of a struct, union or enum */
     struct type *type;      /* the type the typedef name stands for */
     struct node *decl;      /* the node that declared it, or NULL for a built-in typedef name */
     int depth;              /* the depth of its scope: see struct parser */
@@ -131,16 +136,35 @@ static struct symbol **symbol_bucket(struct parser *p, struct token t)
     return &p->buckets[token_hash(t) & (SYMBOL_BUCKETS - 1)];
 }
 
-/* The innermost declaration of the name t in scope, or NULL if there is none. */
-static struct symbol *lookup(struct parser *p, struct token t)
+/* The innermost declaration of the name t in scope, as a tag or not, or NULL if there is none. */
+static struct symbol *lookup_in(struct parser *p, struct token t, int is_tag)
 {
     struct symbol *sym;
 
     for (sym = *symbol_bucket(p, t); sym != NULL; sym = sym->shadowed) {
-        if (sym->name.len == t.len && memcmp(sym->name.start, t.start, t.len) == 0)
+        if (sym->is_tag == is_tag && sym->name.len == t.len && memcmp(sym->name.start, t.start, t.len) == 0)
             return sym;
     }
     return NULL;
+}
+
+/* The innermost declaration of the ordinary name t in scope, or NULL if there is none. */
+static struct symbol *lookup(struct parser *p, struct token t)
+{
+    return lookup_in(p, t, 0);
+}
+
+/* Put sym in scope, as the newest symbol, at the current depth. */
+static void push_symbol(struct parser *p, struct symbol *sym)
+{
+    struct symbol **bucket;
+
+    sym->depth = p->depth;
+    bucket = symbol_bucket(p, sym->name);
+    sym->shadowed = *bucket;
+    *bucket = sym;
+    sym->next = p->symbols;
+    p->symbols = sym;
 }
 
 /*
@@ -152,7 +176,6 @@ static struct symbol *lookup(struct parser *p, struct token t)
 static void add_symbol(struct parser *p, struct token name, int is_typedef, struct type *type, struct node *decl)
 {
     struct symbol *sym;
-    struct symbol **bucket;
 
     sym = lookup(p, name);
     if (sym != NULL && sym->depth == p->depth && decl != NULL)
@@ -162,12 +185,31 @@ static void add_symbol(struct parser *p, struct token name, int is_typedef, stru
     sym->is_typedef = is_typedef;
     sym->type = type;
     sym->decl = decl;
-    sym->depth = p->depth;
-    bucket = symbol_bucket(p, name);
-    sym->shadowed = *bucket;
-    *bucket = sym;
-    sym->next = p->symbols;
-    p->symbols = sym;
+    push_symbol(p, sym);
+}
+
+/*
+ * Declare the tag of node n, a struct, union or enum node, in the current
+ * scope, and link n's type to it. If the tag is declared in this scope
+ * already, n declares it again: n is linked to the first node, which stays
+ * the one every use of the tag links to.
+ */
+static void declare_tag(struct parser *p, struct node *n, struct type *type)
+{
+    struct symbol *sym;
+
+    sym = lookup_in(p, n->tok, 1);
+    if (sym != NULL && sym->depth == p->depth) {
+        n->decl = sym->decl;
+        type->decl = sym->decl;
+        return;
+    }
+    sym = alloc(sizeof(*sym));
+    sym->name = n->tok;
+    sym->is_tag = 1;
+    sym->decl = n;
+    push_symbol(p, sym);
+    type->decl = n;
 }
 
 /* Open a scope. Returns the newest symbol before it, for end_scope. */
@@ -945,11 +987,18 @@ static struct node *parse_enum_body(struct parser *p)
  *     'enum' identifier
  *
  * The three are read alike: only the body and the kind of type and node
- * differ. The tag is not looked up: see tagged_type(). Without a tag, the
- * tag's token has length 0, like an unnamed parameter's, and a body must
- * follow: nothing else could name the type again. A body makes a struct, union
- * or enum node, with the fields or enumerators as lhs, which goes to *def; def
- * is NULL where a definition makes no node, as in a type name.
+ * differ. Without a tag, the tag's token has length 0, like an unnamed
+ * parameter's, and a body must follow: nothing else could name the type again.
+ * A body makes a struct, union or enum node, with the fields or enumerators as
+ * lhs, which goes to *def; def is NULL where a definition makes no node, as in
+ * a type name. So does struct S; alone, with no body.
+ *
+ * The type is linked to the node of its tag (C99 6.7.2.3):
+ * - a body, and struct S; alone, declare S in the current scope. A body
+ *   declares it before its members, which may point to S itself.
+ * - any other struct S means the S in scope, however far out, or if there is
+ *   none, declares S in the current scope, with a node of its own in no list.
+ * An untagged type is linked to its body.
  */
 static struct type *parse_tag_specifier(struct parser *p, struct node **def)
 {
@@ -957,6 +1006,7 @@ static struct type *parse_tag_specifier(struct parser *p, struct node **def)
     struct token tag;
     struct type *type;
     struct node *n;
+    struct symbol *sym;
 
     if (p->tok.kind == TOK_ENUM)
         kind = TY_ENUM;
@@ -969,12 +1019,26 @@ static struct type *parse_tag_specifier(struct parser *p, struct node **def)
     if (!accept(p, TOK_IDENT))
         tag.len = 0;
     type = tagged_type(kind, tag);
-    if (!accept(p, TOK_LBRACE)) {
-        if (tag.len == 0)
-            expected(p, "identifier or '{'");
+    if (tag.len == 0 && p->tok.kind != TOK_LBRACE)
+        expected(p, "identifier or '{'");
+    if (p->tok.kind != TOK_LBRACE && p->tok.kind != TOK_SEMI) {
+        sym = lookup_in(p, tag, 1);
+        if (sym != NULL)
+            type->decl = sym->decl;
+        else
+            declare_tag(p, new_tag_node(type), type);
         return type;
     }
     n = new_tag_node(type);
+    if (tag.len > 0)
+        declare_tag(p, n, type);
+    else
+        type->decl = n;
+    if (!accept(p, TOK_LBRACE)) {
+        if (def != NULL)    /* struct S; */
+            *def = n;
+        return type;
+    }
     n->lhs = kind == TY_ENUM ? parse_enum_body(p) : parse_struct_body(p);
     expect(p, TOK_RBRACE);
     if (def != NULL)
@@ -1818,16 +1882,21 @@ static struct node *parse_statement(struct parser *p)
 /*
  * A declaration with no declarator, struct S; or struct S { ... };, declares
  * only a tag. Only a struct, union or enum allows it: int; declares nothing,
- * and is an error. Returns the node for it: def, the node of the body, if there was one.
- * Returns NULL if a declarator follows.
+ * and is an error. Returns the node for it: def, the node parse_tag_specifier
+ * made, if it made one; or else, as for struct S const;, a node of its own,
+ * linked to the tag. Returns NULL if a declarator follows.
  */
 static struct node *parse_tag_declaration(struct parser *p, struct type *base, struct node *def)
 {
+    struct node *n;
+
     if (!is_tagged(base) || !accept(p, TOK_SEMI))
         return NULL;
     if (def != NULL)
         return def;
-    return new_tag_node(base);
+    n = new_tag_node(base);
+    n->decl = base->decl;
+    return n;
 }
 
 /*

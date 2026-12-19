@@ -2,7 +2,7 @@ unit
   struct Point
     field int x
     field int y
-  var struct Point p
+  var struct Point@2:8 p
   var int a[2]
   var double d[2]
     init

@@ -57,6 +57,7 @@ struct type {
     int array_star;         /* TY_ARRAY: 1 for [*], a variable length array of unknown size (C99) */
     struct node *params;    /* TY_FUNC: a list of param nodes, or NULL for () */
     struct token tag;       /* TY_STRUCT, TY_UNION, TY_ENUM: the tag's name, or len 0 if untagged */
+    struct node *decl;      /* TY_STRUCT, TY_UNION, TY_ENUM: the node of its tag: see "Tag design" */
 };
 
 struct type *type_basic(enum type_kind kind);

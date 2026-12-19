@@ -2,30 +2,30 @@ unit
   struct
     field int x
     field int y
-  var struct (anonymous) point
-  var struct (anonymous) *pp
+  var struct (anonymous)@2:8 point
+  var struct (anonymous)@2:8 *pp
   struct
     field char *s
     field int n
-  typedef struct (anonymous) Str
-  var struct (anonymous) str
+  typedef struct (anonymous)@3:16 Str
+  var struct (anonymous)@3:16 str
   struct List
     struct Node
       field int value
-      field struct Node *next
-    field struct Node *head
+      field struct Node@7:12 *next
+    field struct Node@7:12 *head
     struct
       field int a
       field int b
-    field struct (anonymous) pair
-    field struct Node *tail
+    field struct (anonymous)@11:12 pair
+    field struct Node@7:12 *tail
   func int main
     param void
     block
       struct
         field char c
-      var struct (anonymous) local
+      var struct (anonymous)@17:12 local
       return
         cast int
           unary sizeof
-            type struct (anonymous)
+            type struct (anonymous)@19:33

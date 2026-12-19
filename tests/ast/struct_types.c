@@ -1,4 +1,4 @@
-/* struct S names a type by its tag. The tag is not looked up, so S needs no definition yet. */
+/* struct S names a type by its tag. S needs no definition: a use with no S in scope declares it. */
 typedef int U;
 
 struct S;                   /* declares only the tag: a struct node */

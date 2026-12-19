@@ -5,7 +5,7 @@ unit
   typedef unsigned long *PU
   struct P
     field int x
-  typedef struct P P
+  typedef struct P@5:16 P
   func int main
     param void
     block

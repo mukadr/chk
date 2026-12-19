@@ -21,11 +21,11 @@ unit
       number 2
       number 3
       number 4
-  var struct Point origin
+  var struct Point@2:8 origin
     init
       number 0
       number 0
-  var struct Point path[2]
+  var struct Point@2:8 path[2]
     init
       init
         number 0
@@ -58,7 +58,7 @@ unit
           binary ,
             ident x -> var 14:9
             number 2
-      var struct Point p
+      var struct Point@2:8 p
         init
           ident x -> var 14:9
           unary -

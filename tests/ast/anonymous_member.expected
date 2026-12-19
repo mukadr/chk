@@ -4,15 +4,15 @@ unit
     union
       field int i
       field long l
-    field union (anonymous)
+    field union (anonymous)@4:11
     struct
       field int x
       field int y
-    field struct (anonymous)
+    field struct (anonymous)@8:12
     union
       field char c
-    field union (anonymous)
+    field union (anonymous)@11:25
   union U
     struct
       field int a
-    field struct (anonymous)
+    field struct (anonymous)@16:12

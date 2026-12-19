@@ -4,15 +4,15 @@ unit
     field int x
     field int y
   struct Line
-    field struct Point a[2]
+    field struct Point@4:8 a[2]
     field int T
-  func struct Point origin
+  func struct Point@4:8 origin
     param void
   func int main
     param void
     block
-      var struct Point p
-      var struct Line l
+      var struct Point@4:8 p
+      var struct Line@5:8 l
       var int x
       expr
         assign =

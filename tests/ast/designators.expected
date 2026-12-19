@@ -3,9 +3,9 @@ unit
     field int x
     field int y
   struct Line
-    field struct Point a[2]
+    field struct Point@2:8 a[2]
     field int width
-  var struct Point p
+  var struct Point@2:8 p
     init
       designation
         designator y
@@ -30,7 +30,7 @@ unit
           designator
             number 1
           number 4
-  var struct Line l
+  var struct Line@3:8 l
     init
       designation
         designator a
@@ -41,7 +41,7 @@ unit
       designation
         designator width
         number 2
-  var struct Point mixed[2]
+  var struct Point@2:8 mixed[2]
     init
       init
         number 1
@@ -71,7 +71,7 @@ unit
   func int main
     param void
     block
-      var struct Point q
+      var struct Point@2:8 q
         init
           designation
             designator x

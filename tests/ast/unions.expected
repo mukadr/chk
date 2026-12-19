@@ -11,23 +11,23 @@ unit
       struct
         field char *start
         field int len
-      field struct (anonymous) text
-    field union (anonymous) as
+      field struct (anonymous)@14:16 text
+    field union (anonymous)@12:11 as
   union
     field float f
     field unsigned int u
-  typedef union (anonymous) Bits
-  var const union Value *pv
+  typedef union (anonymous)@18:15 Bits
+  var const union Value@4:7 *pv
   func int main
     param void
     block
-      var union Value v
-      var union (anonymous) b
+      var union Value@4:7 v
+      var union (anonymous)@18:15 b
       return
         binary +
           binary +
             unary sizeof
-              type union U *
+              type union U@2:7 *
             unary sizeof
               ident v -> var 23:17
           unary sizeof

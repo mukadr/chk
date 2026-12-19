@@ -70,8 +70,7 @@ struct type *func_returning(struct type *base, struct node *params)
 
 /*
  * A struct, union or enum type with the given tag. Every struct S makes a type of its
- * own: the parser doesn't link it to the definition of S. That is for the
- * semantic phase.
+ * own, which the parser then links to the node of its tag, in decl.
  */
 struct type *tagged_type(enum type_kind kind, struct token tag)
 {

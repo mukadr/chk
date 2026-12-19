@@ -19,7 +19,7 @@ unit
   func int main
     param void
     block
-      var struct Flags f
+      var struct Flags@2:8 f
       expr
         assign =
           dot mode

@@ -422,6 +422,8 @@ static void print_declarator(const struct type *t, struct token name)
         printf(" %.*s", basic_of(t)->tag.len, basic_of(t)->tag.start);
     else if (is_tagged(basic_of(t)))
         printf(" (anonymous)");
+    if (is_tagged(basic_of(t)) && basic_of(t)->decl != NULL)    /* where its tag is: see "Tag design" */
+        printf("@%d:%d", basic_of(t)->decl->tok.line, basic_of(t)->decl->tok.col);
     if (t != basic_of(t) || name.len > 0)
         printf(" ");
     if (print_prefix(t) && name.len > 0)

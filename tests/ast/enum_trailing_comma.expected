@@ -19,7 +19,7 @@ unit
       enum
         enumerator A
         enumerator B
-      var enum (anonymous) x
+      var enum (anonymous)@12:10 x
         ident B -> enumerator 12:15
       return
         binary +
