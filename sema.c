@@ -15,6 +15,7 @@
  * and the sizes of arrays in types.
  */
 struct sema {
+    int file_scope;     /* 1 outside any function body */
     int loops;          /* the loops around the statement being checked */
     int switches;       /* the switches around it */
     struct node *default_label;     /* the default of the innermost switch so far, or NULL */
@@ -36,6 +37,32 @@ static void error_at(struct token t, const char *fmt, ...)
 static void check_statement(struct sema *s, struct node *n);
 static void check_expression(struct sema *s, struct node *n);
 static void check_declaration(struct sema *s, struct node *n);
+
+/*
+ * Has the name n declares linkage, so that declarations of it in different
+ * scopes, or the same one, can mean one object or function (C99 6.2.2)? A
+ * function has, and a variable at file scope, or declared extern in a block.
+ * A typedef name, a parameter and an enumerator have none.
+ */
+static int has_linkage(const struct sema *s, const struct node *n)
+{
+    if (n->kind == NODE_FUNC)
+        return 1;
+    return n->kind == NODE_VAR && (s->file_scope || n->storage.kind == TOK_EXTERN);
+}
+
+/*
+ * C99 6.7: a name with no linkage is declared once in a scope. A name with
+ * linkage may be declared again, int x; int x;, as both mean one object; that
+ * the types agree is for a later step.
+ */
+static void check_redeclaration(struct sema *s, struct node *n)
+{
+    if (n->redeclares != NULL && !(has_linkage(s, n) && has_linkage(s, n->redeclares))) {
+        error_at(n->tok, "'%.*s' is declared twice in one scope: the first is on line %d", n->tok.len, n->tok.start,
+            n->redeclares->tok.line);
+    }
+}
 
 /* Each node of a list of expressions, such as a call's arguments. */
 static void check_expressions(struct sema *s, struct node *list)
@@ -123,18 +150,23 @@ static void check_declaration(struct sema *s, struct node *n)
 
     switch (n->kind) {
     case NODE_VAR:
+        check_redeclaration(s, n);
         check_type(s, n->type);
         if (n->lhs != NULL)
             check_expression(s, n->lhs);
         break;
     case NODE_FUNC:
+        check_redeclaration(s, n);
         check_type(s, n->type);
         for (item = n->lhs; item != NULL; item = item->next) {
-            if (item->kind == NODE_PARAM)
+            if (item->kind == NODE_PARAM) {
+                check_redeclaration(s, item);
                 check_type(s, item->type);
+            }
         }
         break;
     case NODE_TYPEDEF:
+        check_redeclaration(s, n);
         check_type(s, n->type);
         break;
     case NODE_STRUCT:
@@ -149,6 +181,7 @@ static void check_declaration(struct sema *s, struct node *n)
         break;
     case NODE_ENUM:
         for (item = n->lhs; item != NULL; item = item->next) {
+            check_redeclaration(s, item);
             if (item->lhs != NULL)
                 check_expression(s, item->lhs);
         }
@@ -275,7 +308,9 @@ void check(struct node *unit)
     s.switches = 0;
     s.default_label = NULL;
     for (n = unit->lhs; n != NULL; n = n->next) {
+        s.file_scope = 1;
         check_declaration(&s, n);
+        s.file_scope = 0;
         if (n->kind == NODE_FUNC && n->rhs != NULL)
             check_statement(&s, n->rhs);
     }

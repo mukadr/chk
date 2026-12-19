@@ -138,6 +138,8 @@ struct node {
     struct node *els;
     struct node *next;  /* next node in the same list */
     struct node *decl;  /* ident: the node that declares the name, or NULL */
+    struct node *redeclares;    /* var, func, typedef, param, enumerator: an earlier declaration of
+                                   the same name in the same scope, or NULL */
 };
 
 struct node *new_node(enum node_kind kind);

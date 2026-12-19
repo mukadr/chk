@@ -6,10 +6,10 @@ unit
   var long double _Complex e
   var const float _Complex *p
   typedef int T
-  var float _Complex T
   func int main
     param void
     block
+      var float _Complex T
       return
         cast int
           unary sizeof

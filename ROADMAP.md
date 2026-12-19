@@ -735,6 +735,15 @@ types from (see "Target design"), without which `LONG_MAX` would be an undeclare
 149e, the walk and `'x' undeclared`, with the built-ins. Tags, labels and members are names of
 their own kinds, each a later step.
 
+**A name declared twice in one scope** (step 150) is linked the same way. Each symbol knows the
+depth of its scope, so when a declaration finds the innermost one of its name at the same depth,
+its node's `redeclares` points at it. The semantic phase then applies C99 6.7: a name with no
+linkage is declared once in a scope. A function has linkage, and so has a variable at file scope
+or declared `extern` in a block; a typedef name, a parameter and an enumerator have none. So
+`int x; int x;` at file scope is fine, and `{ int x; extern int x; }` is not. The parameters of a
+function definition are in its body's own scope (C99 6.2.1), so `int f(int x) { int x; }`
+declares `x` twice: the parser opens no new depth for that block.
+
 Not done yet: a struct, union or enum body written in a type name or a parameter,
 `sizeof (struct { int a[n]; })` or `void f(struct s { int x : W; } *p)`, is in no node of the tree
 (see `parse_type_specifiers`, whose `def` is NULL there), so the walk doesn't reach the names in
@@ -754,7 +763,8 @@ switch counts for `case`. Each switch keeps its own `default`, which a switch in
 and gives back. Each name in an expression is linked to its declaration (149a, see "Name
 design"), the target predefines the limits of its types (149b), and every function body
 declares `__func__` (149c); the target also predefines the limits of its floating types (149d).
-A name that nothing declares is an error (149e).
+A name that nothing declares is an error (149e), and so is a name declared twice in one scope
+where it has no linkage (150).
 `check()` runs after `parse()`, so `--dump-ast` and plain `chk` report its errors alike.
 
 A pass over the tree after parsing, with a symbol table (the parser's name table, grown up), a tag
@@ -765,8 +775,8 @@ today.
 
 **Names and scopes**
 
-- a name declared twice in one block, `{ int x; int x; }`, or a parameter named twice,
-  `int f(int a, int a);` (at file scope, `int x; int x;` is valid: tentative definitions)
+- two declarations of one name with linkage, which may be in one scope (step 150), must have types
+  that agree: `int x; long x;` and `int f(void); int f(int);` are errors
 - tags ("Struct, union and enum design"): linking `struct S` to its definition, incomplete
   types, a redefinition, and a tag declared again in an inner scope
 - a duplicate member in a struct or union, where the members of an anonymous struct or union

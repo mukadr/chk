@@ -6,9 +6,10 @@ _Complex double d;                  /* _Complex first: it names no type until th
 long _Complex double e;             /* nor does long _Complex */
 const _Complex float *p;
 typedef int T;
-_Complex float T;                   /* T is the declarator's name here, not the type */
 
 int main(void)
 {
+    _Complex float T;               /* T is the declarator's name here, not the type: it hides it */
+
     return (int) sizeof (_Complex long double);
 }

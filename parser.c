@@ -12,7 +12,9 @@
  * A declared name. The parser needs these to tell a typedef name from any
  * other name, and records the others too because they can hide a typedef
  * name: in a block with int T; the T is no longer a type. Each knows the node
- * that declared it, which a name used in an expression is linked to.
+ * that declared it, which a name used in an expression is linked to, and the
+ * depth of its scope, so that a second declaration in the same scope can be
+ * linked to the first.
  *
  * Every identifier the parser reads is looked up, and the system headers
  * declare thousands of names, so the symbols are spread over SYMBOL_BUCKETS
@@ -30,6 +32,7 @@ struct symbol {
     int is_typedef;
     struct type *type;      /* the type the typedef name stands for */
     struct node *decl;      /* the node that declared it, or NULL for a built-in typedef name */
+    int depth;              /* the depth of its scope: see struct parser */
     struct symbol *next;    /* the symbol declared before it */
     struct symbol *shadowed;    /* the next symbol in the same bucket, older */
 };
@@ -41,6 +44,7 @@ struct parser {
     struct token ahead; /* the token after tok, when peek() has read it */
     int has_ahead;
     struct symbol *symbols;     /* every symbol in scope, newest first */
+    int depth;                  /* the scopes open around the current token: 0 at file scope */
     struct symbol *buckets[SYMBOL_BUCKETS];     /* the same symbols, by the hash of their names */
 };
 
@@ -127,20 +131,38 @@ static struct symbol **symbol_bucket(struct parser *p, struct token t)
     return &p->buckets[token_hash(t) & (SYMBOL_BUCKETS - 1)];
 }
 
+/* The innermost declaration of the name t in scope, or NULL if there is none. */
+static struct symbol *lookup(struct parser *p, struct token t)
+{
+    struct symbol *sym;
+
+    for (sym = *symbol_bucket(p, t); sym != NULL; sym = sym->shadowed) {
+        if (sym->name.len == t.len && memcmp(sym->name.start, t.start, t.len) == 0)
+            return sym;
+    }
+    return NULL;
+}
+
 /*
  * Record a name, in the current scope: a typedef name for type, or another
- * name. decl is the node that declares it.
+ * name. decl is the node that declares it. If the innermost declaration of the
+ * name so far is in the same scope, decl is linked to it: whether a name may
+ * be declared twice is for the semantic phase.
  */
 static void add_symbol(struct parser *p, struct token name, int is_typedef, struct type *type, struct node *decl)
 {
     struct symbol *sym;
     struct symbol **bucket;
 
+    sym = lookup(p, name);
+    if (sym != NULL && sym->depth == p->depth && decl != NULL)
+        decl->redeclares = sym->decl;
     sym = alloc(sizeof(*sym));
     sym->name = name;
     sym->is_typedef = is_typedef;
     sym->type = type;
     sym->decl = decl;
+    sym->depth = p->depth;
     bucket = symbol_bucket(p, name);
     sym->shadowed = *bucket;
     *bucket = sym;
@@ -148,8 +170,15 @@ static void add_symbol(struct parser *p, struct token name, int is_typedef, stru
     p->symbols = sym;
 }
 
+/* Open a scope. Returns the newest symbol before it, for end_scope. */
+static struct symbol *begin_scope(struct parser *p)
+{
+    p->depth++;
+    return p->symbols;
+}
+
 /*
- * End the scopes opened since outer was the newest symbol: forget the names
+ * End the scope begun when outer was the newest symbol: forget the names
  * declared since then.
  */
 static void end_scope(struct parser *p, struct symbol *outer)
@@ -161,6 +190,7 @@ static void end_scope(struct parser *p, struct symbol *outer)
         *symbol_bucket(p, sym->name) = sym->shadowed;
         p->symbols = sym->next;
     }
+    p->depth--;
 }
 
 /* Record the name a node declares, in the current scope. */
@@ -206,18 +236,6 @@ static void predeclare(struct parser *p)
         func->type = type_basic(TY_VOID);
         declare(p, func);
     }
-}
-
-/* The innermost declaration of the name t in scope, or NULL if there is none. */
-static struct symbol *lookup(struct parser *p, struct token t)
-{
-    struct symbol *sym;
-
-    for (sym = *symbol_bucket(p, t); sym != NULL; sym = sym->shadowed) {
-        if (sym->name.len == t.len && memcmp(sym->name.start, t.start, t.len) == 0)
-            return sym;
-    }
-    return NULL;
 }
 
 /*
@@ -701,7 +719,7 @@ static struct type *parse_function_suffix(struct parser *p, struct type *type)
     struct node *params = NULL;
     struct symbol *outer;   /* the symbols visible before the parameters */
 
-    outer = p->symbols;
+    outer = begin_scope(p);
     if (p->tok.kind != TOK_RPAREN)
         params = parse_parameter_list(p);
     expect(p, TOK_RPAREN);
@@ -1726,7 +1744,7 @@ static struct node *parse_statement(struct parser *p)
     case TOK_FOR:
         advance(p);
         n = new_node(NODE_FOR);
-        outer = p->symbols;     /* the header is a scope, which the body is inside */
+        outer = begin_scope(p);     /* the header is a scope, which the body is inside */
         expect(p, TOK_LPAREN);
         n->lhs = parse_for_init(p);
         n->lhs->next = parse_for_part(p, TOK_SEMI);
@@ -1995,7 +2013,7 @@ static struct node *parse_compound_statement(struct parser *p)
     struct node **tail;     /* where the next item of the list goes */
     struct symbol *outer;   /* the symbols visible before the block */
 
-    outer = p->symbols;
+    outer = begin_scope(p);
     block = new_node(NODE_BLOCK);
     tail = &block->lhs;
     expect(p, TOK_LBRACE);
@@ -2106,6 +2124,8 @@ static void declare_func_name(struct parser *p)
  *
  * The parameters' scope closed at their ')', but the body needs them, so they
  * are declared again in a scope that closes after the body, with __func__.
+ * That scope is the body's block itself: int f(int x) { int x; } declares x
+ * twice in one scope.
  */
 static struct node *parse_external_declaration(struct parser *p)
 {
@@ -2124,13 +2144,15 @@ static struct node *parse_external_declaration(struct parser *p)
         return first;
     first = parse_init_declarator(p, base, storage, is_inline);
     if (first->kind == NODE_FUNC && p->tok.kind != TOK_COMMA && p->tok.kind != TOK_SEMI) {
-        outer = p->symbols;
+        outer = begin_scope(p);
         for (param = first->lhs; param != NULL; param = param->next) {
             if (param->tok.len > 0)
                 declare(p, param);
         }
         declare_func_name(p);
+        p->depth--;     /* the body's block is the parameters' scope (C99 6.2.1), not one inside it */
         first->rhs = parse_compound_statement(p);
+        p->depth++;
         end_scope(p, outer);
         return with_definition(def, first);
     }
@@ -2168,6 +2190,7 @@ struct node *parse(const char *filename, const char *src, const char **include_d
     pp_init(&p.pp, filename, src, include_dirs, target);
     p.has_ahead = 0;
     p.symbols = NULL;
+    p.depth = 0;
     for (i = 0; i < SYMBOL_BUCKETS; i++)
         p.buckets[i] = NULL;
     predeclare(&p);
