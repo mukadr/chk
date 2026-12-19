@@ -39,6 +39,7 @@
  *     expr    lhs: the expression (an expression statement)
  *     return  lhs: the value, or NULL
  *     break, continue
+ *             tok: the keyword, for errors
  *     goto    tok: the label's name
  *     label   tok: the name; lhs: the statement the label is on
  *     if      lhs: the condition; rhs: the then branch; els: the else branch, or NULL

@@ -686,6 +686,11 @@ The steps, in order: the target; a pass over the tree in `sema.c`, after parsing
 `--dump-ast` shows; names and scopes; tags; the type of every expression; constant expressions;
 `sizeof`, `_Alignof` and the layout of structs; then the checks below, a topic at a time.
 
+Done so far: the target (step 146), and `sema.c` with its first check, `break` and `continue`
+outside a loop (step 147). The pass walks the statements of each function body, counting the
+loops and switches around the statement it is at: a switch counts for `break`, not `continue`.
+`check()` runs after `parse()`, so `--dump-ast` and plain `chk` report its errors alike.
+
 A pass over the tree after parsing, with a symbol table (the parser's name table, grown up), a tag
 table and types. It reports what the grammar allows but C doesn't. The parser defers each of these
 on purpose: AGENTS.md keeps it to grammar. Every check the phase owes, by topic; a design section
@@ -707,7 +712,6 @@ today.
 
 **Statements in context** ("Statement label design")
 
-- `break` outside a loop or a switch, and `continue` outside a loop
 - `case` and `default` outside a switch, two `default`s in one switch, and two `case`s with the
   same value
 

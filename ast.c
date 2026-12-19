@@ -441,7 +441,8 @@ static void dump_list(const struct node *n, int depth)
 
 /*
  * Print one node per line: its kind, then its type and name if it has them.
- * Its children follow, indented by 2 more spaces than itself.
+ * A statement that keeps its keyword for errors, such as break, doesn't print
+ * it again. Its children follow, indented by 2 more spaces than itself.
  */
 static void dump_node(const struct node *n, int depth)
 {
@@ -453,7 +454,7 @@ static void dump_node(const struct node *n, int depth)
     if (n->type != NULL) {
         printf(" ");
         print_declarator(n->type, n->tok);
-    } else if (n->tok.len > 0) {
+    } else if (n->tok.len > 0 && n->kind != NODE_BREAK && n->kind != NODE_CONTINUE) {
         printf(" %.*s", n->tok.len, n->tok.start);
     }
     printf("\n");

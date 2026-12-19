@@ -29,6 +29,9 @@ unit
   func void g
     param void
     block
-      break
-      continue
+      while
+        number 1
+        block
+          break
+          continue
       return

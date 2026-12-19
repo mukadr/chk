@@ -1,0 +1,106 @@
+#include <stdarg.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include "ast.h"
+#include "sema.h"
+
+/*
+ * The semantic phase walks the tree after parsing. The parser checks the
+ * grammar only; this pass checks what C asks of a program beyond it, such as a
+ * break outside a loop. See ROADMAP.md, "Semantic phase".
+ */
+struct sema {
+    int loops;          /* the loops around the statement being checked */
+    int switches;       /* the switches around it */
+};
+
+/* Report an error at token t and stop. */
+static void error_at(struct token t, const char *fmt, ...)
+{
+    va_list ap;
+
+    fprintf(stderr, "%s:%d:%d: error: ", t.file, t.line, t.col);
+    va_start(ap, fmt);
+    vfprintf(stderr, fmt, ap);
+    va_end(ap);
+    fprintf(stderr, "\n");
+    exit(1);
+}
+
+static void check_statement(struct sema *s, struct node *n);
+
+/*
+ * The body of a loop: inside it, break and continue are for that loop.
+ * The body of a switch counts in s->switches instead.
+ */
+static void check_loop_body(struct sema *s, struct node *body)
+{
+    s->loops++;
+    check_statement(s, body);
+    s->loops--;
+}
+
+/*
+ * A statement, and the statements inside it. A block also holds declarations,
+ * which have no statements inside them: C has none inside an expression.
+ */
+static void check_statement(struct sema *s, struct node *n)
+{
+    struct node *item;
+
+    switch (n->kind) {
+    case NODE_BLOCK:
+        for (item = n->lhs; item != NULL; item = item->next)
+            check_statement(s, item);
+        break;
+    case NODE_IF:
+        check_statement(s, n->rhs);
+        if (n->els != NULL)
+            check_statement(s, n->els);
+        break;
+    case NODE_WHILE:
+    case NODE_FOR:
+        check_loop_body(s, n->rhs);
+        break;
+    case NODE_DO:
+        check_loop_body(s, n->lhs);
+        break;
+    case NODE_SWITCH:
+        s->switches++;
+        check_statement(s, n->rhs);
+        s->switches--;
+        break;
+    case NODE_CASE:
+        check_statement(s, n->rhs);
+        break;
+    case NODE_DEFAULT:
+    case NODE_LABEL:
+        check_statement(s, n->lhs);
+        break;
+    case NODE_BREAK:
+        /* C99 6.8.6.3: break ends the innermost loop or switch */
+        if (s->loops == 0 && s->switches == 0)
+            error_at(n->tok, "'break' outside a loop or a switch");
+        break;
+    case NODE_CONTINUE:
+        /* C99 6.8.6.2: continue goes to the end of the innermost loop's body; a switch has none */
+        if (s->loops == 0)
+            error_at(n->tok, "'continue' outside a loop");
+        break;
+    default:
+        break;  /* a declaration, or a statement with no statement inside it */
+    }
+}
+
+void check(struct node *unit)
+{
+    struct sema s;
+    struct node *n;
+
+    s.loops = 0;
+    s.switches = 0;
+    for (n = unit->lhs; n != NULL; n = n->next) {
+        if (n->kind == NODE_FUNC && n->rhs != NULL)
+            check_statement(&s, n->rhs);
+    }
+}

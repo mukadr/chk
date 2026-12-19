@@ -17,8 +17,9 @@ int main(void)
 
 void g(void)
 {
-    /* break outside a loop is a semantic error, left for later; the parser accepts it */
-    break;
-    continue;
+    while (1) {     /* break and continue only in a loop: the semantic phase checks it */
+        break;
+        continue;
+    }
     return;
 }

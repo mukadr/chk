@@ -1715,12 +1715,12 @@ static struct node *parse_statement(struct parser *p)
         break;
     case TOK_BREAK:
         advance(p);
-        n = new_node(NODE_BREAK);
+        n = new_leaf(NODE_BREAK, p->prev);     /* the keyword, where the semantic phase reports */
         expect(p, TOK_SEMI);
         break;
     case TOK_CONTINUE:
         advance(p);
-        n = new_node(NODE_CONTINUE);
+        n = new_leaf(NODE_CONTINUE, p->prev);
         expect(p, TOK_SEMI);
         break;
     case TOK_GOTO:

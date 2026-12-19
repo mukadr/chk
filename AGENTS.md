@@ -5,12 +5,13 @@ Guidance for anyone (human or AI agent) working on chk.
 ## What chk is
 
 chk is a small C frontend, built as a **learning project**. It started with C89 and is growing
-toward C99 and newer standards. It has three parts:
+toward C99 and newer standards. It has four parts:
 
 - `scanner.c`: turns source text into tokens.
 - `pp.c`: the preprocessor. It takes the scanner's tokens, carries out the directives and expands
   the macros, and gives the parser the tokens of the program.
 - `parser.c`: a recursive-descent parser with one token of lookahead.
+- `sema.c`: the semantic phase, a pass over the parser's tree that checks what the grammar can't.
 
 `chk file.c` exits 0 if it accepts the file. Otherwise it prints `file:line:col: error: ...` and exits 1.
 `chk --dump-ast file.c` also prints the syntax tree (`ast.h`, `ast.c`).
@@ -30,7 +31,7 @@ Scope decisions:
   need, and no others: see ROADMAP.md, "System headers design".
 - The parser is building up a tree (AST) step by step. See ROADMAP.md for the node design and which parts are covered so far.
 - The parser checks grammar only. Questions of meaning, such as undeclared names or `break` outside a
-  loop, are left for a later semantic phase. ROADMAP.md, "Semantic phase", lists every check it owes:
+  loop, are left for the semantic phase, `sema.c`. ROADMAP.md, "Semantic phase", lists every check it owes:
   when a step leaves a check for that phase, add it there.
 
 ## The baby-step workflow

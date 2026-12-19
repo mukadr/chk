@@ -4,6 +4,7 @@
 #include "ast.h"
 #include "parser.h"
 #include "pp.h"
+#include "sema.h"
 #include "target.h"
 
 /*
@@ -106,6 +107,7 @@ int main(int argc, char **argv)
         return 0;
     }
     unit = parse(path, src, include_dirs, target);
+    check(unit);
     if (dump)
         dump_ast(unit);
     free(src);
