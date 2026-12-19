@@ -21,3 +21,33 @@ wchar_min: (-0x7fffffff - 1)
 size_type: long unsigned int
 ptrdiff_type: long int
 wchar_type: int
+flt_radix: 2
+flt_eval_method: 0
+decimal_dig: 21
+flt_mant_dig: 24
+flt_dig: 6
+flt_min_exp: (-125)
+flt_min_10_exp: (-37)
+flt_max_exp: 128
+flt_max_10_exp: 38
+flt_max: 3.40282346638528859811704183484516925e+38F
+flt_epsilon: 1.19209289550781250000000000000000000e-7F
+flt_min: 1.17549435082228750796873653722224568e-38F
+dbl_mant_dig: 53
+dbl_dig: 15
+dbl_min_exp: (-1021)
+dbl_min_10_exp: (-307)
+dbl_max_exp: 1024
+dbl_max_10_exp: 308
+dbl_max: ((double)1.79769313486231570814527423731704357e+308L)
+dbl_epsilon: ((double)2.22044604925031308084726333618164062e-16L)
+dbl_min: ((double)2.22507385850720138309023271733240406e-308L)
+ldbl_mant_dig: 64
+ldbl_dig: 18
+ldbl_min_exp: (-16381)
+ldbl_min_10_exp: (-4931)
+ldbl_max_exp: 16384
+ldbl_max_10_exp: 4932
+ldbl_max: 1.18973149535723176502126385303097021e+4932L
+ldbl_epsilon: 1.08420217248550443400745280086994171e-19L
+ldbl_min: 3.36210314311209350626267781732175260e-4932L

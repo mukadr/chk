@@ -69,3 +69,35 @@ wchar_min: __WCHAR_MIN__
 size_type: __SIZE_TYPE__
 ptrdiff_type: __PTRDIFF_TYPE__
 wchar_type: __WCHAR_TYPE__
+
+/* The floating limits, as GCC's <float.h> uses them in C99. */
+flt_radix: __FLT_RADIX__
+flt_eval_method: __FLT_EVAL_METHOD__
+decimal_dig: __DECIMAL_DIG__
+flt_mant_dig: __FLT_MANT_DIG__
+flt_dig: __FLT_DIG__
+flt_min_exp: __FLT_MIN_EXP__
+flt_min_10_exp: __FLT_MIN_10_EXP__
+flt_max_exp: __FLT_MAX_EXP__
+flt_max_10_exp: __FLT_MAX_10_EXP__
+flt_max: __FLT_MAX__
+flt_epsilon: __FLT_EPSILON__
+flt_min: __FLT_MIN__
+dbl_mant_dig: __DBL_MANT_DIG__
+dbl_dig: __DBL_DIG__
+dbl_min_exp: __DBL_MIN_EXP__
+dbl_min_10_exp: __DBL_MIN_10_EXP__
+dbl_max_exp: __DBL_MAX_EXP__
+dbl_max_10_exp: __DBL_MAX_10_EXP__
+dbl_max: __DBL_MAX__
+dbl_epsilon: __DBL_EPSILON__
+dbl_min: __DBL_MIN__
+ldbl_mant_dig: __LDBL_MANT_DIG__
+ldbl_dig: __LDBL_DIG__
+ldbl_min_exp: __LDBL_MIN_EXP__
+ldbl_min_10_exp: __LDBL_MIN_10_EXP__
+ldbl_max_exp: __LDBL_MAX_EXP__
+ldbl_max_10_exp: __LDBL_MAX_10_EXP__
+ldbl_max: __LDBL_MAX__
+ldbl_epsilon: __LDBL_EPSILON__
+ldbl_min: __LDBL_MIN__

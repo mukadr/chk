@@ -27,31 +27,68 @@ static const char *const aarch64_linux_macros[] = {
     NULL
 };
 
+/* The floating formats of the targets, with the values GCC gives them. */
+static const struct float_format ieee_single = {
+    24, 6, -125, -37, 128, 38, 9,
+    "3.40282346638528859811704183484516925e+38",
+    "1.19209289550781250000000000000000000e-7",
+    "1.17549435082228750796873653722224568e-38"
+};
+
+static const struct float_format ieee_double = {
+    53, 15, -1021, -307, 1024, 308, 17,
+    "1.79769313486231570814527423731704357e+308",
+    "2.22044604925031308084726333618164062e-16",
+    "2.22507385850720138309023271733240406e-308"
+};
+
+/* The x87's 80 bits, whose significand has no hidden bit: 64 bits for 64 digits */
+static const struct float_format x87_extended = {
+    64, 18, -16381, -4931, 16384, 4932, 21,
+    "1.18973149535723176502126385303097021e+4932",
+    "1.08420217248550443400745280086994171e-19",
+    "3.36210314311209350626267781732175260e-4932"
+};
+
+static const struct float_format ieee_quad = {
+    113, 33, -16381, -4931, 16384, 4932, 36,
+    "1.18973149535723176508575932662800702e+4932",
+    "1.92592994438723585305597794258492732e-34",
+    "3.36210314311209350626267781732175260e-4932"
+};
+
 /*
  * The targets chk knows, as GCC lays out their types. The fields are in the
  * order of struct target: short, int, long, long long, pointer, float, double,
  * long double and va_list, each as { size, alignment }, then whether char is
- * signed, size_t, ptrdiff_t and wchar_t.
+ * signed, size_t, ptrdiff_t and wchar_t, the floating formats of float, double
+ * and long double, and FLT_EVAL_METHOD.
  */
 static const struct target targets[] = {
     {
         "x86_64-linux",
         { 2, 2 }, { 4, 4 }, { 8, 8 }, { 8, 8 }, { 8, 8 }, { 4, 4 }, { 8, 8 }, { 16, 16 }, { 24, 8 },
         1, TY_ULONG, TY_LONG, TY_INT,
+        &ieee_single, &ieee_double, &x87_extended, 0,
         x86_64_linux_macros
     },
     {
-        /* long long and double are aligned to 4 in a struct, long double is 12 bytes */
+        /*
+         * long long and double are aligned to 4 in a struct, long double is 12 bytes, and the x87
+         * computes float and double as long double
+         */
         "i386-linux",
         { 2, 2 }, { 4, 4 }, { 4, 4 }, { 8, 4 }, { 4, 4 }, { 4, 4 }, { 8, 4 }, { 12, 4 }, { 4, 4 },
         1, TY_UINT, TY_INT, TY_LONG,
+        &ieee_single, &ieee_double, &x87_extended, 2,
         i386_linux_macros
     },
     {
-        /* plain char is unsigned */
+        /* plain char is unsigned, and long double is IEEE's 128 bits, in software */
         "aarch64-linux",
         { 2, 2 }, { 4, 4 }, { 8, 8 }, { 8, 8 }, { 8, 8 }, { 4, 4 }, { 8, 8 }, { 16, 16 }, { 32, 8 },
         0, TY_ULONG, TY_LONG, TY_UINT,
+        &ieee_single, &ieee_double, &ieee_quad, 0,
         aarch64_linux_macros
     }
 };

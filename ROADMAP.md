@@ -668,8 +668,14 @@ target as an option instead of taking the machine it runs on.
   `__CHAR_BIT__`, `__SCHAR_MAX__`, `__SHRT_MAX__`, `__INT_MAX__`, `__LONG_MAX__`,
   `__LONG_LONG_MAX__`, `__WCHAR_MAX__`, `__WCHAR_MIN__`, `__SIZE_TYPE__`, `__PTRDIFF_TYPE__` and
   `__WCHAR_TYPE__` from the entry's sizes and types, and writes them as GCC does:
-  `0x7fffffffL` for a 4-byte `long`. Not done yet: the macros of `<float.h>`, such as
-  `__DBL_MAX__`, so `DBL_MAX` is a name nothing declares.
+  `0x7fffffffL` for a 4-byte `long`.
+- **And so do the floating limits** (step 149d), which GCC's `<float.h>` is made of in the same
+  way: `DBL_MAX` is `__DBL_MAX__`. An entry gives the floating format of `float`, `double` and
+  `long double`, one of a table of four: IEEE's single, double and quad, and the x87's 80 bits,
+  which x86_64 and i386 use for `long double`. The format holds the numbers, and the type the
+  way GCC writes them: `F` after a `float`'s, `L` after a `long double`'s, and a `double`'s as
+  `((double)...L)`. `DECIMAL_DIG` is the `long double` format's, and `FLT_EVAL_METHOD` the
+  entry's: 2 on i386, where the x87 computes `float` and `double` as `long double`.
 - **A test can give options,** in a comment like `expect:`: `/* options: --target=i386-linux */`.
   The same file can then be tested for each target.
 - **The arithmetic is done in 64 bits on any machine.** A target's widest integer, `long long`,
@@ -742,7 +748,7 @@ switches around the statement it is at: a switch counts for `break`, not `contin
 switch counts for `case`. Each switch keeps its own `default`, which a switch inside it saves
 and gives back. Each name in an expression is linked to its declaration (149a, see "Name
 design"), the target predefines the limits of its types (149b), and every function body
-declares `__func__` (149c).
+declares `__func__` (149c); the target also predefines the limits of its floating types (149d).
 `check()` runs after `parse()`, so `--dump-ast` and plain `chk` report its errors alike.
 
 A pass over the tree after parsing, with a symbol table (the parser's name table, grown up), a tag

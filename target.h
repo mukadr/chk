@@ -13,6 +13,24 @@ struct layout {
 };
 
 /*
+ * A floating format: the numbers a floating type can hold, as <float.h> gives
+ * them (C99 5.2.4.2.2). max, epsilon and min are written as GCC writes them,
+ * with no suffix: the type that has the format adds its own.
+ */
+struct float_format {
+    int mant_dig;           /* digits of the significand, in base 2 */
+    int dig;                /* decimal digits that survive a round trip through the type */
+    int min_exp;            /* the exponent range, in base 2 and in base 10 */
+    int min_10_exp;
+    int max_exp;
+    int max_10_exp;
+    int decimal_dig;        /* decimal digits that tell any two values apart */
+    const char *max;        /* the largest value */
+    const char *epsilon;    /* the gap between 1 and the next value up */
+    const char *min;        /* the smallest normalized value above 0 */
+};
+
+/*
  * A target, the machine a program is for: the sizes of its types, and the
  * macros that describe it. char, signed char and unsigned char are 1 byte
  * everywhere, as C says, and so is _Bool on every target chk knows. The signed
@@ -34,6 +52,10 @@ struct target {
     enum type_kind size_type;   /* the type of sizeof, size_t */
     enum type_kind ptrdiff_type;    /* the type of a pointer difference, ptrdiff_t */
     enum type_kind wchar_type;  /* the type of L'x', wchar_t */
+    const struct float_format *float_format;    /* the formats of float, double and long double */
+    const struct float_format *double_format;
+    const struct float_format *long_double_format;
+    int flt_eval_method;        /* FLT_EVAL_METHOD: 2 if float and double are computed as long double */
     const char *const *macros;  /* the macros it predefines, as #define has them, then a NULL */
 };
 

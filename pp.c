@@ -576,13 +576,65 @@ static void predefine_limits(struct pp *pp, const struct target *target)
 }
 
 /*
+ * Predefine a macro whose definition fmt prints, in at most size bytes with
+ * the '\0'. The text lives until chk ends, as the macro's tokens point into it.
+ */
+static void predefinef(struct pp *pp, size_t size, const char *fmt, ...)
+{
+    char *definition;
+    va_list ap;
+
+    definition = alloc(size);
+    va_start(ap, fmt);
+    vsprintf(definition, fmt, ap);
+    va_end(ap);
+    predefine(pp, definition, 0);
+}
+
+/*
+ * Predefine the <float.h> macros, GCC's, of a floating type: __FLT_MAX__ and
+ * the like, for the type that name stands for, FLT, DBL or LDBL. A value is
+ * written as GCC writes it for that type: open, the number, suffix and close.
+ * That is 3.40282346638528859811704183484516925e+38F for a float, and for a
+ * double ((double)1.79769313486231570814527423731704357e+308L).
+ */
+static void predefine_float(struct pp *pp, const char *name, const struct float_format *f, const char *open,
+    const char *suffix, const char *close)
+{
+    predefinef(pp, 64, "__%s_MANT_DIG__ %d", name, f->mant_dig);
+    predefinef(pp, 64, "__%s_DIG__ %d", name, f->dig);
+    predefinef(pp, 64, "__%s_MIN_EXP__ (%d)", name, f->min_exp);
+    predefinef(pp, 64, "__%s_MIN_10_EXP__ (%d)", name, f->min_10_exp);
+    predefinef(pp, 64, "__%s_MAX_EXP__ %d", name, f->max_exp);
+    predefinef(pp, 64, "__%s_MAX_10_EXP__ %d", name, f->max_10_exp);
+    predefinef(pp, 128, "__%s_MAX__ %s%s%s%s", name, open, f->max, suffix, close);
+    predefinef(pp, 128, "__%s_EPSILON__ %s%s%s%s", name, open, f->epsilon, suffix, close);
+    predefinef(pp, 128, "__%s_MIN__ %s%s%s%s", name, open, f->min, suffix, close);
+}
+
+/*
+ * Predefine the macros, GCC's, that its <float.h> is made of: it defines
+ * DBL_MAX as __DBL_MAX__, and so on for each of float, double and long double
+ * (C99 5.2.4.2.2). DECIMAL_DIG is for the widest type, long double.
+ */
+static void predefine_floats(struct pp *pp, const struct target *target)
+{
+    predefine(pp, "__FLT_RADIX__ 2", 0);
+    predefinef(pp, 64, "__FLT_EVAL_METHOD__ %d", target->flt_eval_method);
+    predefinef(pp, 64, "__DECIMAL_DIG__ %d", target->long_double_format->decimal_dig);
+    predefine_float(pp, "FLT", target->float_format, "", "F", "");
+    predefine_float(pp, "DBL", target->double_format, "((double)", "L", ")");
+    predefine_float(pp, "LDBL", target->long_double_format, "", "L", "");
+}
+
+/*
  * Predefine the macros that describe the target, the machine a program is
  * for: its processor, its data model and its system, as its entry in target.c
  * lists them. __CHAR_UNSIGNED__ is defined where plain char is unsigned, as
  * GCC does: glibc's <limits.h> chooses CHAR_MIN by it. They are not C's, so a
  * program may undefine them, as GCC allows. tests/target/macros.c checks that
  * chk and the compiler that built it agree on the default target. So are the
- * limits of its types: see predefine_limits.
+ * limits of its types: see predefine_limits and predefine_floats.
  */
 static void predefine_target(struct pp *pp, const struct target *target)
 {
@@ -593,6 +645,7 @@ static void predefine_target(struct pp *pp, const struct target *target)
     if (!target->char_signed)
         predefine(pp, "__CHAR_UNSIGNED__ 1", 0);
     predefine_limits(pp, target);
+    predefine_floats(pp, target);
 }
 
 /* The macro name after #undef, #ifdef or #ifndef, which must be the last thing on the line. */
