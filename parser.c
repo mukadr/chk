@@ -2090,12 +2090,12 @@ static struct node *parse_translation_unit(struct parser *p)
     return unit;
 }
 
-struct node *parse(const char *filename, const char *src, const char **include_dirs)
+struct node *parse(const char *filename, const char *src, const char **include_dirs, const struct target *target)
 {
     struct parser p;
     int i;
 
-    pp_init(&p.pp, filename, src, include_dirs);
+    pp_init(&p.pp, filename, src, include_dirs, target);
     p.has_ahead = 0;
     p.symbols = NULL;
     for (i = 0; i < SYMBOL_BUCKETS; i++)

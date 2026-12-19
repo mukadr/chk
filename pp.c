@@ -10,7 +10,7 @@
 
 static void predefine(struct pp *pp, const char *definition, int is_standard);
 static void predefine_date_time(struct pp *pp);
-static void predefine_target(struct pp *pp);
+static void predefine_target(struct pp *pp, const struct target *target);
 
 /*
  * Start reading src, the text of the file filename. The macros that C
@@ -20,7 +20,8 @@ static void predefine_target(struct pp *pp);
  * run, and the macros that describe the target. __LINE__ and __FILE__ are not
  * in the table: see builtin_value.
  */
-void pp_init(struct pp *pp, const char *filename, const char *src, const char **include_dirs)
+void pp_init(struct pp *pp, const char *filename, const char *src, const char **include_dirs,
+    const struct target *target)
 {
     int i;
 
@@ -42,7 +43,7 @@ void pp_init(struct pp *pp, const char *filename, const char *src, const char **
     predefine(pp, "__STDC_HOSTED__ 1", 1);
     predefine(pp, "__STDC_VERSION__ 199901L", 1);
     predefine_date_time(pp);
-    predefine_target(pp);
+    predefine_target(pp, target);
 }
 
 /* realloc, but chk stops if memory runs out. */
@@ -466,79 +467,20 @@ static void predefine_date_time(struct pp *pp)
 
 /*
  * Predefine the macros that describe the target, the machine a program is
- * for: its processor, its data model and its system. Headers ask for them, as
- * glibc's choose the layout of a struct by __x86_64__. chk has no target of its
- * own, so it takes the machine it runs on, as the compiler that built it saw
- * it: each of these is defined if that compiler defined it, and to 1, as it
- * did. They are not C's, so a program may undefine them, as GCC allows.
- * tests/target/macros.c checks that chk and the compiler agree.
+ * for: its processor, its data model and its system, as its entry in target.c
+ * lists them. __CHAR_UNSIGNED__ is defined where plain char is unsigned, as
+ * GCC does: glibc's <limits.h> chooses CHAR_MIN by it. They are not C's, so a
+ * program may undefine them, as GCC allows. tests/target/macros.c checks that
+ * chk and the compiler that built it agree on the default target.
  */
-static void predefine_target(struct pp *pp)
+static void predefine_target(struct pp *pp, const struct target *target)
 {
-#ifdef __x86_64__
-    predefine(pp, "__x86_64__ 1", 0);
-#endif
-#ifdef __x86_64
-    predefine(pp, "__x86_64 1", 0);
-#endif
-#ifdef __amd64__
-    predefine(pp, "__amd64__ 1", 0);
-#endif
-#ifdef __amd64
-    predefine(pp, "__amd64 1", 0);
-#endif
-#ifdef __i386__
-    predefine(pp, "__i386__ 1", 0);
-#endif
-#ifdef __i386
-    predefine(pp, "__i386 1", 0);
-#endif
-#ifdef __aarch64__
-    predefine(pp, "__aarch64__ 1", 0);
-#endif
-#ifdef __arm__
-    predefine(pp, "__arm__ 1", 0);
-#endif
-#ifdef __riscv
-    predefine(pp, "__riscv 1", 0);
-#endif
-#ifdef __LP64__
-    predefine(pp, "__LP64__ 1", 0);
-#endif
-#ifdef _LP64
-    predefine(pp, "_LP64 1", 0);
-#endif
-#ifdef __ILP32__
-    predefine(pp, "__ILP32__ 1", 0);
-#endif
-#ifdef _ILP32
-    predefine(pp, "_ILP32 1", 0);
-#endif
-#ifdef __linux__
-    predefine(pp, "__linux__ 1", 0);
-#endif
-#ifdef __linux
-    predefine(pp, "__linux 1", 0);
-#endif
-#ifdef __gnu_linux__
-    predefine(pp, "__gnu_linux__ 1", 0);
-#endif
-#ifdef __unix__
-    predefine(pp, "__unix__ 1", 0);
-#endif
-#ifdef __unix
-    predefine(pp, "__unix 1", 0);
-#endif
-#ifdef __ELF__
-    predefine(pp, "__ELF__ 1", 0);
-#endif
-#ifdef __APPLE__
-    predefine(pp, "__APPLE__ 1", 0);
-#endif
-#ifdef __MACH__
-    predefine(pp, "__MACH__ 1", 0);
-#endif
-    (void)pp;   /* on a machine none of them is for */
+    const char *const *m;
+
+    for (m = target->macros; *m != NULL; m++)
+        predefine(pp, *m, 0);
+    if (!target->char_signed)
+        predefine(pp, "__CHAR_UNSIGNED__ 1", 0);
 }
 
 /* The macro name after #undef, #ifdef or #ifndef, which must be the last thing on the line. */

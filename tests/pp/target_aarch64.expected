@@ -1,0 +1,10 @@
+have_aarch64: 1
+have_LP64: 1
+have_LP64: 1
+have_CHAR_UNSIGNED: 1
+have_linux: 1
+have_linux: 1
+have_gnu_linux: 1
+have_unix: 1
+have_unix: 1
+have_ELF: 1

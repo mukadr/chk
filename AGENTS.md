@@ -15,7 +15,8 @@ toward C99 and newer standards. It has three parts:
 `chk file.c` exits 0 if it accepts the file. Otherwise it prints `file:line:col: error: ...` and exits 1.
 `chk --dump-ast file.c` also prints the syntax tree (`ast.h`, `ast.c`).
 `chk -E file.c` prints the tokens after preprocessing instead, and `-I dir` adds a directory to look for
-included files in.
+included files in. `--target=NAME` names the machine the program is for, one of those in `target.c`; without it,
+chk takes the machine it was built on.
 
 Scope decisions:
 
@@ -115,6 +116,7 @@ The style is also recorded in `.editorconfig`.
 - The runner gives every test `-I tests/include -I tests/include/next`: they hold headers any test can include
   with `<file>`, and the second is the directory after the first, for `#include_next`. A header only one test
   needs goes next to it, e.g. in `tests/pp/include/`; it ends in `.h`, so it is not a test itself.
+- An `ok`, `err`, `ast` or `pp` test may give chk options in a comment, e.g. `/* options: --target=i386-linux */`.
 - The runner also sets `SOURCE_DATE_EPOCH`, so that `__DATE__` and `__TIME__` are the same in every run.
 - Every `tests/err/*.c` starts with a comment naming the error it expects, e.g. `/* expect: expected ';', found '}' */`.
   - chk's output must contain that text, so the test fails if the file is rejected for the wrong reason.

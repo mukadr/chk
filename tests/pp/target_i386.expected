@@ -1,0 +1,10 @@
+have_i386: 1
+have_i386: 1
+have_ILP32: 1
+have_ILP32: 1
+have_linux: 1
+have_linux: 1
+have_gnu_linux: 1
+have_unix: 1
+have_unix: 1
+have_ELF: 1

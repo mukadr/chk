@@ -9,6 +9,9 @@
 # Every err test names the error it expects in a comment:
 #     /* expect: expected ';', found '}' */
 # and chk's output must contain that text.
+#
+# An ok, err, ast or pp test may give chk options in a comment, such as
+#     /* options: --target=i386-linux */
 
 chk="./chk -I tests/include -I tests/include/next"
 # __DATE__ and __TIME__ give this time, Mar  5 2026 14:07:09 UTC, not the time of the run.
@@ -17,9 +20,14 @@ export SOURCE_DATE_EPOCH
 pass=0
 fail=0
 
+# The options a test gives chk, if any.
+options() {
+    sed -n 's|.*/\* options: \(.*\) \*/.*|\1|p' "$1" | head -n 1
+}
+
 for f in tests/ok/*.c; do
     [ -e "$f" ] || continue
-    if $chk "$f" 2>/dev/null; then
+    if $chk $(options "$f") "$f" 2>/dev/null; then
         pass=$((pass + 1))
     else
         echo "FAIL (rejected): $f"
@@ -33,7 +41,7 @@ for f in tests/err/*.c; do
     if [ -z "$expect" ]; then
         echo "FAIL (no expect comment): $f"
         fail=$((fail + 1))
-    elif out=$($chk "$f" 2>&1); then
+    elif out=$($chk $(options "$f") "$f" 2>&1); then
         echo "FAIL (accepted): $f"
         fail=$((fail + 1))
     elif ! printf '%s\n' "$out" | grep -qF -- "$expect"; then
@@ -52,7 +60,7 @@ for f in tests/ast/*.c; do
     if [ ! -e "$expected" ]; then
         echo "FAIL (no .expected file): $f"
         fail=$((fail + 1))
-    elif ! out=$($chk --dump-ast "$f" 2>&1); then
+    elif ! out=$($chk $(options "$f") --dump-ast "$f" 2>&1); then
         echo "FAIL (rejected): $f"
         printf '    %s\n' "$out"
         fail=$((fail + 1))
@@ -71,7 +79,7 @@ for f in tests/pp/*.c; do
     if [ ! -e "$expected" ]; then
         echo "FAIL (no .expected file): $f"
         fail=$((fail + 1))
-    elif ! out=$($chk -E "$f" 2>&1); then
+    elif ! out=$($chk $(options "$f") -E "$f" 2>&1); then
         echo "FAIL (rejected): $f"
         printf '    %s\n' "$out"
         fail=$((fail + 1))

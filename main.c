@@ -4,6 +4,7 @@
 #include "ast.h"
 #include "parser.h"
 #include "pp.h"
+#include "target.h"
 
 /*
  * Print the tokens of a file after preprocessing, for chk -E: each line of
@@ -11,13 +12,13 @@
  * whitespace between them. The spacing of the file is not kept, nor its blank
  * lines, comments and directives.
  */
-static void print_tokens(const char *path, const char *src, const char **include_dirs)
+static void print_tokens(const char *path, const char *src, const char **include_dirs, const struct target *target)
 {
     struct pp pp;
     struct token t;
     int first = 1;
 
-    pp_init(&pp, path, src, include_dirs);
+    pp_init(&pp, path, src, include_dirs, target);
     for (t = pp_next_token(&pp); t.kind != TOK_EOF; t = pp_next_token(&pp)) {
         if (t.bol && !first)
             printf("\n");
@@ -32,18 +33,22 @@ static void print_tokens(const char *path, const char *src, const char **include
 
 static int usage(void)
 {
-    fprintf(stderr, "usage: chk [--dump-ast | -E] [-I dir]... <file>\n");
+    fprintf(stderr, "usage: chk [--dump-ast | -E] [--target=NAME] [-I dir]... <file>\n");
     return 1;
 }
 
 /*
  * The options come in any order, before or after the file. Each -I names a
- * directory to look for included files in, as -I dir or -Idir.
+ * directory to look for included files in, as -I dir or -Idir. --target names
+ * the machine the program is for, from those in target.c; without it, chk
+ * takes the machine it was built on.
  */
 int main(int argc, char **argv)
 {
     const char *path = NULL;
     const char **include_dirs;
+    const char *target_name = NULL;
+    const struct target *target;
     int ndirs = 0;
     int dump = 0;
     int tokens = 0;
@@ -65,6 +70,8 @@ int main(int argc, char **argv)
             include_dirs[ndirs++] = argv[++i];
         else if (strncmp(argv[i], "-I", 2) == 0 && argv[i][2] != '\0')
             include_dirs[ndirs++] = argv[i] + 2;
+        else if (strncmp(argv[i], "--target=", 9) == 0 && target_name == NULL)
+            target_name = argv[i] + 9;
         else if (argv[i][0] != '-' && path == NULL)
             path = argv[i];
         else
@@ -73,6 +80,19 @@ int main(int argc, char **argv)
     if (path == NULL)
         return usage();
     include_dirs[ndirs] = NULL;
+    if (target_name != NULL) {
+        target = find_target(target_name);
+        if (target == NULL) {
+            fprintf(stderr, "chk: unknown target '%s'\n", target_name);
+            return 1;
+        }
+    } else {
+        target = default_target();
+        if (target == NULL) {
+            fprintf(stderr, "chk: no target for this machine: give one with --target\n");
+            return 1;
+        }
+    }
 
     src = read_file(path);
     if (src == NULL) {
@@ -80,12 +100,12 @@ int main(int argc, char **argv)
         return 1;
     }
     if (tokens) {
-        print_tokens(path, src, include_dirs);
+        print_tokens(path, src, include_dirs, target);
         free(src);
         free(include_dirs);
         return 0;
     }
-    unit = parse(path, src, include_dirs);
+    unit = parse(path, src, include_dirs, target);
     if (dump)
         dump_ast(unit);
     free(src);

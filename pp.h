@@ -2,6 +2,7 @@
 #define PP_H
 
 #include "scanner.h"
+#include "target.h"
 
 /* How many lists the macros are spread over: a power of two, so a hash picks one with a mask. */
 #define MACRO_BUCKETS 4096
@@ -66,7 +67,8 @@ struct pp {
 };
 
 char *read_file(const char *path);
-void pp_init(struct pp *pp, const char *filename, const char *src, const char **include_dirs);
+void pp_init(struct pp *pp, const char *filename, const char *src, const char **include_dirs,
+    const struct target *target);
 struct token pp_next_token(struct pp *pp);
 
 #endif

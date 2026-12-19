@@ -1,6 +1,7 @@
 /*
- * The macros chk predefines for the target, as the compiler that built it does: the runner
- * checks that chk -E prints what cc -E -P prints. The same list as predefine_target's in pp.c.
+ * The macros chk predefines for the default target, as the compiler that built it does: the runner
+ * checks that chk -E prints what cc -E -P prints. Every macro a target in target.c may define, and a
+ * few no target there defines, which cc must not define either.
  * Each line names the macro, as have_ and the name without its underscores, which no compiler
  * defines (in GNU mode, cc defines linux and unix), and then gives its value.
  */
@@ -42,6 +43,9 @@ have_ILP32: __ILP32__
 #endif
 #ifdef _ILP32
 have_ILP32: _ILP32
+#endif
+#ifdef __CHAR_UNSIGNED__
+have_CHAR_UNSIGNED: __CHAR_UNSIGNED__
 #endif
 #ifdef __linux__
 have_linux: __linux__

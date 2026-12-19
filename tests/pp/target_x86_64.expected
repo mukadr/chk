@@ -1,0 +1,12 @@
+have_x86_64: 1
+have_x86_64: 1
+have_amd64: 1
+have_amd64: 1
+have_LP64: 1
+have_LP64: 1
+have_linux: 1
+have_linux: 1
+have_gnu_linux: 1
+have_unix: 1
+have_unix: 1
+have_ELF: 1
