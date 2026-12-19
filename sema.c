@@ -1212,6 +1212,30 @@ static int is_lvalue(const struct node *n)
 }
 
 /*
+ * & takes the address of the lvalue n->lhs (C99 6.5.3.2), which can't be a
+ * bit-field, as one may start inside a byte, nor an object declared
+ * register, which may have no address; nor a part of one, so &rs.m is out
+ * when rs is register, as GCC has it. A member reached through a pointer,
+ * p->m or (*p).m, is in another object, which is not a variable's.
+ */
+static void check_address(const struct node *n)
+{
+    const struct node *operand = n->lhs;
+
+    if ((operand->kind == NODE_DOT || operand->kind == NODE_ARROW) && operand->decl != NULL &&
+        operand->decl->lhs != NULL) {
+        error_at(n->tok, "'&' can't take the address of bit-field '%.*s'", operand->decl->tok.len,
+            operand->decl->tok.start);
+    }
+    while (operand->kind == NODE_DOT)
+        operand = operand->lhs;
+    if (operand->kind == NODE_IDENT && operand->decl->storage.kind == TOK_REGISTER) {
+        error_at(n->tok, "'&' can't take the address of register variable '%.*s'", operand->tok.len,
+            operand->tok.start);
+    }
+}
+
+/*
  * The operand of an operator that stores into it or takes its address must
  * be an lvalue (C99 6.5.2.4, 6.5.3.1, 6.5.3.2, 6.5.16): the left one of an
  * assignment, that of ++ and --, and that of &, which also takes a function
@@ -1222,8 +1246,11 @@ static void check_lvalue(const struct node *n)
 {
     const struct node *operand = n->lhs;
 
-    if (is_lvalue(operand))
+    if (is_lvalue(operand)) {
+        if (n->tok.kind == TOK_AMP)
+            check_address(n);
         return;
+    }
     if (n->kind == NODE_ASSIGN)
         error_at(n->tok, "lvalue required as left operand of assignment");
     if (n->tok.kind == TOK_INC)
