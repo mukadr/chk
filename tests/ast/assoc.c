@@ -1,5 +1,5 @@
 /* Which way operators of the same level group. */
-int f(int a);
+int (*f(int a))(int);    /* returns a pointer to a function, which can be called in turn */
 
 int main(void)
 {

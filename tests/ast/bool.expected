@@ -10,7 +10,7 @@ unit
     param void
     block
       var _Bool b
-        call
+        call : _Bool
           ident is_even -> func 5:7 : _Bool (int n)
           number 4 : int
       return

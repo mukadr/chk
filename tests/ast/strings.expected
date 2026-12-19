@@ -4,27 +4,27 @@ unit
     param void
     block
       expr
-        call
+        call : int
           ident puts -> func 2:5 : int ()
           string "hello, world\n" : char [14]
       expr
-        call
+        call : int
           ident puts -> func 2:5 : int ()
           string "" : char [1]
       expr
-        call
+        call : int
           ident puts -> func 2:5 : int ()
           string "it's" : char [5]
       expr
-        call
+        call : int
           ident puts -> func 2:5 : int ()
           string "say \"hi\"" : char [9]
       expr
-        call
+        call : int
           ident puts -> func 2:5 : int ()
           string "\x41\102\t\\" : char [5]
       expr
-        call
+        call : int
           ident puts -> func 2:5 : int ()
           string "/* not a comment */" : char [20]
       expr

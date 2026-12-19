@@ -31,7 +31,7 @@ unit
       expr
         assign =
           arrow value
-            call
+            call : struct Node@2:8 *
               ident head -> func 7:14 : struct Node@2:8 *(void)
           number 2 : int
       expr

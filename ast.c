@@ -441,10 +441,14 @@ static void dump_list(const struct node *n, int depth)
         dump_node(n, depth);
 }
 
-/* Does n keep its own keyword in tok, for errors? The dump doesn't print it again. */
+/*
+ * Does n keep a token in tok only for errors, its keyword or the ( of a call
+ * and the [ of an index? The dump doesn't print it: its kind says it already.
+ */
 static int keeps_keyword(const struct node *n)
 {
-    return n->kind == NODE_BREAK || n->kind == NODE_CONTINUE || n->kind == NODE_CASE || n->kind == NODE_DEFAULT;
+    return n->kind == NODE_BREAK || n->kind == NODE_CONTINUE || n->kind == NODE_CASE || n->kind == NODE_DEFAULT ||
+        n->kind == NODE_CALL || n->kind == NODE_INDEX;
 }
 
 /*

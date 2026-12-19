@@ -36,7 +36,7 @@ unit
         assign = : int
           ident x -> var 6:9 : int
           unary sizeof
-            call
+            call : int
               ident f -> func 2:5 : int (void)
       expr
         assign = : int

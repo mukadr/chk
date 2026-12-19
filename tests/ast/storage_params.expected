@@ -20,7 +20,7 @@ unit
     block
       return
         binary +
-          call
+          call : int
             ident sum -> func 5:5 : int (register int n, register const char *s)
             number 1 : int
             string "a" : char [2]

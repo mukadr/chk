@@ -51,7 +51,7 @@ unit
             number 1 : int
           ident i -> var 9:9 : int
       return
-        call
+        call : int
           ident f -> func 5:5 : int (int n, int a[])
           ident x -> var 2:5 : int
           ident a -> param 5:18 : int *

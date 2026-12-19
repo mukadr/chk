@@ -18,11 +18,11 @@ unit
     param void
     block
       return
-        call
+        call : int
           ident printf -> func 2:5 : int (const char *fmt, ...)
           string "%d %d\n" : char [7]
           number 1 : int
-          call
+          call : int
             ident sum -> func 7:5 : int (int n, ...)
             number 2 : int
             number 3 : int

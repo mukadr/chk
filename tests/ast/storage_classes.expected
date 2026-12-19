@@ -34,11 +34,11 @@ unit
           ident r -> var 22:18 : int
           ident a -> var 21:14 : int
       return
-        binary +
+        binary + : int
           binary + : int
             binary + : int
               ident r -> var 22:18 : int
               ident calls -> var 23:16 : int
             ident count -> var 24:16 : int
-          call
+          call : int
             ident helper -> func 14:12 : int (void)

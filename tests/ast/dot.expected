@@ -38,7 +38,7 @@ unit
           ident x -> var 13:9 : int
           binary +
             dot x
-              call
+              call : struct Point@4:8
                 ident origin -> func 7:14 : struct Point@4:8 (void)
             unary -
               dot y

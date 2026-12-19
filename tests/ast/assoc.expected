@@ -1,5 +1,5 @@
 unit
-  func int f
+  func int (*f)(int)
     param int a
   func int main
     param void
@@ -36,9 +36,9 @@ unit
           unary ! : int
             ident a -> var 6:9 : int
       expr
-        call
-          call
-            ident f -> func 2:5 : int (int a)
+        call : int
+          call : int (*)(int)
+            ident f -> func 2:7 : int (*(int a))(int)
             ident a -> var 6:9 : int
           ident b -> var 7:9 : int
       return

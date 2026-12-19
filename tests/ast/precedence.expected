@@ -25,9 +25,9 @@ unit
             ident a -> var 6:9 : int
           ident b -> var 7:9 : int
       expr
-        binary +
-          unary !
-            call
+        binary + : int
+          unary ! : int
+            call : int
               ident f -> func 2:5 : int (int a)
               ident a -> var 6:9 : int
           number 1 : int

@@ -991,7 +991,10 @@ extension. Assignments (166a) have their left operand's type without its qualifi
 one such as `%=` takes the operands its operator takes, but no pointer on the right of `+=` or `-=`;
 `++` and `--` keep their operand's type, which must be real or a pointer to an object of known size;
 a comma has its right operand's value. Whether the right operand of `=` may be stored in the left
-one waits for the assignment checks.
+one waits for the assignment checks. A call (167) has the type its function returns, without
+qualifiers: it calls a function or a pointer to one, and what it returns must be complete there; its
+arguments wait for the assignment checks. A call node keeps its `(`, and an index its `[`, for
+errors.
 `check()` runs after `parse()`, so `--dump-ast` and plain `chk` report its errors alike.
 
 A pass over the tree after parsing, with a symbol table (the parser's name table, grown up), a tag

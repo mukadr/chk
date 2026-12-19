@@ -13,6 +13,3 @@ int main(void)
     (add)(1, 2);
     return add(1, 2) + 1;
 }
-
-/* grammatically a call; that 1 is not a function is a semantic error */
-int odd(void) { return (1)(2); }

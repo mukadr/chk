@@ -6,20 +6,20 @@ unit
       var __builtin_va_list ap
       var __builtin_va_list copy
       expr
-        call
+        call : void
           ident __builtin_va_start -> func built-in : void ()
           ident ap -> var 4:23 : __builtin_va_list
           ident n -> param 2:12 : int
       expr
-        call
+        call : void
           ident __builtin_va_copy -> func built-in : void ()
           ident copy -> var 4:27 : __builtin_va_list
           ident ap -> var 4:23 : __builtin_va_list
       expr
-        call
+        call : void
           ident __builtin_va_end -> func built-in : void ()
           ident copy -> var 4:27 : __builtin_va_list
       expr
-        call
+        call : void
           ident __builtin_va_end -> func built-in : void ()
           ident ap -> var 4:23 : __builtin_va_list

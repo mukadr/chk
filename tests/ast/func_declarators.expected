@@ -29,10 +29,10 @@ unit
           ident p -> var 19:11 : int (*)(void)
           ident fp -> var 5:7 : int (*)(void)
       return
-        binary +
-          call
+        binary + : int
+          call : int
             unary * : int (void)
               ident p -> var 19:11 : int (*)(void)
-          call
+          call : int
             ident local -> func 18:9 : int (int)
             ident z -> var 18:21 : int

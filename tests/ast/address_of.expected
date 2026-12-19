@@ -35,7 +35,7 @@ unit
             unary * : int
               ident p -> var 7:10 : int *
       expr
-        call
+        call : int
           ident f -> func 2:5 : int (int *p)
           unary & : int *
             ident x -> var 6:9 : int

@@ -1307,13 +1307,13 @@ static struct node *parse_postfix_operators(struct parser *p, struct node *n)
 
     for (;;) {
         if (accept(p, TOK_LBRACKET)) {
-            sub = new_node(NODE_INDEX);
+            sub = new_leaf(NODE_INDEX, p->prev);    /* the [, for errors */
             sub->lhs = n;
             sub->rhs = parse_expression(p);
             expect(p, TOK_RBRACKET);
             n = sub;
         } else if (accept(p, TOK_LPAREN)) {
-            call = new_node(NODE_CALL);
+            call = new_leaf(NODE_CALL, p->prev);    /* the (, for errors */
             call->lhs = n;
             if (p->tok.kind != TOK_RPAREN)
                 call->rhs = parse_argument_list(p);

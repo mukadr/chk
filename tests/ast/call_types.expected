@@ -1,0 +1,55 @@
+unit
+  struct S
+    field int x
+  func int f
+    param int
+  func const int h
+    param void
+  func void v
+    param void
+  func struct S@2:8 s
+    param void
+  func char *(*pick)(void)
+    param int
+  func void t
+    param int (*fp)(int)
+    param int (**fpp)(int)
+    block
+      expr
+        call : int
+          ident f -> func 3:5 : int (int)
+          number 1 : int
+      expr
+        call : int
+          ident fp -> param 9:14 : int (*)(int)
+          number 1 : int
+      expr
+        call : int
+          unary * : int (int)
+            ident fp -> param 9:14 : int (*)(int)
+          number 1 : int
+      expr
+        call : int
+          unary * : int (int)
+            unary * : int (int)
+              ident fp -> param 9:14 : int (*)(int)
+          number 1 : int
+      expr
+        call : int
+          unary * : int (*)(int)
+            ident fpp -> param 9:31 : int (**)(int)
+          number 1 : int
+      expr
+        call : int
+          ident h -> func 4:11 : const int (void)
+      expr
+        call : void
+          ident v -> func 5:6 : void (void)
+      expr
+        call : struct S@2:8
+          ident s -> func 6:10 : struct S@2:8 (void)
+      expr
+        call : char *
+          call : char *(*)(void)
+            ident pick -> func 7:9 : char *(*(int))(void)
+            number 1 : int

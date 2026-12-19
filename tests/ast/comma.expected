@@ -29,12 +29,12 @@ unit
             ident b -> var 8:9 : int
             number 2 : int
       expr
-        call
+        call : int
           ident f -> func 2:5 : int (int a, int b)
           ident a -> var 7:9 : int
           ident b -> var 8:9 : int
       expr
-        call
+        call : int
           ident g -> func 3:5 : int (int a)
           binary , : int
             ident a -> var 7:9 : int

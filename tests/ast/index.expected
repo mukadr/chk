@@ -45,7 +45,7 @@ unit
         assign = : int
           ident i -> var 7:9 : int
           index
-            call
+            call : int
               ident f -> func 3:5 : int (void)
             index
               ident a -> var 2:5 : int [10]

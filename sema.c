@@ -880,6 +880,30 @@ static struct type *assignment_type(struct sema *s, struct node *n)
 }
 
 /*
+ * The type of the call n (C99 6.5.2.2): the return type of the function it
+ * calls, without qualifiers. What is called must be a function or a pointer to
+ * one, which the conversions make the same, so f(), (*f)() and fp() all call;
+ * and what it returns must be void or complete there, as the call makes one.
+ * Its arguments are checked against the parameters by a later step.
+ */
+static struct type *call_type(struct sema *s, struct node *n)
+{
+    struct type *t, *ret;
+
+    if (n->lhs->etype == NULL)  /* a callee of a kind not typed yet */
+        return NULL;
+    t = converted(n->lhs->etype);
+    if (t->kind != TY_PTR || t->base->kind != TY_FUNC)
+        error_at(n->tok, "what is called is not a function or a pointer to one");
+    ret = t->base->base;
+    if (!is_complete(s, ret)) {
+        error_at(n->tok, "the call returns incomplete type '%s %.*s'", tag_kind_name(tag_node_kind(ret->kind)),
+            ret->tag.len, ret->tag.start);
+    }
+    return unqualified(ret);
+}
+
+/*
  * The type of the unary operator n (C99 6.5.3.2, 6.5.3.3), whose operand has
  * been given its type, and an error if the operand has a type the operator
  * can't take: + and - take an arithmetic operand, ~ an integer, and both give
@@ -1152,9 +1176,13 @@ static void check_expression(struct sema *s, struct node *n)
         check_expression(s, n->rhs);
         break;
     case NODE_INIT:
-    case NODE_CALL:
         check_expressions(s, n->lhs);
         check_expressions(s, n->rhs);
+        break;
+    case NODE_CALL:
+        check_expression(s, n->lhs);
+        check_expressions(s, n->rhs);
+        n->etype = call_type(s, n);
         break;
     default:
         /* an operator: unary, postfix, binary, assign, index, dot, arrow or cond */

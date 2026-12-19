@@ -14,12 +14,12 @@ unit
       expr
         assign = : int
           ident x -> var 6:9 : int
-          call
+          call : int
             ident f -> func 2:5 : int (int a, int b)
             ident y -> var 7:9 : int
             number 2 : int
       expr
-        call
+        call : int
           ident f -> func 2:5 : int (int a, int b)
           number 1 : int
           number 2 : int
