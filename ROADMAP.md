@@ -892,7 +892,10 @@ the token is now emptied whole (157). Two declarations of one name must have the
 after a declaration with external linkage, or an object with none after `static`, is an error
 (158, C99 6.2.2). A block's `extern`, or a function declared in a block, means the declaration
 with linkage further out, if one is visible, and its type must agree (159a): the parser links it
-as `outer`, as it links a declaration in the same scope as `redeclares`.
+as `outer`, as it links a declaration in the same scope as `redeclares`. Declarations with linkage
+that can't see each other mean one object or function too, as two blocks' `extern int y;`: the
+pass keeps a table of every name with linkage in the file, and each declaration must agree with
+the first of its name, in linkage and type (159b, C99 6.2.2, 6.2.7), as GCC checks.
 `check()` runs after `parse()`, so `--dump-ast` and plain `chk` report its errors alike.
 
 A pass over the tree after parsing, with a symbol table (the parser's name table, grown up), a tag
@@ -907,9 +910,6 @@ today.
   that agree: `int x; long x;` and `int f(void); int f(int);` are errors (155a, 155b, see "Type
   compatibility design"); array sizes and an enum's integer type are compared once constant
   expressions are evaluated
-- declarations with external linkage that can't see each other must agree too (159b), as GCC
-  checks: two blocks' `extern`s, `void f(void) { extern int y; } long y;`, or an `extern` whose
-  file-scope declaration is hidden by a local (C99 6.2.7)
 - incomplete types where 153d doesn't look yet: an array of an incomplete element outside an
   object or a member, as in a parameter, `void f(struct S a[]);`, a cast or a typedef; and a
   function definition's parameters and return type (C99 6.7.5.3, 6.9.1)

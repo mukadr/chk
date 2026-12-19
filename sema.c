@@ -17,6 +17,14 @@
  * declarations, which are initializers, enumerator values, bit-field widths
  * and the sizes of arrays in types.
  */
+#define LINKED_BUCKETS 1024     /* a power of two, so a hash picks one with a mask */
+
+/* A name with linkage, in the table of them all: see check_linked. */
+struct linked {
+    struct node *decl;      /* its first declaration with linkage in the file */
+    struct linked *next;    /* the next in the same bucket */
+};
+
 struct sema {
     int file_scope;     /* 1 outside any function body */
     int loops;          /* the loops around the statement being checked */
@@ -34,6 +42,7 @@ struct sema {
     size_t ntentative;
     struct node **members;          /* the named members of the struct being checked: see check_members */
     size_t nmembers;
+    struct linked *linked[LINKED_BUCKETS];  /* the names with linkage so far, by the hash of the name */
 };
 
 /* Report an error at token t and stop. */
@@ -223,7 +232,44 @@ static int is_internal(struct node *n)
         return 1;
     if ((n->storage.kind == TOK_EXTERN || n->kind == NODE_FUNC) && n->redeclares != NULL)
         return is_internal(n->redeclares);
+    if ((n->storage.kind == TOK_EXTERN || n->kind == NODE_FUNC) && n->outer != NULL)
+        return is_internal(n->outer);     /* a block's extern int x;, after static int x; */
     return 0;
+}
+
+/*
+ * n, a declaration with linkage, against the first one of its name in the
+ * file. Declarations of a name with linkage mean one object or function, even
+ * where neither can see the other, as two blocks' extern int y; (C99 6.2.2,
+ * 6.2.7): they must agree in linkage and type, as GCC checks. The parser's
+ * links reach only what is in scope; this table reaches the whole file.
+ */
+static void check_linked(struct sema *s, struct node *n)
+{
+    struct linked **bucket;
+    struct linked *l;
+    struct node *first;
+
+    bucket = &s->linked[token_hash(n->tok) & (LINKED_BUCKETS - 1)];
+    for (l = *bucket; l != NULL; l = l->next) {
+        first = l->decl;
+        if (first->tok.len != n->tok.len || memcmp(first->tok.start, n->tok.start, n->tok.len) != 0)
+            continue;
+        if (is_internal(n) != is_internal(first)) {
+            error_at(n->tok, "'%.*s' has %s linkage here, but %s linkage on line %d", n->tok.len, n->tok.start,
+                is_internal(n) ? "internal" : "external", is_internal(first) ? "internal" : "external",
+                first->tok.line);
+        }
+        if (!same_type(n, first)) {
+            error_at(n->tok, "'%.*s' is declared again with another type: the first is on line %d", n->tok.len,
+                n->tok.start, first->tok.line);
+        }
+        return;
+    }
+    l = alloc(sizeof(*l));
+    l->decl = n;
+    l->next = *bucket;
+    *bucket = l;
 }
 
 /*
@@ -238,21 +284,22 @@ static void check_redeclaration(struct sema *s, struct node *n)
         error_at(n->tok, "'%.*s' is declared again with another type: the first is on line %d", n->tok.len,
             n->tok.start, n->outer->tok.line);
     }
-    if (n->redeclares == NULL)
-        return;
-    if (!(has_linkage(s, n) && has_linkage(s, n->redeclares))) {
+    if (n->redeclares != NULL && !(has_linkage(s, n) && has_linkage(s, n->redeclares))) {
         error_at(n->tok, "'%.*s' is declared twice in one scope: the first is on line %d", n->tok.len, n->tok.start,
             n->redeclares->tok.line);
     }
-    if (is_internal(n) != is_internal(n->redeclares)) {
+    if (n->redeclares != NULL && is_internal(n) != is_internal(n->redeclares)) {
         error_at(n->tok, "'%.*s' has %s linkage here, but %s linkage on line %d", n->tok.len, n->tok.start,
             is_internal(n) ? "internal" : "external", is_internal(n->redeclares) ? "internal" : "external",
             n->redeclares->tok.line);
     }
-    if (!same_type(n, n->redeclares)) {
+    if (n->redeclares != NULL && !same_type(n, n->redeclares)) {
         error_at(n->tok, "'%.*s' is declared again with another type: the first is on line %d", n->tok.len,
             n->tok.start, n->redeclares->tok.line);
     }
+    /* the declarations in scope agree: now those that aren't, anywhere in the file */
+    if ((n->kind == NODE_VAR || n->kind == NODE_FUNC) && has_linkage(s, n))
+        check_linked(s, n);
 }
 
 /* The kind of node a tag of a type of kind kind is declared by: struct, union or enum. */
@@ -738,6 +785,7 @@ void check(struct node *unit)
     s.tentative = NULL;
     s.ntentative = 0;
     s.members = NULL;
+    memset(s.linked, 0, sizeof(s.linked));
     for (n = unit->lhs; n != NULL; n = n->next) {
         s.file_scope = 1;
         check_declaration(&s, n);

@@ -14,6 +14,26 @@ void g(void)
     }
 }
 
+void k(void)
+{
+    extern int later;           /* no later in scope yet: external, and the same object as below */
+    int twice(int);             /* nor any twice: the twice defined below */
+}
+
+int later;
+
+int twice(int a)
+{
+    return 2 * a;
+}
+
+static int s;
+
+void m(void)
+{
+    extern int s;               /* the file's static s: internal, so it agrees with it */
+}
+
 void h(void)
 {
     static long x;              /* static in a block has no linkage: a new x */
