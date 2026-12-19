@@ -63,12 +63,12 @@ unit
           binary ,
             assign =
               ident a -> var 7:9 : int
-              binary +
+              binary + : int
                 ident a -> var 7:9 : int
                 number 1 : int
             assign =
               ident b -> var 8:9 : int
-              binary -
+              binary - : int
                 ident b -> var 8:9 : int
                 number 1 : int
         empty

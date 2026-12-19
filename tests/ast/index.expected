@@ -23,7 +23,7 @@ unit
             number 2 : int
           index
             ident a -> var 2:5 : int [10]
-            binary +
+            binary + : int
               ident i -> var 7:9 : int
               number 1 : int
       expr

@@ -18,21 +18,21 @@ unit
       expr
         assign =
           ident a -> var 2:11 : long long
-          binary +
+          binary + : long long
             number 1LL : long long
             number 2ll : long long
       expr
         assign =
           ident e -> var 6:20 : unsigned long long
-          binary +
-            binary +
+          binary + : unsigned long long
+            binary + : unsigned long long
               number 3uLL : unsigned long long
               number 4llu : unsigned long long
             number 5LLU : unsigned long long
       expr
         assign =
           ident e -> var 6:20 : unsigned long long
-          binary +
+          binary + : unsigned long long
             number 0xffULL : unsigned long long
             number 017LL : long long
       return

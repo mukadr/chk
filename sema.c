@@ -588,6 +588,107 @@ static struct type *promoted(struct type *t)
     return t;
 }
 
+/* The rank of an integer type after the promotions (C99 6.3.1.1): 0 for int, 1 for long, 2 for long long. */
+static int rank(enum type_kind kind)
+{
+    if (kind == TY_INT || kind == TY_UINT)
+        return 0;
+    return kind == TY_LONG || kind == TY_ULONG ? 1 : 2;
+}
+
+/* Is kind, an integer type after the promotions, unsigned? TY_UINT follows TY_INT, and so on. */
+static int is_unsigned(enum type_kind kind)
+{
+    return kind == TY_UINT || kind == TY_ULONG || kind == TY_ULLONG;
+}
+
+/*
+ * The usual arithmetic conversions (C99 6.3.1.8): the type that the arithmetic
+ * types a and b, already converted, are both converted to by an operator such
+ * as + or *, and that it gives. If either is floating, it is the wider of
+ * float, double and long double, and complex if either is. Integers are
+ * promoted first; then the one of lower rank is converted to the other's type,
+ * except that where the signed one has the higher rank and an unsigned one of
+ * its rank may not fit, both become that unsigned type. So the target counts:
+ * unsigned int and long give long where long has 64 bits, and unsigned long
+ * where it has 32.
+ */
+static struct type *arithmetic_type(struct sema *s, struct type *a, struct type *b)
+{
+    enum type_kind x, y, real;
+    int complex;
+
+    if (!is_integer(a) || !is_integer(b)) {
+        x = a->kind >= TY_CFLOAT ? a->kind - TY_CFLOAT + TY_FLOAT : a->kind;     /* the real kinds' */
+        y = b->kind >= TY_CFLOAT ? b->kind - TY_CFLOAT + TY_FLOAT : b->kind;
+        complex = a->kind >= TY_CFLOAT || b->kind >= TY_CFLOAT;
+        real = x > y ? x : y;   /* an integer's kind is below TY_FLOAT */
+        return type_basic(complex ? real - TY_FLOAT + TY_CFLOAT : real);
+    }
+    x = promoted(a)->kind;
+    y = promoted(b)->kind;
+    if (x == y)
+        return type_basic(x);
+    if (is_unsigned(x) == is_unsigned(y))
+        return type_basic(rank(x) > rank(y) ? x : y);
+    if (is_unsigned(y)) {   /* x is the signed one */
+        real = x;
+        x = y;
+        y = real;
+    }
+    /* now x is unsigned and y signed */
+    if (rank(x) >= rank(y))
+        return type_basic(x);
+    if (basic_size(s->target, y) > basic_size(s->target, x))
+        return type_basic(y);
+    return type_basic(y + 1);   /* the unsigned type of y's rank */
+}
+
+/*
+ * The type of the binary operator n (C99 6.5.5 to 6.5.7, 6.5.10 to 6.5.12),
+ * and an error if an operand has a type it can't take: * and / take
+ * arithmetic operands, %, &, ^ and | integers, and all of them give their
+ * operands' common type; << and >> take integers and give the left one
+ * promoted, as the right one only counts the bits. + and - take arithmetic
+ * operands too, or a pointer, which a later step types. The comparisons and
+ * the logical operators are typed by a later step too.
+ */
+static struct type *binary_type(struct sema *s, struct node *n)
+{
+    struct type *a, *b;
+
+    if (n->lhs->etype == NULL || n->rhs->etype == NULL)     /* an operand of a kind not typed yet */
+        return NULL;
+    a = converted(n->lhs->etype);
+    b = converted(n->rhs->etype);
+    switch (n->tok.kind) {
+    case TOK_PLUS:
+    case TOK_MINUS:
+        if (a->kind == TY_PTR || b->kind == TY_PTR)
+            return NULL;
+        /* fall through */
+    case TOK_STAR:
+    case TOK_SLASH:
+        if (!is_arithmetic(a) || !is_arithmetic(b))
+            error_at(n->tok, "'%.*s' needs arithmetic operands", n->tok.len, n->tok.start);
+        return arithmetic_type(s, a, b);
+    case TOK_PERCENT:
+    case TOK_AMP:
+    case TOK_CARET:
+    case TOK_PIPE:
+        if (!is_integer(a) || !is_integer(b))
+            error_at(n->tok, "'%.*s' needs integer operands", n->tok.len, n->tok.start);
+        return arithmetic_type(s, a, b);
+    case TOK_SHL:
+    case TOK_SHR:
+        if (!is_integer(a) || !is_integer(b))
+            error_at(n->tok, "'%.*s' needs integer operands", n->tok.len, n->tok.start);
+        return promoted(a);
+    default:
+        return NULL;
+    }
+}
+
 /*
  * The type of the unary operator n (C99 6.5.3.2, 6.5.3.3), whose operand has
  * been given its type, and an error if the operand has a type the operator
@@ -823,6 +924,11 @@ static void check_expression(struct sema *s, struct node *n)
     case NODE_UNARY:
         check_expression(s, n->lhs);
         n->etype = unary_type(n);
+        break;
+    case NODE_BINARY:
+        check_expression(s, n->lhs);
+        check_expression(s, n->rhs);
+        n->etype = binary_type(s, n);
         break;
     case NODE_TYPE:
     case NODE_CAST:

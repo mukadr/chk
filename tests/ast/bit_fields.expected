@@ -9,7 +9,7 @@ unit
     field int delta
       number 4 : int
     field unsigned int
-      binary +
+      binary + : int
         number 2 : int
         number 1 : int
     field int count

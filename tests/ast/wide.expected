@@ -12,6 +12,6 @@ unit
   var int L
     number 1 : int
   var int l
-    binary +
+    binary + : int
       ident L -> var 6:5 : int
       char 'x' : int

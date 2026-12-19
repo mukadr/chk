@@ -24,9 +24,9 @@ unit
                   number 2 : int
           break
           case
-            binary +
+            binary + : int
               number 1 : int
-              binary *
+              binary * : int
                 number 2 : int
                 number 3 : int
             case

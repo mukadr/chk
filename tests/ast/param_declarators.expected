@@ -28,7 +28,7 @@ unit
         index
           index
             ident argv -> param 12:26 : char **
-            binary -
+            binary - : int
               ident argc -> param 12:14 : int
               number 1 : int
           number 0 : int

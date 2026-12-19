@@ -5,7 +5,7 @@ unit
     param int x
     block
       return
-        binary *
+        binary * : int
           ident x -> param 3:30 : int
           ident x -> param 3:30 : int
   func static inline int cube

@@ -5,6 +5,6 @@ unit
     param void
     block
       return
-        binary *
+        binary * : int
           number 10 : int
           number 2 : int

@@ -26,13 +26,13 @@ unit
       expr
         assign =
           ident d -> var 4:12 : double
-          binary -
+          binary - : double
             number 2e3 : double
             number 1 : int
       expr
         assign =
           ident d -> var 4:12 : double
-          binary +
+          binary + : double
             number 1e+1 : double
             number 1 : int
       expr

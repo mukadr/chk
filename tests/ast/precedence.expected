@@ -8,19 +8,19 @@ unit
       var int b
       var int c
       expr
-        binary +
+        binary + : int
           ident a -> var 6:9 : int
-          binary *
+          binary * : int
             ident b -> var 7:9 : int
             ident c -> var 8:9 : int
       expr
-        binary *
-          binary +
+        binary * : int
+          binary + : int
             ident a -> var 6:9 : int
             ident b -> var 7:9 : int
           ident c -> var 8:9 : int
       expr
-        binary *
+        binary * : int
           unary - : int
             ident a -> var 6:9 : int
           ident b -> var 7:9 : int
@@ -61,7 +61,7 @@ unit
             ident c -> var 8:9 : int
       return
         binary <
-          binary +
+          binary + : int
             ident a -> var 6:9 : int
             ident b -> var 7:9 : int
           ident c -> var 8:9 : int

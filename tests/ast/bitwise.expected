@@ -6,21 +6,21 @@ unit
       var int b
       var int c
       expr
-        binary ^
-          binary &
+        binary ^ : int
+          binary & : int
             ident a -> var 4:9 : int
             ident b -> var 5:9 : int
           ident c -> var 6:9 : int
       expr
-        binary ^
+        binary ^ : int
           ident a -> var 4:9 : int
-          binary &
+          binary & : int
             ident b -> var 5:9 : int
             ident c -> var 6:9 : int
       expr
-        binary |
+        binary | : int
           ident a -> var 4:9 : int
-          binary ^
+          binary ^ : int
             ident b -> var 5:9 : int
             ident c -> var 6:9 : int
       expr
@@ -31,26 +31,26 @@ unit
             ident c -> var 6:9 : int
       expr
         binary &&
-          binary |
+          binary | : int
             ident a -> var 4:9 : int
             ident b -> var 5:9 : int
-          binary |
+          binary | : int
             ident b -> var 5:9 : int
             ident c -> var 6:9 : int
       expr
-        binary &
-          binary &
+        binary & : int
+          binary & : int
             ident a -> var 4:9 : int
             ident b -> var 5:9 : int
           ident c -> var 6:9 : int
       expr
         binary &&
           ident a -> var 4:9 : int
-          binary &
+          binary & : int
             ident b -> var 5:9 : int
             ident c -> var 6:9 : int
       return
-        binary |
+        binary | : int
           unary ~ : int
             ident a -> var 4:9 : int
           ident b -> var 5:9 : int

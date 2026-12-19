@@ -1,0 +1,94 @@
+unit
+  func void f
+    param char c
+    param short s
+    param unsigned short us
+    param _Bool b
+    param int i
+    param unsigned int u
+    param long l
+    param unsigned long ul
+    param long long ll
+    param unsigned long long ull
+    param float x
+    param double d
+    param long double ld
+    param float _Complex fc
+    param double _Complex dc
+    block
+      expr
+        binary + : int
+          ident c -> param 3:13 : char
+          ident c -> param 3:13 : char
+      expr
+        binary * : int
+          ident us -> param 3:40 : unsigned short
+          ident s -> param 3:22 : short
+      expr
+        binary ^ : int
+          ident b -> param 3:50 : _Bool
+          ident b -> param 3:50 : _Bool
+      expr
+        binary + : unsigned int
+          ident u -> param 3:69 : unsigned int
+          ident i -> param 3:57 : int
+      expr
+        binary - : long
+          ident i -> param 3:57 : int
+          ident l -> param 3:77 : long
+      expr
+        binary + : long
+          ident u -> param 3:69 : unsigned int
+          ident l -> param 3:77 : long
+      expr
+        binary + : unsigned long long
+          ident ul -> param 3:94 : unsigned long
+          ident ll -> param 4:15 : long long
+      expr
+        binary * : unsigned long long
+          ident l -> param 3:77 : long
+          ident ull -> param 4:38 : unsigned long long
+      expr
+        binary % : unsigned int
+          ident u -> param 3:69 : unsigned int
+          ident i -> param 3:57 : int
+      expr
+        binary & : long
+          ident u -> param 3:69 : unsigned int
+          ident l -> param 3:77 : long
+      expr
+        binary | : long long
+          ident i -> param 3:57 : int
+          ident ll -> param 4:15 : long long
+      expr
+        binary / : float
+          ident i -> param 3:57 : int
+          ident x -> param 4:49 : float
+      expr
+        binary * : double
+          ident x -> param 4:49 : float
+          ident d -> param 4:59 : double
+      expr
+        binary + : long double
+          ident d -> param 4:59 : double
+          ident ld -> param 4:74 : long double
+      expr
+        binary + : double _Complex
+          ident fc -> param 4:93 : float _Complex
+          ident d -> param 4:59 : double
+      expr
+        binary - : double _Complex
+          ident i -> param 3:57 : int
+          ident dc -> param 4:113 : double _Complex
+      expr
+        binary << : long
+          ident l -> param 3:77 : long
+          ident i -> param 3:57 : int
+      expr
+        binary << : int
+          ident i -> param 3:57 : int
+          ident l -> param 3:77 : long
+      expr
+        binary >> : int
+          ident c -> param 3:13 : char
+          number 1 : int

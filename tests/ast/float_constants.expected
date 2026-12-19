@@ -26,15 +26,15 @@ unit
       expr
         assign =
           ident d -> var 4:12 : double
-          binary -
-            binary *
+          binary - : double
+            binary * : double
               number 3.14159 : double
               number 2. : double
             number .5 : double
       expr
         assign =
           ident d -> var 4:12 : double
-          binary +
+          binary + : double
             ident d -> var 4:12 : double
             number .5 : double
       return

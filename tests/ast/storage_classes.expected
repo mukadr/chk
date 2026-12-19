@@ -35,8 +35,8 @@ unit
           ident a -> var 21:14 : int
       return
         binary +
-          binary +
-            binary +
+          binary + : int
+            binary + : int
               ident r -> var 22:18 : int
               ident calls -> var 23:16 : int
             ident count -> var 24:16 : int

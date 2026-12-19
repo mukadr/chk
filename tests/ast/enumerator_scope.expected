@@ -10,7 +10,7 @@ unit
             unary sizeof
               type int
         expr
-          binary *
+          binary * : int
             ident T -> enumerator 9:16 : int
             ident x -> var 6:9 : int
       block

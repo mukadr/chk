@@ -11,7 +11,7 @@ unit
         expr
           assign =
             ident x -> var 4:9 : int
-            binary +
+            binary + : int
               ident x -> var 4:9 : int
               number 1 : int
       if

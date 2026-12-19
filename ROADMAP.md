@@ -976,7 +976,11 @@ of its own; an escape counts as one character, and in a wide string so does one 
 The unary operators (162): `+ - ~` give their operand promoted, `!` an `int`, `*` what a pointer
 points to and `&` a pointer to its operand's own type; an operand of the wrong type is an error.
 The operators take an operand's value, which `converted()` gives: an array or a function becomes
-a pointer, and an lvalue loses its qualifiers.
+a pointer, and an lvalue loses its qualifiers. The arithmetic and bitwise operators (163):
+`* / % + -` and `& ^ |` give their operands' common type, by the usual arithmetic conversions,
+which the target decides (`unsigned int + long` is `long` on `x86_64-linux`, `unsigned long` on
+`i386-linux`); a shift gives its left operand promoted. `+` and `-` with a pointer wait for
+pointer arithmetic.
 `check()` runs after `parse()`, so `--dump-ast` and plain `chk` report its errors alike.
 
 A pass over the tree after parsing, with a symbol table (the parser's name table, grown up), a tag

@@ -58,7 +58,7 @@ unit
         expr
           assign =
             ident sum -> var 6:9 : int
-            binary *
+            binary * : int
               ident sum -> var 6:9 : int
               ident T -> var 14:12 : int
       var int x

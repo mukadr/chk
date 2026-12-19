@@ -10,7 +10,7 @@ unit
     param int shift
     block
       var char result
-        binary -
+        binary - : int
           ident ch -> param 8:17 : char
           ident shift -> param 8:25 : int
       return

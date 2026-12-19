@@ -12,7 +12,7 @@ unit
           ident self -> var 7:11 : void *
       enum
         enumerator B
-          binary +
+          binary + : int
             ident B -> enumerator 3:8 : int
             number 1 : int
       var int i

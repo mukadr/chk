@@ -28,8 +28,8 @@ unit
           ident x -> var 4:9 : int
           number 1234 : int
       return
-        binary +
-          binary +
+        binary + : int
+          binary + : int
             number 0x10 : int
             number 010 : int
           number 10 : int

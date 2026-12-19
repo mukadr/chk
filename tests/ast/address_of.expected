@@ -44,8 +44,10 @@ unit
           ident x -> var 6:9 : int
           binary &
             ident x -> var 6:9 : int
-            unary & : int *
-              ident x -> var 6:9 : int
+            binary !=
+              unary & : int *
+                ident x -> var 6:9 : int
+              number 0 : int
       expr
         assign =
           ident x -> var 6:9 : int

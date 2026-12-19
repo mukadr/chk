@@ -13,7 +13,7 @@ unit
           break
       switch
         binary ,
-          binary +
+          binary + : int
             ident x -> var 4:9 : int
             number 1 : int
           ident x -> var 4:9 : int

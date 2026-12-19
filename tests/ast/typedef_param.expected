@@ -8,7 +8,7 @@ unit
           ident T -> param 4:10 : int
           number 1 : int
       expr
-        binary *
+        binary * : int
           ident T -> param 4:10 : int
           ident T -> param 4:10 : int
   func void g

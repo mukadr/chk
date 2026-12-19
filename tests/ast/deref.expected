@@ -41,7 +41,7 @@ unit
       expr
         assign =
           ident x -> var 4:9 : int
-          binary *
+          binary * : int
             unary * : int
               ident p -> var 5:10 : int *
             unary * : int
@@ -49,7 +49,7 @@ unit
       expr
         assign =
           ident x -> var 4:9 : int
-          binary *
+          binary * : int
             number 2 : int
             unary * : int
               ident p -> var 5:10 : int *

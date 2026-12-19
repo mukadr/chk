@@ -50,7 +50,7 @@ unit
         number 1 : int
       var int v[3]
         init
-          binary +
+          binary + : int
             ident x -> var 14:9 : int
             number 1 : int
           unary sizeof

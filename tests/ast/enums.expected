@@ -4,7 +4,7 @@ unit
     enumerator GREEN
       number 5 : int
     enumerator BLUE
-      binary +
+      binary + : int
         ident GREEN -> enumerator 2:19 : int
         number 1 : int
   var enum Color@2:6 c

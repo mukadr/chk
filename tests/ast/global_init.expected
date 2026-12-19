@@ -15,7 +15,7 @@ unit
   var char c
     char 'c' : int
   var long big
-    binary <<
+    binary << : long
       number 1L : long
       number 20 : int
   var int (*fp)(void)
@@ -28,6 +28,6 @@ unit
     param void
     block
       return
-        binary +
+        binary + : int
           ident x -> var 2:5 : int
           ident y -> var 4:14 : int
