@@ -1076,14 +1076,15 @@ static struct node *parse_declarator(struct parser *p, enum node_kind kind, stru
  *     type-specifiers abstract-declarator
  *
  * A type with no name to declare, as in sizeof (int *) or (int (*)[3]) p.
- * The result is a type node.
+ * The result is a type node. A struct, union or enum body written in it goes
+ * to the node's def, as it would before a declaration's declarators.
  */
 static struct node *parse_type_name(struct parser *p)
 {
     struct node *n;
 
     n = new_node(NODE_TYPE);
-    n->type = parse_declarator_type(p, parse_type_specifiers(p, NULL, NULL, NULL), NULL, NAME_NONE);
+    n->type = parse_declarator_type(p, parse_type_specifiers(p, &n->def, NULL, NULL), NULL, NAME_NONE);
     return n;
 }
 
@@ -1193,6 +1194,7 @@ static struct node *parse_member_designator(struct parser *p)
 static struct node *parse_primary_expression(struct parser *p)
 {
     struct node *n;
+    struct node *type;      /* the type name of va_arg or offsetof */
     struct symbol *sym;
 
     if (accept(p, TOK_IDENT)) {
@@ -1215,7 +1217,9 @@ static struct node *parse_primary_expression(struct parser *p)
         expect(p, TOK_COMMA);
         if (!is_type_start(p))
             expected(p, "type");
-        n->type = parse_type_name(p)->type;
+        type = parse_type_name(p);
+        n->type = type->type;
+        n->def = type->def;
         expect(p, TOK_RPAREN);
         return n;
     }
@@ -1224,7 +1228,9 @@ static struct node *parse_primary_expression(struct parser *p)
         n = new_node(NODE_OFFSETOF);
         if (!is_type_start(p))
             expected(p, "type");
-        n->type = parse_type_name(p)->type;
+        type = parse_type_name(p);
+        n->type = type->type;
+        n->def = type->def;
         expect(p, TOK_COMMA);
         n->lhs = parse_member_designator(p);
         expect(p, TOK_RPAREN);
@@ -2117,7 +2123,7 @@ static struct node *parse_parameter_declaration(struct parser *p)
     struct node *param;
 
     param = new_node(NODE_PARAM);
-    param->type = parse_declarator_type(p, parse_type_specifiers(p, NULL, &param->storage,
+    param->type = parse_declarator_type(p, parse_type_specifiers(p, &param->def, &param->storage,
         &param->is_inline), &param->tok, NAME_OPTIONAL);
     if (param->tok.len > 0)
         declare(p, param);

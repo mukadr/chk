@@ -29,3 +29,5 @@ unit
         cast int
           unary sizeof
             type struct Q@21:33
+              struct Q
+                field int q

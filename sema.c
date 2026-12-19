@@ -43,6 +43,7 @@ static void error_at(struct token t, const char *fmt, ...)
 static void check_statement(struct sema *s, struct node *n);
 static void check_expression(struct sema *s, struct node *n);
 static void check_declaration(struct sema *s, struct node *n);
+static void check_param(struct sema *s, struct node *param);
 
 /*
  * Has the name n declares linkage, so that declarations of it in different
@@ -79,8 +80,9 @@ static void check_expressions(struct sema *s, struct node *list)
 
 /*
  * The expressions inside a type: the size of an array, such as int a[n], and
- * the types of a function's parameters. A struct's members are in its own
- * node, not in its type, and so is an enum's.
+ * the types of a function's parameters, with any body written in one,
+ * void f(struct S { int a[N]; } *p). A struct's members are in its own node,
+ * not in its type, and so is an enum's.
  */
 static void check_type(struct sema *s, struct type *t)
 {
@@ -91,9 +93,20 @@ static void check_type(struct sema *s, struct type *t)
             check_expression(s, t->size);
         if (t->kind == TY_FUNC) {
             for (param = t->params; param != NULL; param = param->next)
-                check_type(s, param->type);
+                check_param(s, param);
         }
     }
+}
+
+/* A param node: its name, once in its list, and its type, with any body written in it. An ellipsis has none. */
+static void check_param(struct sema *s, struct node *param)
+{
+    if (param->kind != NODE_PARAM)
+        return;
+    check_redeclaration(s, param);
+    if (param->def != NULL)
+        check_declaration(s, param->def);
+    check_type(s, param->type);
 }
 
 /*
@@ -118,6 +131,8 @@ static void check_expression(struct sema *s, struct node *n)
     case NODE_COMPOUND:
     case NODE_VA_ARG:
     case NODE_OFFSETOF:
+        if (n->def != NULL)     /* sizeof (struct S { int a[N]; }) */
+            check_declaration(s, n->def);
         check_type(s, n->type);
         if (n->lhs != NULL)
             check_expressions(s, n->lhs);
@@ -164,12 +179,8 @@ static void check_declaration(struct sema *s, struct node *n)
     case NODE_FUNC:
         check_redeclaration(s, n);
         check_type(s, n->type);
-        for (item = n->lhs; item != NULL; item = item->next) {
-            if (item->kind == NODE_PARAM) {
-                check_redeclaration(s, item);
-                check_type(s, item->type);
-            }
-        }
+        for (item = n->lhs; item != NULL; item = item->next)
+            check_param(s, item);
         break;
     case NODE_TYPEDEF:
         check_redeclaration(s, n);

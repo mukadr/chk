@@ -470,6 +470,8 @@ static void dump_node(const struct node *n, int depth)
     else if (n->decl != NULL)
         printf(" -> %s %d:%d", node_name(n->decl->kind), n->decl->tok.line, n->decl->tok.col);
     printf("\n");
+    if (n->def != NULL)     /* a body written in its type, before what uses it */
+        dump_node(n->def, depth + 1);
     dump_list(n->lhs, depth + 1);
     dump_list(n->rhs, depth + 1);
     dump_list(n->els, depth + 1);

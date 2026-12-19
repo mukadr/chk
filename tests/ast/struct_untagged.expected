@@ -29,3 +29,5 @@ unit
         cast int
           unary sizeof
             type struct (anonymous)@19:33
+              struct
+                field int z

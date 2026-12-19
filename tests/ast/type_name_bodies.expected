@@ -1,0 +1,85 @@
+unit
+  enum
+    enumerator N
+      number 4
+  func void proto
+    param struct P@4:19 *p
+      struct P
+        field int a[N]
+  func int f
+    param struct D@6:14 *p
+      struct D
+        field int d
+    param int n
+    ellipsis
+    block
+      var __builtin_va_list ap
+      var int size
+      var struct L@10:12 *l
+      expr
+        assign =
+          ident size -> var 9:9
+          unary sizeof
+            type struct S@12:27
+              struct S
+                field int s[N]
+      expr
+        assign =
+          ident size -> var 9:9
+          binary +
+            unary sizeof
+              type enum (anonymous)@13:25
+                enum
+                  enumerator E
+                    ident N -> enumerator 2:8
+            ident E -> enumerator 13:27
+      expr
+        assign =
+          ident size -> var 9:9
+          cast int
+            cast struct C@14:26 *
+              struct C
+                field int c
+              number 0
+      expr
+        assign =
+          ident l -> var 10:15
+          unary &
+            compound struct L@10:12
+              struct L -> struct 10:12
+                field int x
+              init
+                number 1
+      expr
+        assign =
+          ident size -> var 9:9
+          arrow v
+            va_arg struct V@16:40 *
+              struct V
+                field int v
+              ident ap -> var 8:23
+      expr
+        assign =
+          ident size -> var 9:9
+          offsetof struct O@17:38
+            struct O
+              field int a
+              field int b
+            designator b
+      expr
+        assign =
+          ident size -> var 9:9
+          unary sizeof
+            type struct A@18:27 (*)(struct B@18:51)
+              struct A
+                field int a
+      return
+        binary +
+          binary +
+            binary +
+              ident size -> var 9:9
+              arrow d
+                ident p -> param 6:28
+            arrow x
+              ident l -> var 10:15
+          ident n -> param 6:35

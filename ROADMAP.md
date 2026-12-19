@@ -351,7 +351,8 @@ postfix-expression:
   children. `parse_type_specifiers` hands it out through `def`, and it comes before the
   declarators' nodes, so `struct S { int x; } a;` dumps as a `struct S` node with its fields, then
   `var struct S a`. A struct defined inside a struct comes before the field that uses it. In a
-  type name or a parameter, `sizeof (struct S { int x; })`, the body is parsed but makes no node.
+  type name or a parameter, `sizeof (struct S { int x; })`, the body is the `def` of the node
+  whose type it is, and the dump shows it as that node's first child (step 153b).
 - **One specifier function reads all three** (`parse_tag_specifier`): keyword, optional tag,
   optional body. Only the body differs, read by `parse_struct_body` or `parse_enum_body`.
 - **A declaration needs no declarator when it has a struct, union or enum specifier:**
@@ -743,10 +744,10 @@ or declared `extern` in a block; a typedef name, a parameter and an enumerator h
 function definition are in its body's own scope (C99 6.2.1), so `int f(int x) { int x; }`
 declares `x` twice: the parser opens no new depth for that block.
 
-Not done yet: a struct, union or enum body written in a type name or a parameter,
-`sizeof (struct { int a[n]; })` or `void f(struct s { int x : W; } *p)`, is in no node of the tree
-(see `parse_type_specifiers`, whose `def` is NULL there), so the walk doesn't reach the names in
-it. The tags step gives such a body a place (153b, see "Tag design").
+A struct, union or enum body written in a type name or a parameter,
+`sizeof (struct { int a[n]; })` or `void f(struct s { int x : W; } *p)`, was in no node of the
+tree at first, so the walk didn't reach the names in it. Step 153b gives it a place: see "Tag
+design".
 
 ### Tag design
 
@@ -824,7 +825,8 @@ pass keeps each function's labels in one list, whatever blocks they are in. Each
 linked to its label, and the dump shows the link (`goto out -> label 12:1`), or a `goto` to a
 label its function doesn't define is an error (152b). A `goto` may jump forward, so the gotos are
 linked once the whole function has been read. Each `struct S` is linked to the node of its tag,
-which the dump shows in the type, `struct S@4:8` (153a, see "Tag design").
+which the dump shows in the type, `struct S@4:8` (153a, see "Tag design"). A body written in a
+type name or a parameter is the `def` of the node whose type it is, which the walk reaches (153b).
 `check()` runs after `parse()`, so `--dump-ast` and plain `chk` report its errors alike.
 
 A pass over the tree after parsing, with a symbol table (the parser's name table, grown up), a tag

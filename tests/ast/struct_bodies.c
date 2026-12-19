@@ -18,5 +18,5 @@ int main(void)
     struct B { char c; };   /* in a block too */
     struct B b;
 
-    return (int) sizeof (struct Q { int q; });    /* a body in a type name makes no node */
+    return (int) sizeof (struct Q { int q; });    /* a body in a type name is the type's */
 }
