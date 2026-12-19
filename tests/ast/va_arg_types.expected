@@ -36,7 +36,7 @@ unit
         binary + : unsigned long
           binary + : unsigned long
             offsetof struct T@3:8 : unsigned long
-              designator c
+              designator c -> field 3:24
             ident i -> var 8:9 : int
           dot x -> field 3:16 : int
             ident t -> var 9:14 : struct T@3:8

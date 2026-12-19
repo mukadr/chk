@@ -7,18 +7,18 @@ unit
     field struct Point@2:8 corners[4]
   var unsigned long y
     offsetof struct Point@2:8 : unsigned long
-      designator y
+      designator y -> field 2:27
   var unsigned long c
     offsetof struct Shape@3:8 : unsigned long
-      designator corners
+      designator corners -> field 3:39
       designator
         number 2 : int
-      designator y
+      designator y -> field 2:27
   typedef struct Shape@3:8 Shape
   var unsigned long k
     binary + : unsigned long
       offsetof struct Shape@3:8 : unsigned long
-        designator kind
+        designator kind -> field 3:20
       number 1 : int
   var char pad[__builtin_offsetof(struct Shape@3:8, corners[1 + 1])]
   func int f
@@ -26,7 +26,7 @@ unit
     block
       return
         offsetof struct Shape@3:8 : unsigned long
-          designator corners
+          designator corners -> field 3:39
           designator
             ident i -> param 9:11 : int
-          designator x
+          designator x -> field 2:20

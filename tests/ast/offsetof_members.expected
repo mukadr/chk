@@ -1,0 +1,32 @@
+unit
+  struct P
+    field int x
+    field int y
+  struct T
+    field int n
+    field struct P@2:8 pts[4]
+    union
+      field long l
+      field double d
+    field union (anonymous)@6:11 u
+    struct
+      field char tag
+    field struct (anonymous)@7:12
+    field int w
+      number 3 : int
+  var unsigned long offsets[]
+    init
+      offsetof struct T@3:8 : unsigned long
+        designator pts -> field 5:14
+        designator
+          number 2 : int
+        designator y -> field 2:19
+      offsetof struct T@3:8 : unsigned long
+        designator u -> field 6:33
+        designator d -> field 6:28
+      offsetof struct T@3:8 : unsigned long
+        designator tag -> field 7:19
+      offsetof struct T@3:8 : unsigned long
+        designator pts -> field 5:14
+        designator
+          number 1 : int

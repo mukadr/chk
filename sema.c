@@ -928,6 +928,30 @@ static struct node *find_member(struct node *fields, struct token name)
 }
 
 /*
+ * The member called name of the struct or union t, which must be complete
+ * here, to have members to look in; an error if there is none, as there is
+ * for a name that is no member.
+ */
+static struct node *lookup_member(const struct sema *s, struct type *t, struct token name)
+{
+    struct node *body, *field;
+
+    if (!is_complete(s, t) || (body = body_of(s, t->decl)) == NULL) {
+        error_at(name, "'%s %.*s' is incomplete here: it has no members yet", tag_kind_name(tag_node_kind(t->kind)),
+            t->tag.len, t->tag.start);
+    }
+    field = find_member(body->lhs, name);
+    if (field == NULL) {
+        if (t->tag.len == 0)
+            error_at(name, "'%.*s' is not a member of the %s", name.len, name.start,
+                tag_kind_name(tag_node_kind(t->kind)));
+        error_at(name, "'%.*s' is not a member of '%s %.*s'", name.len, name.start,
+            tag_kind_name(tag_node_kind(t->kind)), t->tag.len, t->tag.start);
+    }
+    return field;
+}
+
+/*
  * The type of the member access n, s.x or p->x (C99 6.5.2.3), and its link to
  * the field it names: the member's type, with the struct's qualifiers added,
  * as an lvalue. The left operand of . is a struct or union, and that of -> a
@@ -937,7 +961,7 @@ static struct node *find_member(struct node *fields, struct token name)
 static struct type *member_type(struct sema *s, struct node *n)
 {
     struct type *t;
-    struct node *body, *field;
+    struct node *field;
 
     if (n->lhs->etype == NULL)  /* an operand of a kind not typed yet */
         return NULL;
@@ -950,20 +974,44 @@ static struct type *member_type(struct sema *s, struct node *n)
     } else if (t->kind != TY_STRUCT && t->kind != TY_UNION) {
         error_at(n->tok, "'.' needs a struct or union on its left");
     }
-    if (!is_complete(s, t) || (body = body_of(s, t->decl)) == NULL) {
-        error_at(n->tok, "'%s %.*s' is incomplete here: it has no members yet", tag_kind_name(tag_node_kind(t->kind)),
-            t->tag.len, t->tag.start);
-    }
-    field = find_member(body->lhs, n->tok);
-    if (field == NULL) {
-        if (t->tag.len == 0)
-            error_at(n->tok, "'%.*s' is not a member of the %s", n->tok.len, n->tok.start,
-                tag_kind_name(tag_node_kind(t->kind)));
-        error_at(n->tok, "'%.*s' is not a member of '%s %.*s'", n->tok.len, n->tok.start,
-            tag_kind_name(tag_node_kind(t->kind)), t->tag.len, t->tag.start);
-    }
+    field = lookup_member(s, t, n->tok);
     n->decl = field;
     return qualified(field->type, t->quals);
+}
+
+/*
+ * The type of offsetof (C99 7.17), GCC's __builtin_offsetof: a size_t. Its
+ * member is a path into the struct or union it names, as a designation is:
+ * a member's name first, then any of .name, for a member of a struct or union
+ * reached so far, and [i], for an element of an array, with an integer index.
+ * Each name links to its field, as member access does, and the member the
+ * path ends at can't be a bit-field, which may start inside a byte.
+ */
+static struct type *offsetof_type(struct sema *s, struct node *n)
+{
+    struct type *t = n->type;
+    struct node *d, *field = NULL;     /* the last member named: an array's, if an index follows */
+
+    if (t->kind != TY_STRUCT && t->kind != TY_UNION)
+        error_at(n->tok, "offsetof needs a struct or union");
+    for (d = n->lhs; d != NULL; d = d->next) {
+        if (d->lhs == NULL) {   /* a name */
+            if (t->kind != TY_STRUCT && t->kind != TY_UNION)
+                error_at(d->tok, "'.' needs a struct or union on its left");
+            field = lookup_member(s, t, d->tok);
+            d->decl = field;
+            t = field->type;
+        } else {
+            if (t->kind != TY_ARRAY)
+                error_at(n->tok, "only an array can be indexed in offsetof");
+            if (d->lhs->etype != NULL && !is_integer(converted(d->lhs->etype)))
+                error_at(n->tok, "an index must be an integer");
+            t = t->base;
+        }
+    }
+    if (field != NULL && field->lhs != NULL)
+        error_at(n->tok, "offsetof can't be applied to a bit-field");
+    return type_basic(s->target->size_type);
 }
 
 /*
@@ -1405,8 +1453,8 @@ static void check_expression(struct sema *s, struct node *n)
             n->etype = compound_type(s, n);
         else if (n->kind == NODE_VA_ARG)
             n->etype = va_arg_type(s, n);
-        else if (n->kind == NODE_OFFSETOF)   /* its member is checked by a later step */
-            n->etype = type_basic(s->target->size_type);
+        else if (n->kind == NODE_OFFSETOF)
+            n->etype = offsetof_type(s, n);
         break;
     case NODE_DESIGNATOR:
         if (n->lhs != NULL)     /* [i]; .x names a member, not an ordinary name */

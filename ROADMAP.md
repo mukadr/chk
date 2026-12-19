@@ -1008,8 +1008,10 @@ without qualifiers: to void from anything, or else from a scalar to a scalar, bu
 pointer and a floating number; it keeps its `(` for errors. A compound literal (170c) is an lvalue
 of the type it names, qualifiers and all, which must be a complete object type or an array of
 unknown size; `va_arg` gives the type asked for, without qualifiers, from a `va_list`, and must not
-read a function or an incomplete type; `offsetof` is a `size_t`, and its member is for 170d. Like a
-cast, each keeps the token it starts with for errors.
+read a function or an incomplete type; `offsetof` is a `size_t`. Like a cast, each keeps the token
+it starts with for errors. `offsetof`'s member (170d) is a path of names and indexes into the struct
+or union, which must be complete; each name links to its field, found as member access finds it,
+each index is an integer into an array, and the path doesn't end at a bit-field.
 `check()` runs after `parse()`, so `--dump-ast` and plain `chk` report its errors alike.
 
 A pass over the tree after parsing, with a symbol table (the parser's name table, grown up), a tag

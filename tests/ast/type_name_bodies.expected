@@ -65,7 +65,7 @@ unit
             struct O
               field int a
               field int b
-            designator b
+            designator b -> field 17:49
       expr
         assign = : int
           ident size -> var 9:9 : int
