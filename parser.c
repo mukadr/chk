@@ -86,16 +86,6 @@ static void verror_at(struct parser *p, struct token t, const char *fmt, va_list
     exit(1);
 }
 
-/* Report an error at token t and stop. */
-static void error_at(struct parser *p, struct token t, const char *fmt, ...)
-{
-    va_list ap;
-
-    va_start(ap, fmt);
-    verror_at(p, t, fmt, ap);
-    va_end(ap);
-}
-
 /* Report an error at the current token and stop. */
 static void error(struct parser *p, const char *fmt, ...)
 {
@@ -629,54 +619,6 @@ static struct type *parse_type_specifiers(struct parser *p, struct node **def, s
     if (type == NULL)
         expected(p, "type");
     return qualified(type, quals);
-}
-
-/*
- * An lvalue names an object, so it can be assigned to: a name, *p, the object
- * p points to, or a[i], an element. Parentheses make no node, so (x) and (*p)
- * are lvalues too. A member s.x is an lvalue when s is one: the member of a
- * struct a function returns, f().x, is not. p->x always is: it is (*p).x. A
- * compound literal (C99), (int) { 1 }, is an unnamed object, so it is one too.
- */
-static int is_lvalue(const struct node *n)
-{
-    switch (n->kind) {
-    case NODE_IDENT:
-    case NODE_INDEX:
-    case NODE_ARROW:
-    case NODE_COMPOUND:
-        return 1;
-    case NODE_UNARY:
-        return n->tok.kind == TOK_STAR;
-    case NODE_DOT:
-        return is_lvalue(n->lhs);
-    default:
-        return 0;
-    }
-}
-
-/*
- * ++ and -- change their operand, and & takes its address, so the operand must
- * be an lvalue. The error points at the operator.
- */
-static void check_lvalue_operand(struct parser *p, struct token op, const struct node *operand)
-{
-    const char *what;
-
-    if (is_lvalue(operand))
-        return;
-    switch (op.kind) {
-    case TOK_INC:
-        what = "increment operand";
-        break;
-    case TOK_DEC:
-        what = "decrement operand";
-        break;
-    default:
-        what = "unary '&' operand";
-        break;
-    }
-    error_at(p, op, "lvalue required as %s", what);
 }
 
 /*
@@ -1333,7 +1275,6 @@ static struct node *parse_postfix_operators(struct parser *p, struct node *n)
             n = sub;
         } else if (accept(p, TOK_INC) || accept(p, TOK_DEC)) {
             op = p->prev;
-            check_lvalue_operand(p, op, n);
             n = new_op(NODE_POSTFIX, op, n, NULL);
         } else {
             return n;
@@ -1374,15 +1315,12 @@ static struct node *parse_unary_expression(struct parser *p)
     if (accept(p, TOK_INC) || accept(p, TOK_DEC)) {
         op = p->prev;
         n = parse_unary_expression(p);
-        check_lvalue_operand(p, op, n);
         return new_op(NODE_UNARY, op, n, NULL);
     }
     if (accept(p, TOK_AMP) || accept(p, TOK_STAR) || accept(p, TOK_MINUS) || accept(p, TOK_PLUS) ||
         accept(p, TOK_BANG) || accept(p, TOK_TILDE)) {
         op = p->prev;
         n = parse_cast_expression(p);
-        if (op.kind == TOK_AMP)
-            check_lvalue_operand(p, op, n);
         return new_op(NODE_UNARY, op, n, NULL);
     }
     if (accept(p, TOK_SIZEOF)) {
@@ -1690,7 +1628,12 @@ static int is_assignment_operator(struct parser *p)
 /*
  * assignment-expression:
  *     conditional-expression
- *     lvalue assignment-operator assignment-expression
+ *     unary-expression assignment-operator assignment-expression
+ *
+ * One token of lookahead can't tell which comes, so a conditional-expression
+ * is read first, and if an assignment operator follows, it was the left
+ * operand. Whether it may be assigned to, an lvalue, is for the semantic
+ * phase, which reports a + 1 = 2 as it reports RED = 1.
  */
 static struct node *parse_assignment_expression(struct parser *p)
 {
@@ -1700,8 +1643,6 @@ static struct node *parse_assignment_expression(struct parser *p)
     n = parse_conditional_expression(p);
     if (!is_assignment_operator(p))
         return n;
-    if (!is_lvalue(n))
-        error(p, "lvalue required as left operand of assignment");
     advance(p);
     op = p->prev;
     return new_op(NODE_ASSIGN, op, n, parse_assignment_expression(p));

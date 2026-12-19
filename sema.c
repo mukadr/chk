@@ -1183,6 +1183,58 @@ static struct type *va_arg_type(const struct sema *s, struct node *n)
 }
 
 /*
+ * Is the expression n, whose type is known if it can be, an lvalue (C99
+ * 6.3.2.1), one that designates an object? A name of a variable or a
+ * parameter is one, not of an enumerator, which is a value, nor of a
+ * function; so is a string literal, an array of its characters, and *p when
+ * p points to an object. a[i], p->x and a compound literal are objects too,
+ * and s.x is one when s is: the member of the struct a call returns is not.
+ * Parentheses make no node, so (x) is an lvalue as x is. A *p of a kind not
+ * typed yet, such as *(c ? p : q), counts as one.
+ */
+static int is_lvalue(const struct node *n)
+{
+    switch (n->kind) {
+    case NODE_IDENT:
+        return n->decl->kind == NODE_VAR || n->decl->kind == NODE_PARAM;
+    case NODE_STRING:
+    case NODE_INDEX:
+    case NODE_ARROW:
+    case NODE_COMPOUND:
+        return 1;
+    case NODE_UNARY:
+        return n->tok.kind == TOK_STAR && (n->etype == NULL || n->etype->kind != TY_FUNC);
+    case NODE_DOT:
+        return is_lvalue(n->lhs);
+    default:
+        return 0;
+    }
+}
+
+/*
+ * The operand of an operator that stores into it or takes its address must
+ * be an lvalue (C99 6.5.2.4, 6.5.3.1, 6.5.3.2, 6.5.16): the left one of an
+ * assignment, that of ++ and --, and that of &, which also takes a function
+ * designator, a function's name or *fp, so &f is the function's address. The
+ * error points at the operator.
+ */
+static void check_lvalue(const struct node *n)
+{
+    const struct node *operand = n->lhs;
+
+    if (is_lvalue(operand))
+        return;
+    if (n->kind == NODE_ASSIGN)
+        error_at(n->tok, "lvalue required as left operand of assignment");
+    if (n->tok.kind == TOK_INC)
+        error_at(n->tok, "lvalue required as increment operand");
+    if (n->tok.kind == TOK_DEC)
+        error_at(n->tok, "lvalue required as decrement operand");
+    if (operand->etype == NULL || operand->etype->kind != TY_FUNC)
+        error_at(n->tok, "lvalue required as unary '&' operand");
+}
+
+/*
  * The type of the unary operator n (C99 6.5.3.2, 6.5.3.3), whose operand has
  * been given its type, and an error if the operand has a type the operator
  * can't take: + and - take an arithmetic operand, ~ an integer, and both give
@@ -1416,6 +1468,8 @@ static void check_expression(struct sema *s, struct node *n)
         break;
     case NODE_UNARY:
         check_expression(s, n->lhs);
+        if (n->tok.kind == TOK_INC || n->tok.kind == TOK_DEC || n->tok.kind == TOK_AMP)
+            check_lvalue(n);
         if (n->tok.kind == TOK_INC || n->tok.kind == TOK_DEC)
             n->etype = increment_type(s, n);
         else if (n->tok.kind == TOK_SIZEOF)
@@ -1425,11 +1479,13 @@ static void check_expression(struct sema *s, struct node *n)
         break;
     case NODE_POSTFIX:
         check_expression(s, n->lhs);
+        check_lvalue(n);
         n->etype = increment_type(s, n);
         break;
     case NODE_ASSIGN:
         check_expression(s, n->lhs);
         check_expression(s, n->rhs);
+        check_lvalue(n);
         n->etype = assignment_type(s, n);
         break;
     case NODE_BINARY:
