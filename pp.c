@@ -219,17 +219,33 @@ static int same_definition(struct macro *a, struct macro *b)
     return 1;
 }
 
+/*
+ * Might a list of n items be full, so that one more needs a bigger one? append
+ * and append_char double a list when it might be, rather than growing it by one
+ * item at each call, so a list of n items is moved at most about log2(n) times.
+ * The room is never written down. A list that starts empty, as NULL and 0, and
+ * grows only this way always has room for at least the smallest power of two
+ * that is n or more, so it can only be full when n is 0 or a power of two.
+ * Making n smaller, as #endif does to pp->ifs, keeps that true.
+ */
+static int may_be_full(size_t n)
+{
+    return (n & (n - 1)) == 0;  /* true for 0 too */
+}
+
 /* Add t at the end of the list *toks of *n tokens. */
 static void append(struct token **toks, int *n, struct token t)
 {
-    *toks = grow(*toks, (*n + 1) * sizeof(**toks));
+    if (may_be_full(*n))
+        *toks = grow(*toks, (*n > 0 ? 2 * *n : 1) * sizeof(**toks));
     (*toks)[(*n)++] = t;
 }
 
 /* Add the character c at the end of the text *buf of *len characters. */
 static void append_char(char **buf, size_t *len, char c)
 {
-    *buf = grow(*buf, *len + 1);
+    if (may_be_full(*len))
+        *buf = grow(*buf, *len > 0 ? 2 * *len : 1);
     (*buf)[(*len)++] = c;
 }
 
