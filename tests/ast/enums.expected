@@ -5,7 +5,7 @@ unit
       number 5
     enumerator BLUE
       binary +
-        ident GREEN -> enumerator 2:19
+        ident GREEN -> enumerator 2:19 : int
         number 1
   var enum Color@2:6 c
   enum
@@ -40,11 +40,11 @@ unit
       var enum Dir@18:10 d
       expr
         assign =
-          ident d -> var 18:36
+          ident d -> var 18:36 : enum Dir@18:10
           cast enum Dir@18:10
             number 1
       return
         binary +
           unary sizeof
             type enum Color@2:6
-          ident d -> var 18:36
+          ident d -> var 18:36 : enum Dir@18:10

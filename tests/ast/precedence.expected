@@ -9,59 +9,59 @@ unit
       var int c
       expr
         binary +
-          ident a -> var 6:9
+          ident a -> var 6:9 : int
           binary *
-            ident b -> var 7:9
-            ident c -> var 8:9
+            ident b -> var 7:9 : int
+            ident c -> var 8:9 : int
       expr
         binary *
           binary +
-            ident a -> var 6:9
-            ident b -> var 7:9
-          ident c -> var 8:9
+            ident a -> var 6:9 : int
+            ident b -> var 7:9 : int
+          ident c -> var 8:9 : int
       expr
         binary *
           unary -
-            ident a -> var 6:9
-          ident b -> var 7:9
+            ident a -> var 6:9 : int
+          ident b -> var 7:9 : int
       expr
         binary +
           unary !
             call
-              ident f -> func 2:5
-              ident a -> var 6:9
+              ident f -> func 2:5 : int (int a)
+              ident a -> var 6:9 : int
           number 1
       expr
         binary ==
           binary <
-            ident a -> var 6:9
-            ident b -> var 7:9
+            ident a -> var 6:9 : int
+            ident b -> var 7:9 : int
           binary <
-            ident b -> var 7:9
-            ident c -> var 8:9
+            ident b -> var 7:9 : int
+            ident c -> var 8:9 : int
       expr
         binary &&
           binary ==
-            ident a -> var 6:9
-            ident b -> var 7:9
+            ident a -> var 6:9 : int
+            ident b -> var 7:9 : int
           binary !=
-            ident b -> var 7:9
-            ident c -> var 8:9
+            ident b -> var 7:9 : int
+            ident c -> var 8:9 : int
       expr
         binary ||
-          ident a -> var 6:9
+          ident a -> var 6:9 : int
           binary &&
-            ident b -> var 7:9
-            ident c -> var 8:9
+            ident b -> var 7:9 : int
+            ident c -> var 8:9 : int
       expr
         assign =
-          ident a -> var 6:9
+          ident a -> var 6:9 : int
           binary ||
-            ident b -> var 7:9
-            ident c -> var 8:9
+            ident b -> var 7:9 : int
+            ident c -> var 8:9 : int
       return
         binary <
           binary +
-            ident a -> var 6:9
-            ident b -> var 7:9
-          ident c -> var 8:9
+            ident a -> var 6:9 : int
+            ident b -> var 7:9 : int
+          ident c -> var 8:9 : int

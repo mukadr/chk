@@ -5,31 +5,31 @@ unit
       var int x
       expr
         assign =
-          ident x -> var 4:9
+          ident x -> var 4:9 : int
           number 0
       label again
         expr
           assign =
-            ident x -> var 4:9
+            ident x -> var 4:9 : int
             binary +
-              ident x -> var 4:9
+              ident x -> var 4:9 : int
               number 1
       if
         binary <
-          ident x -> var 4:9
+          ident x -> var 4:9 : int
           number 10
         goto again -> label 7:1
       block
         label first
           expr
             assign =
-              ident x -> var 4:9
+              ident x -> var 4:9 : int
               cond
-                ident x -> var 4:9
+                ident x -> var 4:9 : int
                 number 1
                 number 2
       switch
-        ident x -> var 4:9
+        ident x -> var 4:9 : int
         block
           case
             number 1
@@ -42,4 +42,4 @@ unit
       label out
         empty
       return
-        ident x -> var 4:9
+        ident x -> var 4:9 : int

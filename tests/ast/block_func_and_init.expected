@@ -7,4 +7,4 @@ unit
       var int x
         number 1
       var int (*fp)(int)
-        ident f -> func 4:9
+        ident f -> func 4:9 : int (int a)

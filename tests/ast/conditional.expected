@@ -10,50 +10,50 @@ unit
       var int x
       expr
         cond
-          ident a -> var 4:9
-          ident b -> var 5:9
-          ident c -> var 6:9
+          ident a -> var 4:9 : int
+          ident b -> var 5:9 : int
+          ident c -> var 6:9 : int
       expr
         cond
-          ident a -> var 4:9
-          ident b -> var 5:9
+          ident a -> var 4:9 : int
+          ident b -> var 5:9 : int
           cond
-            ident c -> var 6:9
-            ident d -> var 7:9
-            ident e -> var 8:9
+            ident c -> var 6:9 : int
+            ident d -> var 7:9 : int
+            ident e -> var 8:9 : int
       expr
         cond
-          ident a -> var 4:9
+          ident a -> var 4:9 : int
           cond
-            ident b -> var 5:9
-            ident c -> var 6:9
-            ident d -> var 7:9
-          ident e -> var 8:9
+            ident b -> var 5:9 : int
+            ident c -> var 6:9 : int
+            ident d -> var 7:9 : int
+          ident e -> var 8:9 : int
       expr
         cond
           binary ||
-            ident a -> var 4:9
-            ident b -> var 5:9
-          ident c -> var 6:9
-          ident d -> var 7:9
+            ident a -> var 4:9 : int
+            ident b -> var 5:9 : int
+          ident c -> var 6:9 : int
+          ident d -> var 7:9 : int
       expr
         assign =
-          ident x -> var 9:9
+          ident x -> var 9:9 : int
           cond
-            ident a -> var 4:9
-            ident b -> var 5:9
-            ident c -> var 6:9
+            ident a -> var 4:9 : int
+            ident b -> var 5:9 : int
+            ident c -> var 6:9 : int
       expr
         cond
-          ident a -> var 4:9
+          ident a -> var 4:9 : int
           assign =
-            ident x -> var 9:9
+            ident x -> var 9:9 : int
             number 1
-          ident c -> var 6:9
+          ident c -> var 6:9 : int
       return
         cond
           binary <
-            ident a -> var 4:9
-            ident b -> var 5:9
-          ident a -> var 4:9
-          ident b -> var 5:9
+            ident a -> var 4:9 : int
+            ident b -> var 5:9 : int
+          ident a -> var 4:9 : int
+          ident b -> var 5:9 : int

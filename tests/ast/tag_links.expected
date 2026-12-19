@@ -49,8 +49,8 @@ unit
         var struct local@42:12 *s
       expr
         assign =
-          ident p -> var 39:18
+          ident p -> var 39:18 : struct list@4:8 *
           unary &
-            ident head -> var 6:3
+            ident head -> var 6:3 : struct list@4:8
       return
         number 0

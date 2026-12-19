@@ -28,5 +28,5 @@ unit
         offsetof struct Shape@3:8
           designator corners
           designator
-            ident i -> param 9:11
+            ident i -> param 9:11 : int
           designator x

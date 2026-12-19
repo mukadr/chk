@@ -13,17 +13,17 @@ unit
     ellipsis
     block
       return
-        ident n -> param 7:13
+        ident n -> param 7:13 : int
   func int main
     param void
     block
       return
         call
-          ident printf -> func 2:5
+          ident printf -> func 2:5 : int (const char *fmt, ...)
           string "%d %d\n"
           number 1
           call
-            ident sum -> func 7:5
+            ident sum -> func 7:5 : int (int n, ...)
             number 2
             number 3
             number 4

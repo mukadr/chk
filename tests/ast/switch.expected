@@ -4,25 +4,25 @@ unit
     block
       var int x
       switch
-        ident x -> var 4:9
+        ident x -> var 4:9 : int
         block
           expr
             assign =
-              ident x -> var 4:9
+              ident x -> var 4:9 : int
               number 1
           break
       switch
         binary ,
           binary +
-            ident x -> var 4:9
+            ident x -> var 4:9 : int
             number 1
-          ident x -> var 4:9
+          ident x -> var 4:9 : int
         expr
           assign =
-            ident x -> var 4:9
+            ident x -> var 4:9 : int
             number 2
       switch
-        ident x -> var 4:9
+        ident x -> var 4:9 : int
         empty
       return
-        ident x -> var 4:9
+        ident x -> var 4:9 : int

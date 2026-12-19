@@ -7,11 +7,11 @@ unit
         if
           binary >
             postfix --
-              ident n -> param 2:11
+              ident n -> param 2:11 : int
             number 0
           goto again -> label 5:1
       return
-        ident n -> param 2:11
+        ident n -> param 2:11 : int
   func int g
     param int n
     block
@@ -19,11 +19,11 @@ unit
         if
           binary >
             postfix --
-              ident n -> param 11:11
+              ident n -> param 11:11 : int
             number 0
           goto again -> label 13:1
       return
-        ident n -> param 11:11
+        ident n -> param 11:11 : int
   func int h
     param void
     block

@@ -12,49 +12,49 @@ unit
       var int x
       expr
         assign =
-          ident p -> var 11:21
+          ident p -> var 11:21 : struct Node@2:8 *
           unary &
-            ident n -> var 11:17
+            ident n -> var 11:17 : struct Node@2:8
       expr
         assign =
           arrow value
-            ident p -> var 11:21
+            ident p -> var 11:21 : struct Node@2:8 *
           number 1
       expr
         assign =
           arrow next
             arrow next
-              ident p -> var 11:21
+              ident p -> var 11:21 : struct Node@2:8 *
           dot next
             unary *
-              ident p -> var 11:21
+              ident p -> var 11:21 : struct Node@2:8 *
       expr
         assign =
           arrow value
             call
-              ident head -> func 7:14
+              ident head -> func 7:14 : struct Node@2:8 *(void)
           number 2
       expr
         assign =
-          ident x -> var 12:9
+          ident x -> var 12:9 : int
           unary -
             arrow value
-              ident p -> var 11:21
+              ident p -> var 11:21 : struct Node@2:8 *
       while
         binary >
           postfix --
-            ident x -> var 12:9
+            ident x -> var 12:9 : int
           number 0
         expr
           assign -=
-            ident x -> var 12:9
+            ident x -> var 12:9 : int
             number 1
       return
         binary +
           dot value
             index
-              ident p -> var 11:21
+              ident p -> var 11:21 : struct Node@2:8 *
               number 0
           arrow value
             unary &
-              ident n -> var 11:17
+              ident n -> var 11:17 : struct Node@2:8

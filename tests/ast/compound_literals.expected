@@ -36,14 +36,14 @@ unit
           number 7
       expr
         assign =
-          ident n -> var 11:9
+          ident n -> var 11:9 : int
           unary ++
             compound int
               init
                 number 9
       expr
         assign =
-          ident n -> var 11:9
+          ident n -> var 11:9 : int
           binary +
             dot x
               compound struct P@2:8
@@ -51,12 +51,12 @@ unit
                   number 3
                   number 4
             arrow y
-              ident q -> var 10:15
+              ident q -> var 10:15 : struct P@2:8 *
       expr
         assign =
-          ident n -> var 11:9
+          ident n -> var 11:9 : int
           call
-            ident sum -> func 5:5
+            ident sum -> func 5:5 : int (int *a, int n)
             compound int []
               init
                 number 1
@@ -64,20 +64,20 @@ unit
             number 2
       expr
         assign =
-          ident n -> var 11:9
+          ident n -> var 11:9 : int
           unary sizeof
             compound int
               init
                 number 1
       expr
         assign =
-          ident n -> var 11:9
+          ident n -> var 11:9 : int
           cast long
             compound int
               init
                 number 8
       return
         binary +
-          ident n -> var 11:9
+          ident n -> var 11:9 : int
           dot x
-            ident p -> var 9:14
+            ident p -> var 9:14 : struct P@2:8

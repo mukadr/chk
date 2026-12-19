@@ -16,7 +16,7 @@ unit
       var char c
       expr
         assign =
-          ident c -> var 15:10
+          ident c -> var 15:10 : char
           unary *
             cast char *const *
               number 0
@@ -28,4 +28,4 @@ unit
             cast int
               cast const char *
                 number 0
-          ident c -> var 15:10
+          ident c -> var 15:10 : char

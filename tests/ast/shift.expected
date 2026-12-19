@@ -7,39 +7,39 @@ unit
       var int c
       expr
         binary <<
-          ident a -> var 4:9
+          ident a -> var 4:9 : int
           binary +
-            ident b -> var 5:9
-            ident c -> var 6:9
+            ident b -> var 5:9 : int
+            ident c -> var 6:9 : int
       expr
         binary >>
           binary +
-            ident a -> var 4:9
-            ident b -> var 5:9
-          ident c -> var 6:9
+            ident a -> var 4:9 : int
+            ident b -> var 5:9 : int
+          ident c -> var 6:9 : int
       expr
         binary <
-          ident a -> var 4:9
+          ident a -> var 4:9 : int
           binary <<
-            ident b -> var 5:9
-            ident c -> var 6:9
+            ident b -> var 5:9 : int
+            ident c -> var 6:9 : int
       expr
         binary >=
           binary >>
-            ident a -> var 4:9
-            ident b -> var 5:9
-          ident c -> var 6:9
+            ident a -> var 4:9 : int
+            ident b -> var 5:9 : int
+          ident c -> var 6:9 : int
       expr
         binary <<
           binary <<
-            ident a -> var 4:9
-            ident b -> var 5:9
-          ident c -> var 6:9
+            ident a -> var 4:9 : int
+            ident b -> var 5:9 : int
+          ident c -> var 6:9 : int
       expr
         binary <=
-          ident a -> var 4:9
-          ident b -> var 5:9
+          ident a -> var 4:9 : int
+          ident b -> var 5:9 : int
       return
         binary >>
-          ident a -> var 4:9
+          ident a -> var 4:9 : int
           number 1

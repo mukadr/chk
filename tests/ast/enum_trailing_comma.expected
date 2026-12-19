@@ -20,8 +20,8 @@ unit
         enumerator A
         enumerator B
       var enum (anonymous)@12:10 x
-        ident B -> enumerator 12:15
+        ident B -> enumerator 12:15 : int
       return
         binary +
-          ident x -> var 12:20
-          ident EXEC -> enumerator 7:5
+          ident x -> var 12:20 : enum (anonymous)@12:10
+          ident EXEC -> enumerator 7:5 : int

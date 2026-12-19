@@ -9,15 +9,15 @@ unit
       var char *S
       expr
         assign =
-          ident T -> var 7:10
+          ident T -> var 7:10 : long
           number 1
       expr
         assign =
-          ident S -> var 8:7
+          ident S -> var 8:7 : char *
           number 0
       expr
         binary *
-          ident T -> var 7:10
-          ident x -> var 7:13
+          ident T -> var 7:10 : long
+          ident x -> var 7:13 : long
   func int g
     param void

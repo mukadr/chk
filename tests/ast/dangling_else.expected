@@ -6,29 +6,29 @@ unit
       var int b
       var int x
       if
-        ident a -> var 4:9
+        ident a -> var 4:9 : int
         if
-          ident b -> var 5:9
+          ident b -> var 5:9 : int
           expr
             assign =
-              ident x -> var 6:9
+              ident x -> var 6:9 : int
               number 1
           expr
             assign =
-              ident x -> var 6:9
+              ident x -> var 6:9 : int
               number 2
       if
-        ident a -> var 4:9
+        ident a -> var 4:9 : int
         block
           if
-            ident b -> var 5:9
+            ident b -> var 5:9 : int
             expr
               assign =
-                ident x -> var 6:9
+                ident x -> var 6:9 : int
                 number 3
         expr
           assign =
-            ident x -> var 6:9
+            ident x -> var 6:9 : int
             number 4
       return
-        ident x -> var 6:9
+        ident x -> var 6:9 : int

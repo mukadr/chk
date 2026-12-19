@@ -76,11 +76,11 @@ unit
           designation
             designator x
             dot y
-              ident p -> var 5:14
+              ident p -> var 5:14 : struct Point@2:8
           designation
             designator y
             unary -
               number 1
       return
         dot x
-          ident q -> var 18:18
+          ident q -> var 18:18 : struct Point@2:8

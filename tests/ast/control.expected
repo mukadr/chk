@@ -5,68 +5,68 @@ unit
       var int i
       var int n
       if
-        ident i -> var 4:9
+        ident i -> var 4:9 : int
         expr
           assign =
-            ident n -> var 5:9
+            ident n -> var 5:9 : int
             number 1
       if
         binary <
-          ident i -> var 4:9
+          ident i -> var 4:9 : int
           number 2
         expr
           assign =
-            ident n -> var 5:9
+            ident n -> var 5:9 : int
             number 2
         expr
           assign =
-            ident n -> var 5:9
+            ident n -> var 5:9 : int
             number 3
       while
         binary <
-          ident i -> var 4:9
+          ident i -> var 4:9 : int
           number 10
         expr
           assign =
-            ident i -> var 4:9
+            ident i -> var 4:9 : int
             binary +
-              ident i -> var 4:9
+              ident i -> var 4:9 : int
               number 1
       do
         block
           expr
             assign =
-              ident i -> var 4:9
+              ident i -> var 4:9 : int
               binary -
-                ident i -> var 4:9
+                ident i -> var 4:9 : int
                 number 1
-        ident i -> var 4:9
+        ident i -> var 4:9 : int
       for
         expr
           assign =
-            ident i -> var 4:9
+            ident i -> var 4:9 : int
             number 0
         expr
           binary <
-            ident i -> var 4:9
+            ident i -> var 4:9 : int
             number 10
         expr
           assign =
-            ident i -> var 4:9
+            ident i -> var 4:9 : int
             binary +
-              ident i -> var 4:9
+              ident i -> var 4:9 : int
               number 1
         block
           if
             binary ==
-              ident i -> var 4:9
+              ident i -> var 4:9 : int
               number 5
             break
           continue
       for
         expr
           assign =
-            ident i -> var 4:9
+            ident i -> var 4:9 : int
             number 0
         empty
         empty
@@ -74,8 +74,8 @@ unit
       for
         empty
         expr
-          ident i -> var 4:9
+          ident i -> var 4:9 : int
         empty
         empty
       return
-        ident n -> var 5:9
+        ident n -> var 5:9 : int

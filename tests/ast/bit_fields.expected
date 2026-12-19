@@ -23,8 +23,8 @@ unit
       expr
         assign =
           dot mode
-            ident f -> var 13:18
+            ident f -> var 13:18 : struct Flags@2:8
           number 5
       return
         dot ready
-          ident f -> var 13:18
+          ident f -> var 13:18 : struct Flags@2:8

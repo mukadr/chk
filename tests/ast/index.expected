@@ -11,58 +11,58 @@ unit
       expr
         assign =
           index
-            ident a -> var 2:5
+            ident a -> var 2:5 : int [10]
             number 0
           number 1
       expr
         assign =
           index
             index
-              ident m -> var 2:12
+              ident m -> var 2:12 : int [2][3]
               number 1
             number 2
           index
-            ident a -> var 2:5
+            ident a -> var 2:5 : int [10]
             binary +
-              ident i -> var 7:9
+              ident i -> var 7:9 : int
               number 1
       expr
         postfix ++
           index
-            ident p -> var 2:22
-            ident i -> var 7:9
+            ident p -> var 2:22 : int *
+            ident i -> var 7:9 : int
       expr
         assign =
-          ident i -> var 7:9
+          ident i -> var 7:9 : int
           binary +
             unary *
-              ident a -> var 2:5
+              ident a -> var 2:5 : int [10]
             unary -
               index
-                ident a -> var 2:5
+                ident a -> var 2:5 : int [10]
                 number 0
       expr
         assign =
-          ident i -> var 7:9
+          ident i -> var 7:9 : int
           index
             call
-              ident f -> func 3:5
+              ident f -> func 3:5 : int (void)
             index
-              ident a -> var 2:5
+              ident a -> var 2:5 : int [10]
               number 1
       expr
         assign =
-          ident i -> var 7:9
+          ident i -> var 7:9 : int
           index
-            ident a -> var 2:5
+            ident a -> var 2:5 : int [10]
             binary ,
-              ident i -> var 7:9
+              ident i -> var 7:9 : int
               number 0
       return
         binary !=
           unary &
             index
-              ident a -> var 2:5
+              ident a -> var 2:5 : int [10]
               number 1
-          ident p -> var 2:22
+          ident p -> var 2:22 : int *
   var int b[sizeof (a[0])]

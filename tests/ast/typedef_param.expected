@@ -5,12 +5,12 @@ unit
     block
       expr
         assign =
-          ident T -> param 4:10
+          ident T -> param 4:10 : int
           number 1
       expr
         binary *
-          ident T -> param 4:10
-          ident T -> param 4:10
+          ident T -> param 4:10 : int
+          ident T -> param 4:10 : int
   func void g
     param char *T
   func int h

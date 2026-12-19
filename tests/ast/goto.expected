@@ -5,7 +5,7 @@ unit
     block
       var int x
       if
-        ident x -> var 6:9
+        ident x -> var 6:9 : int
         goto out -> label 12:1
       goto T -> label 13:1
       goto x -> label 14:1

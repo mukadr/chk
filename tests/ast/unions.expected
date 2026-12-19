@@ -29,6 +29,6 @@ unit
             unary sizeof
               type union U@2:7 *
             unary sizeof
-              ident v -> var 23:17
+              ident v -> var 23:17 : union Value@4:7
           unary sizeof
-            ident b -> var 24:10
+            ident b -> var 24:10 : union (anonymous)@18:15

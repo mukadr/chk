@@ -16,19 +16,19 @@ unit
       var int y
       var int *p
         unary &
-          ident x -> var 9:9
+          ident x -> var 9:9 : int
       var int i
       var int j
       expr
         assign =
-          ident i -> var 10:9
+          ident i -> var 10:9 : int
           assign =
-            ident j -> var 10:12
+            ident j -> var 10:12 : int
             number 0
       return
         binary +
           binary +
-            ident x -> var 9:9
-            ident y -> var 9:16
+            ident x -> var 9:9 : int
+            ident y -> var 9:16 : int
           unary *
-            ident p -> var 9:20
+            ident p -> var 9:20 : int *

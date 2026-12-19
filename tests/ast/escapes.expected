@@ -5,41 +5,41 @@ unit
       var char c
       expr
         assign =
-          ident c -> var 4:10
+          ident c -> var 4:10 : char
           char '\0'
       expr
         assign =
-          ident c -> var 4:10
+          ident c -> var 4:10 : char
           char '\7'
       expr
         assign =
-          ident c -> var 4:10
+          ident c -> var 4:10 : char
           char '\12'
       expr
         assign =
-          ident c -> var 4:10
+          ident c -> var 4:10 : char
           char '\101'
       expr
         assign =
-          ident c -> var 4:10
+          ident c -> var 4:10 : char
           char '\0123'
       expr
         assign =
-          ident c -> var 4:10
+          ident c -> var 4:10 : char
           char '\x41'
       expr
         assign =
-          ident c -> var 4:10
+          ident c -> var 4:10 : char
           char '\xfF'
       expr
         assign =
-          ident c -> var 4:10
+          ident c -> var 4:10 : char
           char '\x00041'
       expr
         assign =
-          ident c -> var 4:10
+          ident c -> var 4:10 : char
           char '\x4g'
       return
         binary ==
-          ident c -> var 4:10
+          ident c -> var 4:10 : char
           char '\0'

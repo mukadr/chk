@@ -7,65 +7,65 @@ unit
       var int c
       expr
         assign +=
-          ident a -> var 4:9
+          ident a -> var 4:9 : int
           number 1
       expr
         assign -=
-          ident a -> var 4:9
+          ident a -> var 4:9 : int
           number 1
       expr
         assign *=
-          ident a -> var 4:9
+          ident a -> var 4:9 : int
           number 2
       expr
         assign /=
-          ident a -> var 4:9
+          ident a -> var 4:9 : int
           number 2
       expr
         assign %=
-          ident a -> var 4:9
+          ident a -> var 4:9 : int
           number 3
       expr
         assign &=
-          ident a -> var 4:9
-          ident b -> var 5:9
+          ident a -> var 4:9 : int
+          ident b -> var 5:9 : int
       expr
         assign ^=
-          ident a -> var 4:9
-          ident b -> var 5:9
+          ident a -> var 4:9 : int
+          ident b -> var 5:9 : int
       expr
         assign |=
-          ident a -> var 4:9
-          ident b -> var 5:9
+          ident a -> var 4:9 : int
+          ident b -> var 5:9 : int
       expr
         assign <<=
-          ident a -> var 4:9
+          ident a -> var 4:9 : int
           number 1
       expr
         assign >>=
-          ident a -> var 4:9
+          ident a -> var 4:9 : int
           number 1
       expr
         assign +=
-          ident a -> var 4:9
+          ident a -> var 4:9 : int
           assign -=
-            ident b -> var 5:9
-            ident c -> var 6:9
+            ident b -> var 5:9 : int
+            ident c -> var 6:9 : int
       expr
         assign *=
-          ident a -> var 4:9
+          ident a -> var 4:9 : int
           binary +
-            ident b -> var 5:9
-            ident c -> var 6:9
+            ident b -> var 5:9 : int
+            ident c -> var 6:9 : int
       expr
         assign =
-          ident a -> var 4:9
+          ident a -> var 4:9 : int
           unary -
-            ident b -> var 5:9
+            ident b -> var 5:9 : int
       expr
         assign -=
-          ident a -> var 4:9
+          ident a -> var 4:9 : int
           unary -
-            ident b -> var 5:9
+            ident b -> var 5:9 : int
       return
-        ident a -> var 4:9
+        ident a -> var 4:9 : int

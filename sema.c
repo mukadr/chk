@@ -93,8 +93,8 @@ static int compatible(struct type *a, struct type *b);
  */
 static struct type *adjusted(struct type *t)
 {
-    if (t->kind == TY_ARRAY)
-        return pointer_to(t->base);
+    if (t->kind == TY_ARRAY)    /* int a[const 3] is int *const a */
+        return qualified(pointer_to(t->base), t->array_quals);
     if (t->kind == TY_FUNC)
         return pointer_to(t);
     return t;
@@ -534,6 +534,27 @@ static void check_param(struct sema *s, struct node *param)
 }
 
 /*
+ * The type of a name used in an expression, from the node that declares it
+ * (C99 6.5.1): a variable's declared type, qualifiers and all; a parameter's
+ * as the function sees it, adjusted, so int a[] is int *; a function's, which
+ * its node holds as a return type and a list of parameters; and int for an
+ * enumerator (C99 6.4.4.3).
+ */
+static struct type *name_type(struct node *decl)
+{
+    switch (decl->kind) {
+    case NODE_FUNC:
+        return func_returning(decl->type, decl->lhs);
+    case NODE_PARAM:
+        return adjusted(decl->type);
+    case NODE_ENUMERATOR:
+        return type_basic(TY_INT);
+    default:
+        return decl->type;
+    }
+}
+
+/*
  * An expression, and the expressions and types inside it. An initializer's
  * brace list is one too, with its designations, so that a designator's index,
  * [i] = 1, is reached.
@@ -545,6 +566,7 @@ static void check_expression(struct sema *s, struct node *n)
         /* C99 6.5.1: a name is an expression only if it is declared; C89 took an undeclared f() as a function */
         if (n->decl == NULL)
             error_at(n->tok, "'%.*s' undeclared", n->tok.len, n->tok.start);
+        n->etype = name_type(n->decl);
         break;
     case NODE_NUMBER:
     case NODE_CHAR:

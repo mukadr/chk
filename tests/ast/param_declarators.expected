@@ -27,8 +27,8 @@ unit
       return
         index
           index
-            ident argv -> param 12:26
+            ident argv -> param 12:26 : char **
             binary -
-              ident argc -> param 12:14
+              ident argc -> param 12:14 : int
               number 1
           number 0

@@ -18,24 +18,24 @@ unit
       var struct L@10:12 *l
       expr
         assign =
-          ident size -> var 9:9
+          ident size -> var 9:9 : int
           unary sizeof
             type struct S@12:27
               struct S
                 field int s[N]
       expr
         assign =
-          ident size -> var 9:9
+          ident size -> var 9:9 : int
           binary +
             unary sizeof
               type enum (anonymous)@13:25
                 enum
                   enumerator E
-                    ident N -> enumerator 2:8
-            ident E -> enumerator 13:27
+                    ident N -> enumerator 2:8 : int
+            ident E -> enumerator 13:27 : int
       expr
         assign =
-          ident size -> var 9:9
+          ident size -> var 9:9 : int
           cast int
             cast struct C@14:26 *
               struct C
@@ -43,7 +43,7 @@ unit
               number 0
       expr
         assign =
-          ident l -> var 10:15
+          ident l -> var 10:15 : struct L@10:12 *
           unary &
             compound struct L@10:12
               struct L -> struct 10:12
@@ -52,15 +52,15 @@ unit
                 number 1
       expr
         assign =
-          ident size -> var 9:9
+          ident size -> var 9:9 : int
           arrow v
             va_arg struct V@16:40 *
               struct V
                 field int v
-              ident ap -> var 8:23
+              ident ap -> var 8:23 : __builtin_va_list
       expr
         assign =
-          ident size -> var 9:9
+          ident size -> var 9:9 : int
           offsetof struct O@17:38
             struct O
               field int a
@@ -68,7 +68,7 @@ unit
             designator b
       expr
         assign =
-          ident size -> var 9:9
+          ident size -> var 9:9 : int
           unary sizeof
             type struct A@18:27 (*)(struct B@18:51)
               struct A
@@ -77,9 +77,9 @@ unit
         binary +
           binary +
             binary +
-              ident size -> var 9:9
+              ident size -> var 9:9 : int
               arrow d
-                ident p -> param 6:28
+                ident p -> param 6:28 : struct D@6:14 *
             arrow x
-              ident l -> var 10:15
-          ident n -> param 6:35
+              ident l -> var 10:15 : struct L@10:12 *
+          ident n -> param 6:35 : int

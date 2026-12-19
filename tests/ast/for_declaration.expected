@@ -11,15 +11,15 @@ unit
             number 0
         expr
           binary <
-            ident i -> var 8:14
+            ident i -> var 8:14 : int
             number 3
         expr
           postfix ++
-            ident i -> var 8:14
+            ident i -> var 8:14 : int
         expr
           assign +=
-            ident sum -> var 6:9
-            ident i -> var 8:14
+            ident sum -> var 6:9 : int
+            ident i -> var 8:14 : int
       for
         decl
           var int i
@@ -28,14 +28,14 @@ unit
             number 10
         expr
           binary <
-            ident i -> var 10:14
-            ident j -> var 10:21
+            ident i -> var 10:14 : int
+            ident j -> var 10:21 : int
         expr
           binary ,
             postfix ++
-              ident i -> var 10:14
+              ident i -> var 10:14 : int
             postfix --
-              ident j -> var 10:21
+              ident j -> var 10:21 : int
         empty
       for
         decl
@@ -50,36 +50,36 @@ unit
             number 0
         expr
           binary <
-            ident T -> var 14:12
+            ident T -> var 14:12 : int
             number 3
         expr
           postfix ++
-            ident T -> var 14:12
+            ident T -> var 14:12 : int
         expr
           assign =
-            ident sum -> var 6:9
+            ident sum -> var 6:9 : int
             binary *
-              ident sum -> var 6:9
-              ident T -> var 14:12
+              ident sum -> var 6:9 : int
+              ident T -> var 14:12 : int
       var int x
-        ident sum -> var 6:9
+        ident sum -> var 6:9 : int
       for
         decl
           var int k
             number 0
         expr
           binary <
-            ident k -> var 17:14
+            ident k -> var 17:14 : int
             number 2
         expr
           postfix ++
-            ident k -> var 17:14
+            ident k -> var 17:14 : int
         block
           var int k2
-            ident k -> var 17:14
+            ident k -> var 17:14 : int
           expr
             assign +=
-              ident sum -> var 6:9
-              ident k2 -> var 18:13
+              ident sum -> var 6:9 : int
+              ident k2 -> var 18:13 : int
       return
-        ident x -> var 16:7
+        ident x -> var 16:7 : int

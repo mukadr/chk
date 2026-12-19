@@ -469,6 +469,10 @@ static void dump_node(const struct node *n, int depth)
         printf(" -> %s built-in", node_name(n->decl->kind));
     else if (n->decl != NULL)
         printf(" -> %s %d:%d", node_name(n->decl->kind), n->decl->tok.line, n->decl->tok.col);
+    if (n->etype != NULL) {     /* an expression's type */
+        printf(" : ");
+        print_type_name(n->etype);
+    }
     printf("\n");
     if (n->def != NULL)     /* a body written in its type, before what uses it */
         dump_node(n->def, depth + 1);

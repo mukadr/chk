@@ -6,43 +6,43 @@ unit
       var int b
       expr
         postfix ++
-          ident a -> var 4:9
+          ident a -> var 4:9 : int
       expr
         postfix --
-          ident b -> var 5:9
+          ident b -> var 5:9 : int
       expr
         unary ++
-          ident a -> var 4:9
+          ident a -> var 4:9 : int
       expr
         unary --
-          ident b -> var 5:9
+          ident b -> var 5:9 : int
       expr
         binary +
           postfix ++
-            ident a -> var 4:9
-          ident b -> var 5:9
+            ident a -> var 4:9 : int
+          ident b -> var 5:9 : int
       expr
         unary -
           postfix ++
-            ident a -> var 4:9
+            ident a -> var 4:9 : int
       expr
         binary +
           unary ++
-            ident a -> var 4:9
+            ident a -> var 4:9 : int
           postfix --
-            ident b -> var 5:9
+            ident b -> var 5:9 : int
       expr
         postfix ++
-          ident a -> var 4:9
+          ident a -> var 4:9 : int
       expr
         unary -
           unary -
-            ident a -> var 4:9
+            ident a -> var 4:9 : int
       expr
         assign =
-          ident a -> var 4:9
+          ident a -> var 4:9 : int
           postfix ++
-            ident b -> var 5:9
+            ident b -> var 5:9 : int
       return
         unary ++
-          ident a -> var 4:9
+          ident a -> var 4:9 : int

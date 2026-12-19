@@ -24,4 +24,4 @@ unit
       var unsigned long total
         number 0
       return
-        ident total -> var 23:19
+        ident total -> var 23:19 : unsigned long

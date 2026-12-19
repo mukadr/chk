@@ -16,11 +16,11 @@ unit
       var int x
       expr
         assign =
-          ident x -> var 15:9
+          ident x -> var 15:9 : int
           cast const int
-            ident ch -> var 14:16
+            ident ch -> var 14:16 : const char
       return
         binary +
           unary sizeof
             type volatile long
-          ident x -> var 15:9
+          ident x -> var 15:9 : int

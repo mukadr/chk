@@ -11,7 +11,7 @@ unit
     block
       var char result
         binary -
-          ident ch -> param 8:17
-          ident shift -> param 8:25
+          ident ch -> param 8:17 : char
+          ident shift -> param 8:25 : int
       return
-        ident result -> var 10:10
+        ident result -> var 10:10 : char

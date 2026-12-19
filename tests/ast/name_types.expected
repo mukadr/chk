@@ -1,0 +1,51 @@
+unit
+  enum
+    enumerator RED
+    enumerator GREEN
+  struct point
+    field int x
+    field int y
+  typedef unsigned long size
+  var const int limit
+    number 10
+  var int table[4]
+  var struct point@3:8 origin
+  var unsigned long count
+  func int sum
+    param int a[]
+    param const int n
+    param int m[const 3]
+    param int pick(int)
+    ellipsis
+  func int old
+  func int sum
+    param int a[]
+    param const int n
+    param int m[const 3]
+    param int pick(int)
+    ellipsis
+    block
+      expr
+        ident a -> param 14:13 : int *
+      expr
+        ident n -> param 14:28 : const int
+      expr
+        ident m -> param 14:35 : int *const
+      expr
+        ident pick -> param 14:51 : int (*)(int)
+      expr
+        ident limit -> var 6:11 : const int
+      expr
+        ident table -> var 7:5 : int [4]
+      expr
+        ident origin -> var 8:14 : struct point@3:8
+      expr
+        ident count -> var 9:6 : unsigned long
+      expr
+        ident GREEN -> enumerator 2:13 : int
+      expr
+        ident sum -> func 14:5 : int (int a[], const int n, int m[const 3], int pick(int), ...)
+      expr
+        ident old -> func 12:5 : int ()
+      return
+        number 0

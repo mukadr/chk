@@ -19,7 +19,7 @@ unit
       var struct S@16:12 *q
       expr
         assign =
-          ident q -> var 18:15
+          ident q -> var 18:15 : struct S@16:12 *
           cast struct S@16:12 *
             number 0
       return
@@ -27,6 +27,6 @@ unit
           unary sizeof
             type struct S@16:12 *
           unary sizeof
-            ident q -> var 18:15
+            ident q -> var 18:15 : struct S@16:12 *
   struct S -> struct 4:8
     field int x

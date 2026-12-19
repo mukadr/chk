@@ -14,15 +14,15 @@ unit
       var int v[3]
         init
           dot x
-            ident p -> var 2:28
+            ident p -> var 2:28 : struct Point@2:8
           index
-            ident a -> var 3:5
+            ident a -> var 3:5 : int [2]
             number 1
           unary sizeof
             index
-              ident a -> var 3:5
+              ident a -> var 3:5 : int [2]
               number 0
       return
         index
-          ident v -> var 9:9
+          ident v -> var 9:9 : int [3]
           number 0

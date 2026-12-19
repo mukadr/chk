@@ -12,67 +12,67 @@ unit
       var int c
       var int x
         binary ,
-          ident a -> var 7:9
-          ident b -> var 8:9
+          ident a -> var 7:9 : int
+          ident b -> var 8:9 : int
       expr
         binary ,
           binary ,
-            ident a -> var 7:9
-            ident b -> var 8:9
-          ident c -> var 9:9
+            ident a -> var 7:9 : int
+            ident b -> var 8:9 : int
+          ident c -> var 9:9 : int
       expr
         binary ,
           assign =
-            ident a -> var 7:9
+            ident a -> var 7:9 : int
             number 1
           assign =
-            ident b -> var 8:9
+            ident b -> var 8:9 : int
             number 2
       expr
         call
-          ident f -> func 2:5
-          ident a -> var 7:9
-          ident b -> var 8:9
+          ident f -> func 2:5 : int (int a, int b)
+          ident a -> var 7:9 : int
+          ident b -> var 8:9 : int
       expr
         call
-          ident g -> func 3:5
+          ident g -> func 3:5 : int (int a)
           binary ,
-            ident a -> var 7:9
-            ident b -> var 8:9
+            ident a -> var 7:9 : int
+            ident b -> var 8:9 : int
       expr
         cond
-          ident a -> var 7:9
+          ident a -> var 7:9 : int
           binary ,
-            ident b -> var 8:9
-            ident c -> var 9:9
-          ident x -> var 10:9
+            ident b -> var 8:9 : int
+            ident c -> var 9:9 : int
+          ident x -> var 10:9 : int
       for
         expr
           binary ,
             assign =
-              ident a -> var 7:9
+              ident a -> var 7:9 : int
               number 0
             assign =
-              ident b -> var 8:9
+              ident b -> var 8:9 : int
               number 10
         expr
           binary <
-            ident a -> var 7:9
-            ident b -> var 8:9
+            ident a -> var 7:9 : int
+            ident b -> var 8:9 : int
         expr
           binary ,
             assign =
-              ident a -> var 7:9
+              ident a -> var 7:9 : int
               binary +
-                ident a -> var 7:9
+                ident a -> var 7:9 : int
                 number 1
             assign =
-              ident b -> var 8:9
+              ident b -> var 8:9 : int
               binary -
-                ident b -> var 8:9
+                ident b -> var 8:9 : int
                 number 1
         empty
       return
         binary ,
-          ident a -> var 7:9
-          ident b -> var 8:9
+          ident a -> var 7:9 : int
+          ident b -> var 8:9 : int

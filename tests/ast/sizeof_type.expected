@@ -6,39 +6,39 @@ unit
       var int x
       expr
         assign =
-          ident x -> var 6:9
+          ident x -> var 6:9 : int
           unary sizeof
             type int
       expr
         assign =
-          ident x -> var 6:9
+          ident x -> var 6:9 : int
           unary sizeof
             type char **
       expr
         assign =
-          ident x -> var 6:9
+          ident x -> var 6:9 : int
           unary sizeof
             type unsigned long
       expr
         assign =
-          ident x -> var 6:9
+          ident x -> var 6:9 : int
           binary +
             unary sizeof
               type unsigned long *
             number 1
       expr
         assign =
-          ident x -> var 6:9
+          ident x -> var 6:9 : int
           unary sizeof
             postfix ++
-              ident x -> var 6:9
+              ident x -> var 6:9 : int
       return
-        ident x -> var 6:9
+        ident x -> var 6:9 : int
   func void f
     param int T
     block
       expr
         assign =
-          ident T -> param 16:12
+          ident T -> param 16:12 : int
           unary sizeof
-            ident T -> param 16:12
+            ident T -> param 16:12 : int

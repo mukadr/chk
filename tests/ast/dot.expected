@@ -17,36 +17,36 @@ unit
       expr
         assign =
           dot x
-            ident p -> var 11:18
+            ident p -> var 11:18 : struct Point@4:8
           number 1
       expr
         assign =
           dot y
             index
               dot a
-                ident l -> var 12:17
+                ident l -> var 12:17 : struct Line@5:8
               number 0
           dot y
-            ident p -> var 11:18
+            ident p -> var 11:18 : struct Point@4:8
       expr
         assign =
           dot T
-            ident l -> var 12:17
-          ident x -> var 13:9
+            ident l -> var 12:17 : struct Line@5:8
+          ident x -> var 13:9 : int
       expr
         assign =
-          ident x -> var 13:9
+          ident x -> var 13:9 : int
           binary +
             dot x
               call
-                ident origin -> func 7:14
+                ident origin -> func 7:14 : struct Point@4:8 (void)
             unary -
               dot y
-                ident p -> var 11:18
+                ident p -> var 11:18 : struct Point@4:8
       expr
         postfix ++
           dot x
-            ident p -> var 11:18
+            ident p -> var 11:18 : struct Point@4:8
       return
         dot x
-          ident p -> var 11:18
+          ident p -> var 11:18 : struct Point@4:8

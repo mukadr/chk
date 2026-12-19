@@ -11,13 +11,13 @@ unit
     block
       var _Bool b
         call
-          ident is_even -> func 5:7
+          ident is_even -> func 5:7 : _Bool (int n)
           number 4
       return
         binary +
           binary +
             cast int
-              ident b -> var 9:11
+              ident b -> var 9:11 : _Bool
             cast int
               unary sizeof
                 type _Bool

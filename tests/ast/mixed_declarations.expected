@@ -8,48 +8,48 @@ unit
         number 1
       expr
         assign =
-          ident x -> var 7:9
+          ident x -> var 7:9 : int
           binary +
-            ident x -> var 7:9
+            ident x -> var 7:9 : int
             number 1
       var int y
         binary *
-          ident x -> var 7:9
+          ident x -> var 7:9 : int
           number 2
       expr
         postfix ++
-          ident y -> var 10:9
+          ident y -> var 10:9 : int
       var int *p
       expr
         assign =
-          ident p -> var 12:9
+          ident p -> var 12:9 : int *
           unary &
-            ident y -> var 10:9
+            ident y -> var 10:9 : int
       struct S
         field int a
       var struct S@14:12 s
       expr
         assign =
           dot a
-            ident s -> var 14:25
+            ident s -> var 14:25 : struct S@14:12
           unary *
-            ident p -> var 12:9
+            ident p -> var 12:9 : int *
       block
         expr
           assign =
-            ident x -> var 7:9
+            ident x -> var 7:9 : int
             number 0
         var int z
-          ident x -> var 7:9
+          ident x -> var 7:9 : int
         expr
           postfix --
-            ident z -> var 18:13
+            ident z -> var 18:13 : int
       label T
         empty
       var int u
         number 0
       return
         binary +
-          ident u -> var 23:7
+          ident u -> var 23:7 : int
           dot a
-            ident s -> var 14:25
+            ident s -> var 14:25 : struct S@14:12

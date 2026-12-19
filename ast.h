@@ -144,6 +144,8 @@ struct node {
                            further out, which it means if it has linkage itself (C99 6.2.2), or NULL */
     struct node *def;   /* type, cast, compound, va_arg, offsetof, param: the struct, union or enum body
                            written in its type, as in sizeof (struct S { int x; }), or NULL */
+    struct type *etype; /* an expression: its type, which the semantic phase sets, or NULL until it does
+                           (see ROADMAP.md, "Expression type design") */
 };
 
 struct node *new_node(enum node_kind kind);

@@ -16,4 +16,4 @@ unit
       var char *s
         string "hi"
       return
-        ident s -> var 12:11
+        ident s -> var 12:11 : char *

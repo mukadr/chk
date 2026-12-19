@@ -963,7 +963,9 @@ the first of its name, in linkage and type (159b, C99 6.2.2, 6.2.7), as GCC chec
 type's element must be complete where the array is written, in a parameter, a pointer, a typedef or
 a type name too (160a, C99 6.7.5.2): the error is at the element's tag, as a type has no place of
 its own; an object's or a member's names the object. A function definition's return type and
-parameters must be complete at its body, where a prototype needs neither (160b, C99 6.9.1).
+parameters must be complete at its body, where a prototype needs neither (160b, C99 6.9.1). Every
+expression gets a type in `etype`, which the dump shows after a `:` (see "Expression type design"):
+so far, names (161a), a parameter's adjusted, `int a[]` being `int *`.
 `check()` runs after `parse()`, so `--dump-ast` and plain `chk` report its errors alike.
 
 A pass over the tree after parsing, with a symbol table (the parser's name table, grown up), a tag

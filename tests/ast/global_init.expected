@@ -3,7 +3,7 @@ unit
     number 1
   var int *p
     unary &
-      ident x -> var 2:5
+      ident x -> var 2:5 : int
   var int n
     number 2
   func int f
@@ -19,7 +19,7 @@ unit
       number 1L
       number 20
   var int (*fp)(void)
-    ident f -> func 4:5
+    ident f -> func 4:5 : int (void)
   var int t
     binary ,
       number 1
@@ -29,5 +29,5 @@ unit
     block
       return
         binary +
-          ident x -> var 2:5
-          ident y -> var 4:14
+          ident x -> var 2:5 : int
+          ident y -> var 4:14 : int

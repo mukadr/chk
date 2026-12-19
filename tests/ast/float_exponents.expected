@@ -5,39 +5,39 @@ unit
       var double d
       expr
         assign =
-          ident d -> var 4:12
+          ident d -> var 4:12 : double
           number 1e10
       expr
         assign =
-          ident d -> var 4:12
+          ident d -> var 4:12 : double
           number 1.5e-3
       expr
         assign =
-          ident d -> var 4:12
+          ident d -> var 4:12 : double
           number .5E+2
       expr
         assign =
-          ident d -> var 4:12
+          ident d -> var 4:12 : double
           number 1.e2
       expr
         assign =
-          ident d -> var 4:12
+          ident d -> var 4:12 : double
           number 08e1
       expr
         assign =
-          ident d -> var 4:12
+          ident d -> var 4:12 : double
           binary -
             number 2e3
             number 1
       expr
         assign =
-          ident d -> var 4:12
+          ident d -> var 4:12 : double
           binary +
             number 1e+1
             number 1
       expr
         assign =
-          ident d -> var 4:12
+          ident d -> var 4:12 : double
           number 0x1e
       return
         number 0

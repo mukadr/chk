@@ -9,49 +9,49 @@ unit
     block
       var void *self
         unary &
-          ident self -> var 7:11
+          ident self -> var 7:11 : void *
       enum
         enumerator B
           binary +
-            ident B -> enumerator 3:8
+            ident B -> enumerator 3:8 : int
             number 1
       var int i
       expr
         assign =
-          ident x -> var 2:5
-          ident n -> param 5:11
+          ident x -> var 2:5 : int
+          ident n -> param 5:11 : int
       block
         var int x
-          ident B -> enumerator 8:12
+          ident B -> enumerator 8:12 : int
         expr
           assign =
             index
-              ident a -> param 5:18
+              ident a -> param 5:18 : int *
               number 0
-            ident x -> var 13:13
+            ident x -> var 13:13 : int
       for
         decl
           var int i
             number 0
         expr
           binary <
-            ident i -> var 16:14
+            ident i -> var 16:14 : int
             number 1
         expr
           postfix ++
-            ident i -> var 16:14
+            ident i -> var 16:14 : int
         expr
           assign =
-            ident x -> var 2:5
-            ident i -> var 16:14
+            ident x -> var 2:5 : int
+            ident i -> var 16:14 : int
       expr
         assign =
           index
-            ident a -> param 5:18
+            ident a -> param 5:18 : int *
             number 1
-          ident i -> var 9:9
+          ident i -> var 9:9 : int
       return
         call
-          ident f -> func 5:5
-          ident x -> var 2:5
-          ident a -> param 5:18
+          ident f -> func 5:5 : int (int n, int a[])
+          ident x -> var 2:5 : int
+          ident a -> param 5:18 : int *
