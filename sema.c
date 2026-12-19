@@ -190,6 +190,16 @@ static int compatible_params(struct node *a, struct node *b)
 }
 
 /*
+ * The integer type of the enum t (C99 6.7.2.2), as GCC has it: unsigned int,
+ * or int if one of its values is negative. A value not known yet, such as a
+ * sizeof, is taken as not negative.
+ */
+static enum type_kind enum_integer(const struct type *t)
+{
+    return t->decl->enum_signed ? TY_INT : TY_UINT;
+}
+
+/*
  * Are types a and b compatible, so that two declarations of one thing may
  * have them (C99 6.2.7)? Typedef names are resolved already. See ROADMAP.md,
  * "Type compatibility design".
@@ -200,9 +210,10 @@ static int compatible(struct type *a, struct type *b)
         return 1;
     if (a->quals != b->quals)
         return 0;
-    /* an enum is int or unsigned int, as its values decide, which aren't known yet: either will do */
-    if ((a->kind == TY_ENUM && (b->kind == TY_INT || b->kind == TY_UINT)) ||
-        (b->kind == TY_ENUM && (a->kind == TY_INT || a->kind == TY_UINT)))
+    /* an enum is compatible with its integer type (C99 6.7.2.2) */
+    if (a->kind == TY_ENUM && b->kind == enum_integer(a))
+        return 1;
+    if (b->kind == TY_ENUM && a->kind == enum_integer(b))
         return 1;
     if (a->kind != b->kind)
         return 0;
@@ -603,14 +614,13 @@ static struct type *converted(struct type *t)
  * The integer promotions (C99 6.3.1.1): a type of lower rank than int becomes
  * int, which can hold all its values on every target chk has: int is wider
  * than short there. An enum becomes its integer type, which GCC makes unsigned
- * int unless a value is negative. Its values are known only once constant
- * expressions are evaluated, so until then every enum is taken as unsigned
- * int: see ROADMAP.md, "Semantic phase". Any other type stays as it is.
+ * int unless a value is negative: see enum_integer. Any other type stays as it
+ * is.
  */
 static struct type *promoted(struct type *t)
 {
     if (t->kind == TY_ENUM)
-        return type_basic(TY_UINT);
+        return type_basic(enum_integer(t));
     if (t->kind >= TY_BOOL && t->kind <= TY_USHORT)
         return type_basic(TY_INT);
     return t;
@@ -1568,12 +1578,14 @@ enum constness {
     CONSTANT_LATER
 };
 
-/* Is the integer type t signed? An enum is unsigned int for now: see promoted. */
+/* Is the integer type t signed? An enum is as its integer type is. */
 static int is_signed_type(const struct sema *s, const struct type *t)
 {
     switch (t->kind) {
     case TY_CHAR:
         return s->target->char_signed;
+    case TY_ENUM:
+        return t->decl->enum_signed;
     case TY_SCHAR:
     case TY_SHORT:
     case TY_INT:
@@ -2107,11 +2119,13 @@ static int fits_int(const struct sema *s, struct u64 v, const struct type *t)
  * The enumerators of an enum's body, each declared in turn (C99 6.7.2.2):
  * its value is the one given, which must be an integer constant expression
  * an int has, or one more than the one before, the first's 0. The value is
- * kept on the node, for the dump and for the constants that use it. After a
+ * kept on the node, for the dump and for the constants that use it, and one
+ * that is negative makes the enum's type int, on enum_tag, the node of its
+ * tag. After a
  * constant whose value isn't known yet, such as a sizeof, the values that
  * count on it aren't either.
  */
-static void check_enumerators(struct sema *s, struct node *list)
+static void check_enumerators(struct sema *s, struct node *enum_tag, struct node *list)
 {
     struct node *item;
     struct u64 next = u64_zero(), largest;
@@ -2142,6 +2156,8 @@ static void check_enumerators(struct sema *s, struct node *list)
         if (next_known) {
             item->value_known = 1;
             item->value = next;
+            if (u64_bit(next, 63))      /* the enum's type is int */
+                enum_tag->enum_signed = 1;
             next = u64_add(next, u64_from(1));
         }
     }
@@ -2190,7 +2206,7 @@ static void check_declaration(struct sema *s, struct node *n)
         break;
     case NODE_ENUM:
         check_tag_node(s, n);
-        check_enumerators(s, n->lhs);
+        check_enumerators(s, tag_of(n), n->lhs);
         if (n->lhs != NULL)
             s->complete = add_node(s->complete, &s->ncomplete, tag_of(n));
         break;

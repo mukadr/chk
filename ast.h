@@ -150,6 +150,8 @@ struct node {
     struct type *etype; /* an expression: its type, which the semantic phase sets, or NULL until it does
                            (see ROADMAP.md, "Expression type design") */
     int value_known;    /* enumerator: 1 once the semantic phase knows its value; 0 if it can't yet */
+    int enum_signed;    /* enum, the node of its tag: 1 once a value of its body is negative, which makes
+                           its integer type int, not unsigned int */
     struct u64 value;   /* enumerator: its value, an int, if value_known */
 };
 

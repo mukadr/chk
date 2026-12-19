@@ -827,8 +827,7 @@ test, for assignments, pointer comparisons and calls.
     Two `struct S` in different scopes are two types.
   - **An enum and an integer type**: GCC gives an enum `unsigned int`, or `int` when a value is
     negative (`enum E { A }; enum E e; int e;` is an error; with `A = -1`, not), which needs the
-    values. Until "constant expressions", an enum is compatible with both, so no valid program
-    is rejected.
+    values: until 172c, an enum was compatible with both, so no valid program was rejected.
   - **Functions**, compatible return types, and:
     - two prototypes: as many parameters, the same `...`, and each pair compatible once adjusted
       (6.7.5.3): an array parameter is a pointer, a function one a pointer to the function, and
@@ -1120,6 +1119,8 @@ promoted type; an error about a value prints it. `sizeof`, `offsetof` and a floa
 a cast are constants whose values come later, and aren't compared yet. An enumerator's value (172b)
 is the one given, a constant an int has, or one more than the one before; it is kept on its node,
 which the dump shows as `enumerator B = 1`, and is the enumerator's value in a constant expression.
+An enum's integer type (172c) is `unsigned int`, or `int` once one of its values is negative, as GCC
+has it: in the promotions, in compatibility, and for a value of the enum's type, `(enum E) -1`.
 `check()` runs after `parse()`, so `--dump-ast` and plain `chk` report its errors alike.
 
 A pass over the tree after parsing, with a symbol table (the parser's name table, grown up), a tag
@@ -1131,11 +1132,7 @@ today.
 **Names and scopes**
 
 - declarations of one name with linkage agree in type (155, 159, see "Type compatibility
-  design"), but two parts of a type wait for constant expressions: array sizes,
-  `int a[3]; int a[4];`, and an enum's integer type, `enum E { A }; enum E e; int e;`
-- an enum's integer type in the promotions too: GCC makes it `unsigned int` unless a value is
-  negative, then `int`, so `-e` is one or the other; until the values are known, every enum
-  promotes to `unsigned int` (162)
+  design"), but array sizes wait for constant expressions: `int a[3]; int a[4];`
 
 **Statements in context** ("Statement label design")
 
