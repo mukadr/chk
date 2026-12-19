@@ -958,6 +958,60 @@ that `f().a[0]` is no lvalue went with C99, where it is one.
 - **171c:** modifiable lvalues: `const` objects, arrays, structs with a `const` member,
   incomplete types.
 
+### Constant expression design
+
+Many checks wait for values: an array's size, a case's, an enumerator's, a bit-field's width, and
+whether `0` is a null pointer. C99 6.6 says which expressions are constant and what they compute;
+the semantic phase evaluates them on the tree, after their types, with the target's sizes.
+
+**What is an integer constant expression** (C99 6.6p6): one of integer type built from integer and
+character constants, enumerators, `sizeof` of a type that isn't a variable length array, casts to
+an integer type, and operators other than assignment, `++`, `--`, a call and the comma; a floating
+constant only right under a cast to an integer type, `(int) 3.5`. An operand that is never
+evaluated may be anything, as C99 6.6p3 says: `0 && 1 / 0` is a constant, 0.
+
+**Values.** A value is the 64-bit helper of 161b, `struct u64`, with the arithmetic it lacks today:
+add, subtract, multiply, divide, the remainder, the shifts, the bitwise operators, comparison
+signed and unsigned, and cutting to n bits with the sign extended. Each node is evaluated in its
+own type, which the type steps gave it, so the conversions come out as C has them, with the
+target's sizes: `(unsigned char) 300` is 44, and `-1 < 0u` is 0. A character constant's value
+follows the target's `char`: `'\xff'` is -1 where `char` is signed.
+
+**Not a constant, or not one C allows**, each an error where a constant is needed, as GCC has it:
+division or remainder by zero; signed overflow, `2147483647 + 1` and `1 << 31`, though unsigned
+arithmetic wraps; a shift by a negative count or by the width or more; a comma; a floating
+constant not under a cast. A right shift of a negative number is the implementation's, and GCC's
+is arithmetic, `-1 >> 1` being -1.
+
+**Known later.** `sizeof` and `offsetof` are constants whose values need the layout of types, a
+later topic, and a floating constant under a cast needs its value read; until then each is a
+constant of unknown value: accepted where a constant is needed, but not compared, so
+`case sizeof (int): case 4:` isn't reported yet.
+
+**Where the values show.** An error that is about a value prints it, `case value 4294967295 is
+already used on line 5`; and the dump shows each enumerator's value, which an implicit one has no
+other way to show: `enumerator B = 1`.
+
+**Steps:**
+- **172a:** the arithmetic and the evaluator, for case values: each must be an integer constant
+  expression, and two in one switch can't have the same value once converted to the type of the
+  controlling expression, promoted: with an `unsigned` one, `case -1:` and `case 0xffffffff:` are
+  the same, but not with a `long` one.
+- **172b:** enumerator values: the next after the last, or the one given, which must be constant
+  and fit an `int`; enumerators in constant expressions; the dump shows them.
+- **172c:** an enum's integer type, `unsigned int` or, with a negative value, `int`, as GCC has
+  it: the promotions and the compatibility of 162 and 155 get it right.
+- **172d:** array sizes: of integer type; greater than zero when constant; constant at file scope
+  and for an object with static storage; and two declarations of one array with different
+  constant sizes don't agree, `int a[3]; int a[4];`.
+- **172e:** bit-field widths: constant, not negative, not wider than the type, and zero only
+  without a name.
+- **172f:** null pointer constants, an integer constant expression with value 0, or one cast to
+  `void *`: `p == 0` gets its type, and `?:` its type, pointers included.
+
+Not here: an object's initializer that must be constant, an address constant, which belongs to the
+initializers; and `#if`, which computes in `long` in `pp.c` and may move to `struct u64` later.
+
 ### Semantic phase
 
 The steps, in order: the target; a pass over the tree in `sema.c`, after parsing, whose findings
@@ -1077,7 +1131,7 @@ today.
 
 **Statements in context** ("Statement label design")
 
-- two `case`s with the same value, once constant expressions are evaluated
+- two `case`s with the same value (172a, "Constant expression design")
 
 **Declarations**
 
@@ -1106,13 +1160,14 @@ today.
   or `register`: `for (static int i = 0; ;)`, `for (typedef int T; ;)` and
   `for (struct S { int x; } s; ;)`, which declares the tag S, are errors
 
-**Constant expressions**
+**Constant expressions** ("Constant expression design", steps 172a–f)
 
 Nothing is evaluated today; every one of these is kept as written.
 
 - an array size must be a positive constant, so `int a[-1];` is an error ("Declarator design");
   C99 lets an array in a block have a size that isn't constant
-- case values, enumerator values, bit-field widths and designator indexes must be constant
+- case values, enumerator values and bit-field widths must be constant; designator indexes too,
+  with the initializers
 - a global's initializer must be constant, as must each initializer of an aggregate in C89
   ("Initializer design")
 
