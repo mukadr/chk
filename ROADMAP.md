@@ -594,7 +594,8 @@ every C99 standard header but `<complex.h>` and `<tgmath.h>` is accepted, and so
   its own, but headers choose their layout by `__x86_64__` and the like. chk predefines those of
   a fixed list that the compiler that built it defines, each in an `#ifdef` of its own in
   `pp.c`. They are not C's, so a program may undefine them. The output differs by machine, so
-  `tests/target` compares `chk -E` with `cc -E -P` instead of a `.expected` file.
+  `tests/target` compares `chk -E` with `cc -E -P` instead of a `.expected` file. The semantic
+  phase makes the target an option: see "Target design".
 - **The extensions that remain are parsed, each where GCC allows it:**
   - `#include_next` (step 134) looks in the `-I` directories after the one the current file came
     from, so GCC's `<limits.h>` can include glibc's
@@ -619,8 +620,8 @@ Not done yet, each a step when we want it:
 
 ## Planned
 
-The semantic phase comes next. Newer standards wait, and so do the Safe C checks, which come after
-the semantic phase.
+The semantic phase comes next, starting with the target (see "Target design"). Newer standards
+wait, and so do the Safe C checks, which come after the semantic phase.
 
 ### Newer standards
 
@@ -629,7 +630,61 @@ C99 is parsed (Phase 19, see "C99 design"). C11 would be next, when we choose to
 `_Thread_local`, and the `u`, `U` and `u8` prefixes of character constants and strings. Not
 planned yet.
 
+### Target design
+
+The semantic phase needs the size of every type: `sizeof`, `_Alignof`, the layout of a struct,
+and the evaluation of constants. Those differ from one machine to the next, so chk takes the
+target as an option instead of taking the machine it runs on.
+
+- **A target is a table entry,** a `struct target` in `target.h` and `target.c`, with:
+  - the size and alignment of each basic type, and of a pointer. The alignment is the one a
+    member gets in a struct: on i386, a `double` member is aligned to 4
+  - whether plain `char` is signed
+  - which types `size_t`, `ptrdiff_t` and `wchar_t` are, since `sizeof` gives a `size_t`, a
+    pointer difference a `ptrdiff_t`, and `L'x'` a `wchar_t`
+  - the macros it predefines: `__x86_64__`, `__LP64__`, `__linux__` and so on
+- **The first targets** differ in what matters to the checks:
+
+  | | `x86_64-linux` | `i386-linux` | `aarch64-linux` |
+  |---|---|---|---|
+  | `long`, pointer | 8 | 4 | 8 |
+  | `long long` | 8, aligned to 8 | 8, aligned to 4 | 8, aligned to 8 |
+  | `double` | 8, aligned to 8 | 8, aligned to 4 | 8, aligned to 8 |
+  | `long double` | 16, aligned to 16 | 12, aligned to 4 | 16, aligned to 16 |
+  | plain `char` | signed | signed | unsigned |
+  | `size_t` | `unsigned long` | `unsigned int` | `unsigned long` |
+  | `wchar_t` | `int` | `long` | `unsigned int` |
+
+  `_Bool` and `char` are 1, `short` 2, `int` and `float` 4 everywhere. Another target is a new
+  entry, for example an LLP64 one, where `long` is 4 and a pointer 8.
+- **`--target=NAME` picks one.** Without it, chk takes the entry for the machine it was built on,
+  chosen by `#ifdef` in `target.c`; on a machine with no entry, chk asks for `--target`. The
+  system headers are the build machine's, so `make selfcheck` keeps the default.
+- **The predefined target macros come from the entry,** not from `#ifdef`s in `pp.c`.
+  `tests/target/macros.c` keeps checking that the default target defines what `cc` defines.
+- **A test can give options,** in a comment like `expect:`: `/* options: --target=i386-linux */`.
+  The same file can then be tested for each target.
+- **The arithmetic is done in 64 bits on any machine.** A target's widest integer, `long long`,
+  has 64 bits, and C89 promises no type that wide: `unsigned long` may have 32. chk's constants
+  are held in a type of its own, two 32-bit halves, wrapped to the target's width of the type.
+  `#if` keeps its `long`, until a step needs more.
+
+What the target changes in the checks, each in the step that needs it:
+
+- the type of an integer constant: `2147483648` is a `long` on `x86_64-linux` and a `long long`
+  on `i386-linux`
+- the usual arithmetic conversions: `unsigned int + long` is `long` where `long` is wider than
+  `int`, and `unsigned long` where they are the same size
+- the values of constant expressions, `sizeof` and `_Alignof`, and the size of an array
+- the layout of a struct or a union: each member's offset, the padding, and the size and
+  alignment of the whole, bit-fields included
+- whether a `char` constant like `'\xff'` is negative
+
 ### Semantic phase
+
+The steps, in order: the target; a pass over the tree in `sema.c`, after parsing, whose findings
+`--dump-ast` shows; names and scopes; tags; the type of every expression; constant expressions;
+`sizeof`, `_Alignof` and the layout of structs; then the checks below, a topic at a time.
 
 A pass over the tree after parsing, with a symbol table (the parser's name table, grown up), a tag
 table and types. It reports what the grammar allows but C doesn't. The parser defers each of these
