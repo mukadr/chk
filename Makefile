@@ -9,7 +9,7 @@ chk: $(OBJS)
 main.o: ast.h parser.h pp.h scanner.h sema.h target.h type.h
 alloc.o: alloc.h
 scanner.o: alloc.h chk.h scanner.h
-pp.o: pp.h scanner.h target.h type.h
+pp.o: alloc.h pp.h scanner.h target.h type.h
 parser.o: alloc.h ast.h parser.h pp.h scanner.h target.h type.h
 ast.o: alloc.h ast.h scanner.h type.h
 type.o: alloc.h type.h

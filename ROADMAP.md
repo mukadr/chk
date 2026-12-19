@@ -662,6 +662,14 @@ target as an option instead of taking the machine it runs on.
   system headers are the build machine's, so `make selfcheck` keeps the default.
 - **The predefined target macros come from the entry,** not from `#ifdef`s in `pp.c`.
   `tests/target/macros.c` keeps checking that the default target defines what `cc` defines.
+- **So do the limits GCC's own headers are made of** (step 149b): its `<limits.h>` defines
+  `INT_MAX` as `__INT_MAX__`, and its `<stddef.h>` makes `size_t` of `__SIZE_TYPE__`, or of
+  `long unsigned int` when that is not defined, which is wrong for i386. chk works out
+  `__CHAR_BIT__`, `__SCHAR_MAX__`, `__SHRT_MAX__`, `__INT_MAX__`, `__LONG_MAX__`,
+  `__LONG_LONG_MAX__`, `__WCHAR_MAX__`, `__WCHAR_MIN__`, `__SIZE_TYPE__`, `__PTRDIFF_TYPE__` and
+  `__WCHAR_TYPE__` from the entry's sizes and types, and writes them as GCC does:
+  `0x7fffffffL` for a 4-byte `long`. Not done yet: the macros of `<float.h>`, such as
+  `__DBL_MAX__`, so `DBL_MAX` is a name nothing declares.
 - **A test can give options,** in a comment like `expect:`: `/* options: --target=i386-linux */`.
   The same file can then be tested for each target.
 - **The arithmetic is done in 64 bits on any machine.** A target's widest integer, `long long`,
@@ -715,8 +723,9 @@ declaration it means, and a name with none is an error.
 - **Corpus tests that use a name they never declare** were valid to the parser. Each is fixed,
   with a declaration, in the step that makes it an error.
 
-The steps: 149a, the links and the dump; 149b, the walk and `'x' undeclared`, with the
-built-ins; 149c, `__func__`. Tags, labels and members are names of their own kinds, each a
+The steps: 149a, the links and the dump; 149b, the macros GCC's headers take the limits of the
+types from (see "Target design"), without which `LONG_MAX` would be an undeclared name; 149c, the
+walk and `'x' undeclared`, with the built-ins; 149d, `__func__`. Tags, labels and members are names of their own kinds, each a
 later step.
 
 ### Semantic phase
@@ -731,7 +740,7 @@ one switch (148b). The pass walks the statements of each function body, counting
 switches around the statement it is at: a switch counts for `break`, not `continue`, and only a
 switch counts for `case`. Each switch keeps its own `default`, which a switch inside it saves
 and gives back. Each name in an expression is linked to its declaration (149a, see "Name
-design").
+design"), and the target predefines the limits of its types (149b).
 `check()` runs after `parse()`, so `--dump-ast` and plain `chk` report its errors alike.
 
 A pass over the tree after parsing, with a symbol table (the parser's name table, grown up), a tag

@@ -8,3 +8,14 @@ have_gnu_linux: 1
 have_unix: 1
 have_unix: 1
 have_ELF: 1
+char_bit: 8
+schar_max: 0x7f
+shrt_max: 0x7fff
+int_max: 0x7fffffff
+long_max: 0x7fffffffL
+long_long_max: 0x7fffffffffffffffLL
+wchar_max: 0x7fffffffL
+wchar_min: (-0x7fffffffL - 1)
+size_type: unsigned int
+ptrdiff_type: int
+wchar_type: long int

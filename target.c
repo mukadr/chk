@@ -56,6 +56,53 @@ static const struct target targets[] = {
     }
 };
 
+/*
+ * The size in bytes of a basic type, or of a pointer, on the target: kind is
+ * one before TY_ARRAY. A complex type is two of its real type.
+ */
+int basic_size(const struct target *target, enum type_kind kind)
+{
+    switch (kind) {
+    case TY_VOID:
+        return 0;   /* void has no size: the semantic phase reports sizeof (void) */
+    case TY_BOOL:
+    case TY_CHAR:
+    case TY_SCHAR:
+    case TY_UCHAR:
+        return 1;
+    case TY_SHORT:
+    case TY_USHORT:
+        return target->shorts.size;
+    case TY_INT:
+    case TY_UINT:
+        return target->ints.size;
+    case TY_LONG:
+    case TY_ULONG:
+        return target->longs.size;
+    case TY_LLONG:
+    case TY_ULLONG:
+        return target->long_longs.size;
+    case TY_FLOAT:
+        return target->floats.size;
+    case TY_DOUBLE:
+        return target->doubles.size;
+    case TY_LDOUBLE:
+        return target->long_doubles.size;
+    case TY_CFLOAT:
+        return 2 * target->floats.size;
+    case TY_CDOUBLE:
+        return 2 * target->doubles.size;
+    case TY_CLDOUBLE:
+        return 2 * target->long_doubles.size;
+    case TY_VA_LIST:
+        return target->va_lists.size;
+    case TY_PTR:
+        return target->pointers.size;
+    default:
+        return 0;   /* an array, a function or a tag: not basic */
+    }
+}
+
 /* The target named name, or NULL if chk doesn't know it. */
 const struct target *find_target(const char *name)
 {

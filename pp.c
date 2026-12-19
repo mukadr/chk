@@ -6,6 +6,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <time.h>
+#include "alloc.h"
 #include "pp.h"
 
 static void predefine(struct pp *pp, const char *definition, int is_standard);
@@ -465,13 +466,123 @@ static void predefine_date_time(struct pp *pp)
     predefine(pp, clock, 1);
 }
 
+/* Is kind an unsigned integer type? Plain char is not one of them: whether it is signed depends on the target. */
+static int is_unsigned_kind(enum type_kind kind)
+{
+    return kind == TY_BOOL || kind == TY_UCHAR || kind == TY_USHORT || kind == TY_UINT || kind == TY_ULONG ||
+        kind == TY_ULLONG;
+}
+
+/* GCC's spelling of an integer type, as in its __SIZE_TYPE__: long unsigned int. */
+static const char *gcc_type_name(enum type_kind kind)
+{
+    switch (kind) {
+    case TY_SHORT:
+        return "short int";
+    case TY_USHORT:
+        return "short unsigned int";
+    case TY_INT:
+        return "int";
+    case TY_UINT:
+        return "unsigned int";
+    case TY_LONG:
+        return "long int";
+    case TY_ULONG:
+        return "long unsigned int";
+    case TY_LLONG:
+        return "long long int";
+    case TY_ULLONG:
+        return "long long unsigned int";
+    default:
+        return "?";     /* the targets use none of the others */
+    }
+}
+
+/*
+ * The suffix that gives a constant the type kind, as in 0x7fffffffL, a long.
+ * A short has none, as GCC writes its constants: they are promoted to int.
+ */
+static const char *constant_suffix(enum type_kind kind)
+{
+    switch (kind) {
+    case TY_UINT:
+        return "U";
+    case TY_LONG:
+        return "L";
+    case TY_ULONG:
+        return "UL";
+    case TY_LLONG:
+        return "LL";
+    case TY_ULLONG:
+        return "ULL";
+    default:
+        return "";
+    }
+}
+
+/*
+ * Predefine the macro name as the largest value of the integer type kind on
+ * the target, as GCC writes it: in hexadecimal, a 7f or ff for each byte of
+ * the type, and the type's suffix. A 4-byte long's is 0x7fffffffL. The text
+ * lives until chk ends, as the macro's tokens point into it.
+ */
+static void predefine_max(struct pp *pp, const struct target *target, const char *name, enum type_kind kind)
+{
+    char *definition;
+    size_t len;
+    int i;
+
+    definition = alloc(strlen(name) + 2 * basic_size(target, kind) + 8);
+    len = sprintf(definition, "%s 0x%s", name, is_unsigned_kind(kind) ? "ff" : "7f");
+    for (i = 1; i < basic_size(target, kind); i++)
+        len += sprintf(definition + len, "ff");
+    strcpy(definition + len, constant_suffix(kind));
+    predefine(pp, definition, 0);
+}
+
+/* Predefine the macro name as the GCC spelling of the integer type kind. */
+static void predefine_type(struct pp *pp, const char *name, enum type_kind kind)
+{
+    char *definition;
+
+    definition = alloc(strlen(name) + strlen(gcc_type_name(kind)) + 2);
+    sprintf(definition, "%s %s", name, gcc_type_name(kind));
+    predefine(pp, definition, 0);
+}
+
+/*
+ * Predefine the macros, GCC's, that give the target's limits and the types of
+ * size_t, ptrdiff_t and wchar_t. GCC's own headers are made of them: its
+ * <limits.h> defines INT_MAX as __INT_MAX__, and its <stddef.h> makes size_t
+ * of __SIZE_TYPE__, which it takes to be long unsigned int when it is not
+ * defined, wrongly for i386.
+ */
+static void predefine_limits(struct pp *pp, const struct target *target)
+{
+    predefine(pp, "__CHAR_BIT__ 8", 0);
+    predefine_max(pp, target, "__SCHAR_MAX__", TY_SCHAR);
+    predefine_max(pp, target, "__SHRT_MAX__", TY_SHORT);
+    predefine_max(pp, target, "__INT_MAX__", TY_INT);
+    predefine_max(pp, target, "__LONG_MAX__", TY_LONG);
+    predefine_max(pp, target, "__LONG_LONG_MAX__", TY_LLONG);
+    predefine_max(pp, target, "__WCHAR_MAX__", target->wchar_type);
+    if (is_unsigned_kind(target->wchar_type))
+        predefine(pp, "__WCHAR_MIN__ 0U", 0);
+    else
+        predefine(pp, "__WCHAR_MIN__ (-__WCHAR_MAX__ - 1)", 0);
+    predefine_type(pp, "__SIZE_TYPE__", target->size_type);
+    predefine_type(pp, "__PTRDIFF_TYPE__", target->ptrdiff_type);
+    predefine_type(pp, "__WCHAR_TYPE__", target->wchar_type);
+}
+
 /*
  * Predefine the macros that describe the target, the machine a program is
  * for: its processor, its data model and its system, as its entry in target.c
  * lists them. __CHAR_UNSIGNED__ is defined where plain char is unsigned, as
  * GCC does: glibc's <limits.h> chooses CHAR_MIN by it. They are not C's, so a
  * program may undefine them, as GCC allows. tests/target/macros.c checks that
- * chk and the compiler that built it agree on the default target.
+ * chk and the compiler that built it agree on the default target. So are the
+ * limits of its types: see predefine_limits.
  */
 static void predefine_target(struct pp *pp, const struct target *target)
 {
@@ -481,6 +592,7 @@ static void predefine_target(struct pp *pp, const struct target *target)
         predefine(pp, *m, 0);
     if (!target->char_signed)
         predefine(pp, "__CHAR_UNSIGNED__ 1", 0);
+    predefine_limits(pp, target);
 }
 
 /* The macro name after #undef, #ifdef or #ifndef, which must be the last thing on the line. */

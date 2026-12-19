@@ -71,3 +71,16 @@ have_APPLE: __APPLE__
 #ifdef __MACH__
 have_MACH: __MACH__
 #endif
+
+/* The limits of the types, and the types of size_t, ptrdiff_t and wchar_t, as GCC's headers use them. */
+char_bit: __CHAR_BIT__
+schar_max: __SCHAR_MAX__
+shrt_max: __SHRT_MAX__
+int_max: __INT_MAX__
+long_max: __LONG_MAX__
+long_long_max: __LONG_LONG_MAX__
+wchar_max: __WCHAR_MAX__
+wchar_min: __WCHAR_MIN__
+size_type: __SIZE_TYPE__
+ptrdiff_type: __PTRDIFF_TYPE__
+wchar_type: __WCHAR_TYPE__

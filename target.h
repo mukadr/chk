@@ -39,5 +39,6 @@ struct target {
 
 const struct target *find_target(const char *name);
 const struct target *default_target(void);
+int basic_size(const struct target *target, enum type_kind kind);
 
 #endif
