@@ -2042,6 +2042,32 @@ static struct node *parse_parameter_list(struct parser *p)
 }
 
 /*
+ * Declare __func__ for the body of a function definition, which starts at the
+ * current token, its '{'. C99 6.4.2.2 declares it right after that brace, as
+ *
+ *     static const char __func__[] = "name";
+ *
+ * with the function's name. It is a var node of its own, placed at the brace,
+ * and in no block's list: only the names that mean it are linked to it. Its
+ * size and value, the name, are for the semantic phase, when it needs them.
+ */
+static void declare_func_name(struct parser *p)
+{
+    struct node *var;
+
+    var = new_leaf(NODE_VAR, p->tok);
+    var->tok.kind = TOK_IDENT;
+    var->tok.start = "__func__";
+    var->tok.len = 8;
+    var->storage = p->tok;
+    var->storage.kind = TOK_STATIC;
+    var->storage.start = "static";
+    var->storage.len = 6;
+    var->type = array_of(qualified(type_basic(TY_CHAR), Q_CONST), NULL);
+    declare(p, var);
+}
+
+/*
  * external-declaration:
  *     extension type-specifiers declarator compound-statement
  *     extension type-specifiers init-declarator (',' init-declarator)* ';'
@@ -2057,7 +2083,7 @@ static struct node *parse_parameter_list(struct parser *p)
  * and a function's '=' is reported there, before any body is looked for.
  *
  * The parameters' scope closed at their ')', but the body needs them, so they
- * are declared again in a scope that closes after the body.
+ * are declared again in a scope that closes after the body, with __func__.
  */
 static struct node *parse_external_declaration(struct parser *p)
 {
@@ -2081,6 +2107,7 @@ static struct node *parse_external_declaration(struct parser *p)
             if (param->tok.len > 0)
                 declare(p, param);
         }
+        declare_func_name(p);
         first->rhs = parse_compound_statement(p);
         end_scope(p, outer);
         return with_definition(def, first);

@@ -718,15 +718,16 @@ declaration it means, and a name with none is an error.
   Their arguments are not like any declared function's (`va_start` takes a parameter's name),
   so the step that checks calls will treat them apart.
 - **`__func__` is declared in every function body** (C99 6.4.2.2), as
-  `static const char __func__[]` holding the function's name: a `var` node of its own, which
-  is in no block's list.
+  `static const char __func__[]` holding the function's name: a `var` node of its own, placed at
+  the body's `{`, which is in no block's list.
 - **Corpus tests that use a name they never declare** were valid to the parser. Each is fixed,
   with a declaration, in the step that makes it an error.
 
 The steps: 149a, the links and the dump; 149b, the macros GCC's headers take the limits of the
-types from (see "Target design"), without which `LONG_MAX` would be an undeclared name; 149c, the
-walk and `'x' undeclared`, with the built-ins; 149d, `__func__`. Tags, labels and members are names of their own kinds, each a
-later step.
+types from (see "Target design"), without which `LONG_MAX` would be an undeclared name; 149c,
+`__func__`, which `assert` uses; 149d, the macros of `<float.h>`, for the same reason as 149b;
+149e, the walk and `'x' undeclared`, with the built-ins. Tags, labels and members are names of
+their own kinds, each a later step.
 
 ### Semantic phase
 
@@ -740,7 +741,8 @@ one switch (148b). The pass walks the statements of each function body, counting
 switches around the statement it is at: a switch counts for `break`, not `continue`, and only a
 switch counts for `case`. Each switch keeps its own `default`, which a switch inside it saves
 and gives back. Each name in an expression is linked to its declaration (149a, see "Name
-design"), and the target predefines the limits of its types (149b).
+design"), the target predefines the limits of its types (149b), and every function body
+declares `__func__` (149c).
 `check()` runs after `parse()`, so `--dump-ast` and plain `chk` report its errors alike.
 
 A pass over the tree after parsing, with a symbol table (the parser's name table, grown up), a tag
