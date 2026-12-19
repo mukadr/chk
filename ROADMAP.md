@@ -885,7 +885,12 @@ declared twice in one struct or union is an error (154), where an anonymous stru
 members count as the outer one's, however deep. Two declarations of one name with linkage in one
 scope must have compatible types (155a, see "Type compatibility design"); a function declared with
 `()` agrees with a prototype only if a call with no prototype, which promotes its arguments, would
-pass each parameter its own type, and there is no `...` (155b).
+pass each parameter its own type, and there is no `...` (155b). The build uses `-O2` (156), which
+showed that a declaration with no storage class kept stack garbage as its storage class's kind:
+the token is now emptied whole (157). Two declarations of one name must have the same linkage:
+`static`, then `extern` or a function with no storage class, is internal twice, but `static`
+after a declaration with external linkage, or an object with none after `static`, is an error
+(158, C99 6.2.2).
 `check()` runs after `parse()`, so `--dump-ast` and plain `chk` report its errors alike.
 
 A pass over the tree after parsing, with a symbol table (the parser's name table, grown up), a tag
@@ -902,7 +907,6 @@ today.
   expressions are evaluated
 - a block's `extern` declaration and the one it means further out must agree too:
   `int x; void f(void) { extern long x; }`
-- linkage that disagrees: `int x; static int x;` (C99 6.2.2)
 - incomplete types where 153d doesn't look yet: an array of an incomplete element outside an
   object or a member, as in a parameter, `void f(struct S a[]);`, a cast or a typedef; and a
   function definition's parameters and return type (C99 6.7.5.3, 6.9.1)

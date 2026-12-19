@@ -211,9 +211,25 @@ static int same_type(struct node *a, struct node *b)
 }
 
 /*
+ * Has n, a declaration of a name with linkage, internal linkage (C99 6.2.2)?
+ * static gives it. extern, and a function with no storage class, take the
+ * linkage of the declaration before them in scope, if there is one, so
+ * static int f(void); int f(void); is static twice. An object with none at
+ * file scope has external linkage.
+ */
+static int is_internal(struct node *n)
+{
+    if (n->storage.kind == TOK_STATIC)
+        return 1;
+    if ((n->storage.kind == TOK_EXTERN || n->kind == NODE_FUNC) && n->redeclares != NULL)
+        return is_internal(n->redeclares);
+    return 0;
+}
+
+/*
  * C99 6.7: a name with no linkage is declared once in a scope. A name with
  * linkage may be declared again, int x; int x;, as both mean one object, but
- * then the types must be compatible.
+ * then the linkage must be the same (C99 6.2.2), and the types compatible.
  */
 static void check_redeclaration(struct sema *s, struct node *n)
 {
@@ -221,6 +237,11 @@ static void check_redeclaration(struct sema *s, struct node *n)
         return;
     if (!(has_linkage(s, n) && has_linkage(s, n->redeclares))) {
         error_at(n->tok, "'%.*s' is declared twice in one scope: the first is on line %d", n->tok.len, n->tok.start,
+            n->redeclares->tok.line);
+    }
+    if (is_internal(n) != is_internal(n->redeclares)) {
+        error_at(n->tok, "'%.*s' has %s linkage here, but %s linkage on line %d", n->tok.len, n->tok.start,
+            is_internal(n) ? "internal" : "external", is_internal(n->redeclares) ? "internal" : "external",
             n->redeclares->tok.line);
     }
     if (!same_type(n, n->redeclares)) {
