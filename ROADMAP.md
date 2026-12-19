@@ -804,6 +804,53 @@ The steps:
 
 Duplicate members, which need a struct's members, come after.
 
+### Type compatibility design
+
+The last part of "Names and scopes": two declarations of one name with linkage in one scope,
+`int x; int x;` or a prototype and its definition, mean one object or function, so their types
+must be compatible (C99 6.7, 6.2.7). The step that gives expressions their types needs the same
+test, for assignments, pointer comparisons and calls.
+
+- **One function, `compatible(a, b)`, in `sema.c`**, by C99 6.2.7 and the rules of each kind of
+  type. Typedef names are resolved already, so it compares what they stand for.
+  - **Basic types** are compatible when they are the same kind, `char`, `signed char` and
+    `unsigned char` being three kinds, and have the same qualifiers (6.7.3): `const int x; int x;`
+    is an error.
+  - **Pointers**, the same qualifiers on the pointer and compatible types pointed to:
+    `int *p; const int *p;` is an error.
+  - **Arrays**, compatible elements. Sizes aren't compared yet: they are expressions, which
+    nothing evaluates until "constant expressions", so `int a[3]; int a[4];` passes for now, and
+    `int a[]; int a[3];` always will.
+  - **Structs, unions and enums**, the same tag: the same node, through the links of "Tag design".
+    Two `struct S` in different scopes are two types.
+  - **An enum and an integer type**: GCC gives an enum `unsigned int`, or `int` when a value is
+    negative (`enum E { A }; enum E e; int e;` is an error; with `A = -1`, not), which needs the
+    values. Until "constant expressions", an enum is compatible with both, so no valid program
+    is rejected.
+  - **Functions**, compatible return types, and:
+    - two prototypes: as many parameters, the same `...`, and each pair compatible once adjusted
+      (6.7.5.3): an array parameter is a pointer, a function one a pointer to the function, and
+      the qualifiers of the parameter itself don't count. So `int f(int a[]); int f(int *b);`
+      and `int f(const int); int f(int);` agree. `(void)` is no parameters.
+    - a prototype and `()`: the prototype may have no `...`, and each parameter must keep its
+      type through the default argument promotions (6.5.2.2), which a call with no prototype
+      applies: `int f(); int f(char);` and `int f(); int f(float);` are errors.
+    - two `()`: compatible. chk parses no old-style definitions, `int f(a) int a; { }`, so a
+      `()` never has parameters.
+- **A variable and a function** of one name are never compatible: `int x; int x(void);`.
+- **The message names both lines**: `'x' is declared again with another type: the first is on
+  line 1`. It doesn't spell the types yet: the dump's printing writes to stdout.
+
+The steps: 155a, `compatible` and the check, with `()` against a prototype taken as compatible;
+155b, the promotions that make `()` and a prototype agree or not.
+
+Not in these steps:
+- a block's `extern long x;` against a file's `int x;`: they are in different scopes, so not
+  linked by `redeclares`. GCC rejects it; linking a block `extern` to the declaration it means is
+  a later step.
+- composite types (6.2.7): after `int a[]; int a[3];`, `a` has 3 elements. `sizeof` will need it.
+- linkage that disagrees, `int x; static int x;` (6.2.2).
+
 ### Semantic phase
 
 The steps, in order: the target; a pass over the tree in `sema.c`, after parsing, whose findings
@@ -847,7 +894,12 @@ today.
 **Names and scopes**
 
 - two declarations of one name with linkage, which may be in one scope (step 150), must have types
-  that agree: `int x; long x;` and `int f(void); int f(int);` are errors
+  that agree: `int x; long x;` and `int f(void); int f(int);` are errors (155a, 155b, see "Type
+  compatibility design"); array sizes and an enum's integer type are compared once constant
+  expressions are evaluated
+- a block's `extern` declaration and the one it means further out must agree too:
+  `int x; void f(void) { extern long x; }`
+- linkage that disagrees: `int x; static int x;` (C99 6.2.2)
 - incomplete types where 153d doesn't look yet: an array of an incomplete element outside an
   object or a member, as in a parameter, `void f(struct S a[]);`, a cast or a typedef; and a
   function definition's parameters and return type (C99 6.7.5.3, 6.9.1)
