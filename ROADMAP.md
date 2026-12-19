@@ -898,7 +898,8 @@ pass keeps a table of every name with linkage in the file, and each declaration 
 the first of its name, in linkage and type (159b, C99 6.2.2, 6.2.7), as GCC checks. Every array
 type's element must be complete where the array is written, in a parameter, a pointer, a typedef or
 a type name too (160a, C99 6.7.5.2): the error is at the element's tag, as a type has no place of
-its own; an object's or a member's names the object.
+its own; an object's or a member's names the object. A function definition's return type and
+parameters must be complete at its body, where a prototype needs neither (160b, C99 6.9.1).
 `check()` runs after `parse()`, so `--dump-ast` and plain `chk` report its errors alike.
 
 A pass over the tree after parsing, with a symbol table (the parser's name table, grown up), a tag
@@ -909,12 +910,9 @@ today.
 
 **Names and scopes**
 
-- two declarations of one name with linkage, which may be in one scope (step 150), must have types
-  that agree: `int x; long x;` and `int f(void); int f(int);` are errors (155a, 155b, see "Type
-  compatibility design"); array sizes and an enum's integer type are compared once constant
-  expressions are evaluated
-- incomplete types where 153d doesn't look yet: a function definition's parameters and return
-  type (160b, C99 6.9.1)
+- declarations of one name with linkage agree in type (155, 159, see "Type compatibility
+  design"), but two parts of a type wait for constant expressions: array sizes,
+  `int a[3]; int a[4];`, and an enum's integer type, `enum E { A }; enum E e; int e;`
 
 **Statements in context** ("Statement label design")
 
@@ -925,7 +923,8 @@ today.
 - an object of type void: `void x;`
 - types that can't exist ("Declarator design"): a function returning an array or a function,
   `int f(void)[3]`, `int f(void)(void)`, and an array of functions, `int a[3](void)`
-- parameter rules: `void` only alone, so `int f(void, int);` and `int f(int, void);` are errors
+- parameter rules: `void` only alone, so `int f(void, int);` and `int f(int, void);` are errors;
+  and every parameter of a function definition has a name, `int f(int) { }` (C99 6.9.1)
 - array brackets with `static`, qualifiers or `*` (C99) anywhere but a parameter's outermost
   array: `int g[const 3];`, `void f(int m[2][static 3]);`; and `[*]` only in a prototype, not in a
   function definition or outside a parameter list, `int a[*];`
@@ -936,9 +935,8 @@ today.
   incomplete enums
 - storage classes ("Storage class design"): `auto` or `register` at file scope; a storage class
   other than `register` on a parameter, `typedef` included; `extern` with an initializer in a
-  block; a `static` function declared in a block; taking the address of a `register` variable; a
-  name declared `extern` and then `static`, `extern int s; static int s;` (the other order is
-  valid: a later `extern` takes the linkage of the earlier `static`)
+  block; a `static` function declared in a block; taking the address of a `register` variable
+  (a name declared `extern` and then `static` is done: step 158)
 - `restrict` (C99) on anything but a pointer to an object: `restrict int x;`, or a pointer to a
   function, `int (*restrict f)(void);`
 - `inline` (C99) on anything but a function: `inline int x;`, a parameter, or a typedef, where

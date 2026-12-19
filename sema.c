@@ -431,6 +431,34 @@ static void check_members(struct sema *s, struct node *n)
 }
 
 /*
+ * A function definition, f: its return type and its parameters must be
+ * complete at its body (C99 6.9.1), as the body works with them. A prototype
+ * needs neither: struct S f(struct S s); is fine before S's body. An unnamed
+ * parameter has no place of its own, so the error is at f's name.
+ */
+static void check_definition(struct sema *s, struct node *f)
+{
+    struct node *param;
+    struct type *t;
+
+    if (!is_complete(s, f->type)) {
+        error_at(f->tok, "'%.*s' returns incomplete type '%s %.*s'", f->tok.len, f->tok.start,
+            tag_kind_name(tag_node_kind(f->type->kind)), f->type->tag.len, f->type->tag.start);
+    }
+    for (param = f->lhs; param != NULL; param = param->next) {
+        t = param->type;
+        if (param->kind != NODE_PARAM || is_complete(s, t))
+            continue;
+        if (param->tok.len == 0) {
+            error_at(f->tok, "a parameter of '%.*s' has incomplete type '%s %.*s'", f->tok.len, f->tok.start,
+                tag_kind_name(tag_node_kind(t->kind)), t->tag.len, t->tag.start);
+        }
+        error_at(param->tok, "parameter '%.*s' has incomplete type '%s %.*s'", param->tok.len, param->tok.start,
+            tag_kind_name(tag_node_kind(t->kind)), t->tag.len, t->tag.start);
+    }
+}
+
+/*
  * A struct, union or enum node: the kind of its tag, and, for a body, whether
  * the tag has one already. Every node that declares a tag again in one scope
  * is linked to the first (see parser.c, declare_tag), so a body whose tag's
@@ -798,6 +826,7 @@ void check(struct node *unit)
         s.nlabels = 0;  /* each function has labels of its own */
         s.ngotos = 0;
         if (n->kind == NODE_FUNC && n->rhs != NULL) {
+            check_definition(&s, n);
             check_statement(&s, n->rhs);
             link_gotos(&s);
         }
