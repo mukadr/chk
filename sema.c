@@ -480,6 +480,11 @@ static void check_type(struct sema *s, struct type *t)
         /* C99 6.7.2.3: enum E only after E's enumerators, as C has no incomplete enum */
         if (t->kind == TY_ENUM && !is_complete(s, t))
             error_at(t->tag, "'enum %.*s' is used before its enumerators", t->tag.len, t->tag.start);
+        /* C99 6.7.5.2: any array's element is complete, in a pointer, a parameter or a cast too */
+        if (t->kind == TY_ARRAY && !is_complete(s, t->base)) {
+            error_at(t->base->tag, "an array of incomplete type '%s %.*s'", tag_kind_name(tag_node_kind(t->base->kind)),
+                t->base->tag.len, t->base->tag.start);
+        }
         if (t->kind == TY_ARRAY && t->size != NULL)
             check_expression(s, t->size);
         if (t->kind == TY_FUNC) {
@@ -563,8 +568,8 @@ static void check_declaration(struct sema *s, struct node *n)
     switch (n->kind) {
     case NODE_VAR:
         check_redeclaration(s, n);
+        check_complete(s, n);   /* before check_type, for a message that names n */
         check_type(s, n->type);
-        check_complete(s, n);
         if (n->lhs != NULL)
             check_expression(s, n->lhs);
         break;
@@ -588,8 +593,8 @@ static void check_declaration(struct sema *s, struct node *n)
             s->complete = add_node(s->complete, &s->ncomplete, tag_of(n));
         break;
     case NODE_FIELD:
-        check_type(s, n->type);
         check_complete(s, n);
+        check_type(s, n->type);
         if (n->lhs != NULL)
             check_expression(s, n->lhs);
         break;

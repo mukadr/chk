@@ -895,7 +895,10 @@ with linkage further out, if one is visible, and its type must agree (159a): the
 as `outer`, as it links a declaration in the same scope as `redeclares`. Declarations with linkage
 that can't see each other mean one object or function too, as two blocks' `extern int y;`: the
 pass keeps a table of every name with linkage in the file, and each declaration must agree with
-the first of its name, in linkage and type (159b, C99 6.2.2, 6.2.7), as GCC checks.
+the first of its name, in linkage and type (159b, C99 6.2.2, 6.2.7), as GCC checks. Every array
+type's element must be complete where the array is written, in a parameter, a pointer, a typedef or
+a type name too (160a, C99 6.7.5.2): the error is at the element's tag, as a type has no place of
+its own; an object's or a member's names the object.
 `check()` runs after `parse()`, so `--dump-ast` and plain `chk` report its errors alike.
 
 A pass over the tree after parsing, with a symbol table (the parser's name table, grown up), a tag
@@ -910,9 +913,8 @@ today.
   that agree: `int x; long x;` and `int f(void); int f(int);` are errors (155a, 155b, see "Type
   compatibility design"); array sizes and an enum's integer type are compared once constant
   expressions are evaluated
-- incomplete types where 153d doesn't look yet: an array of an incomplete element outside an
-  object or a member, as in a parameter, `void f(struct S a[]);`, a cast or a typedef; and a
-  function definition's parameters and return type (C99 6.7.5.3, 6.9.1)
+- incomplete types where 153d doesn't look yet: a function definition's parameters and return
+  type (160b, C99 6.9.1)
 
 **Statements in context** ("Statement label design")
 
