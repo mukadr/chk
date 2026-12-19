@@ -15,38 +15,38 @@ unit
       var struct Line@5:8 l
       var int x
       expr
-        assign =
-          dot x
+        assign = : int
+          dot x -> field 4:20 : int
             ident p -> var 11:18 : struct Point@4:8
           number 1 : int
       expr
-        assign =
-          dot y
-            index
-              dot a
+        assign = : int
+          dot y -> field 4:23 : int
+            index : struct Point@4:8
+              dot a -> field 5:28 : struct Point@4:8 [2]
                 ident l -> var 12:17 : struct Line@5:8
               number 0 : int
-          dot y
+          dot y -> field 4:23 : int
             ident p -> var 11:18 : struct Point@4:8
       expr
-        assign =
-          dot T
+        assign = : int
+          dot T -> field 5:38 : int
             ident l -> var 12:17 : struct Line@5:8
           ident x -> var 13:9 : int
       expr
         assign = : int
           ident x -> var 13:9 : int
-          binary +
-            dot x
+          binary + : int
+            dot x -> field 4:20 : int
               call : struct Point@4:8
                 ident origin -> func 7:14 : struct Point@4:8 (void)
-            unary -
-              dot y
+            unary - : int
+              dot y -> field 4:23 : int
                 ident p -> var 11:18 : struct Point@4:8
       expr
-        postfix ++
-          dot x
+        postfix ++ : int
+          dot x -> field 4:20 : int
             ident p -> var 11:18 : struct Point@4:8
       return
-        dot x
+        dot x -> field 4:20 : int
           ident p -> var 11:18 : struct Point@4:8

@@ -74,12 +74,12 @@ unit
               struct A
                 field int a
       return
-        binary +
-          binary +
-            binary +
+        binary + : int
+          binary + : int
+            binary + : int
               ident size -> var 9:9 : int
-              arrow d
+              arrow d -> field 6:22 : int
                 ident p -> param 6:28 : struct D@6:14 *
-            arrow x
+            arrow x -> field 15:26 : int
               ident l -> var 10:15 : struct L@10:12 *
           ident n -> param 6:35 : int

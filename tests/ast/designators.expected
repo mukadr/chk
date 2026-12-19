@@ -75,12 +75,12 @@ unit
         init
           designation
             designator x
-            dot y
+            dot y -> field 2:23 : int
               ident p -> var 5:14 : struct Point@2:8
           designation
             designator y
             unary - : int
               number 1 : int
       return
-        dot x
+        dot x -> field 2:20 : int
           ident q -> var 18:18 : struct Point@2:8

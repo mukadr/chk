@@ -64,9 +64,9 @@ unit
           unary - : int
             ident x -> var 14:9 : int
       return
-        binary +
+        binary + : int
           index : int
             ident v -> var 15:9 : int [3]
             number 0 : int
-          dot y
+          dot y -> field 2:23 : int
             ident p -> var 16:18 : struct Point@2:8

@@ -880,6 +880,84 @@ static struct type *assignment_type(struct sema *s, struct node *n)
 }
 
 /*
+ * The body of the struct or union whose tag node is tag: its own, or that of a
+ * later declaration of it in the same scope, as struct S; then struct S { ... }
+ * have. An untagged one is its own tag. NULL if there is none so far.
+ */
+static struct node *body_of(const struct sema *s, struct node *tag)
+{
+    size_t i;
+
+    for (i = 0; i < s->nbodies; i++) {
+        if (tag_of(s->bodies[i]) == tag)
+            return s->bodies[i];
+    }
+    return tag->tok.len == 0 ? tag : NULL;
+}
+
+/*
+ * The member named name among the fields of a struct or union, or NULL. The
+ * members of an anonymous struct or union inside it count as its own (C11
+ * 6.7.2.1): they are looked for there too.
+ */
+static struct node *find_member(struct node *fields, struct token name)
+{
+    struct node *field, *found;
+
+    for (field = fields; field != NULL; field = field->next) {
+        if (field->kind != NODE_FIELD)
+            continue;
+        if (field->tok.len == 0 && field->lhs == NULL) {    /* an anonymous struct or union */
+            found = find_member(field->type->decl->lhs, name);
+            if (found != NULL)
+                return found;
+        } else if (field->tok.len == name.len && memcmp(field->tok.start, name.start, name.len) == 0) {
+            return field;
+        }
+    }
+    return NULL;
+}
+
+/*
+ * The type of the member access n, s.x or p->x (C99 6.5.2.3), and its link to
+ * the field it names: the member's type, with the struct's qualifiers added,
+ * as an lvalue. The left operand of . is a struct or union, and that of -> a
+ * pointer to one, complete there. A bit-field narrower than int has its
+ * declared type until bit-fields are given their widths.
+ */
+static struct type *member_type(struct sema *s, struct node *n)
+{
+    struct type *t;
+    struct node *body, *field;
+
+    if (n->lhs->etype == NULL)  /* an operand of a kind not typed yet */
+        return NULL;
+    t = n->lhs->etype;
+    if (n->kind == NODE_ARROW) {
+        t = converted(t);
+        if (t->kind != TY_PTR || (t->base->kind != TY_STRUCT && t->base->kind != TY_UNION))
+            error_at(n->tok, "'->' needs a pointer to a struct or union on its left");
+        t = t->base;
+    } else if (t->kind != TY_STRUCT && t->kind != TY_UNION) {
+        error_at(n->tok, "'.' needs a struct or union on its left");
+    }
+    if (!is_complete(s, t) || (body = body_of(s, t->decl)) == NULL) {
+        error_at(n->tok, "'%s %.*s' is incomplete here: it has no members yet", tag_kind_name(tag_node_kind(t->kind)),
+            t->tag.len, t->tag.start);
+    }
+    field = find_member(body->lhs, n->tok);
+    if (field == NULL) {
+        if (t->tag.len == 0)
+            error_at(n->tok, "'%.*s' is not a member of the %s", n->tok.len, n->tok.start,
+                tag_kind_name(tag_node_kind(t->kind)));
+        error_at(n->tok, "'%.*s' is not a member of '%s %.*s'", n->tok.len, n->tok.start,
+            tag_kind_name(tag_node_kind(t->kind)), t->tag.len, t->tag.start);
+    }
+    n->decl = field;
+    return qualified(field->type, t->quals);
+}
+
+/*
  * The type of the index n, a[i] (C99 6.5.2.1): the element, what the pointer
  * points to, as an lvalue that keeps its qualifiers. a[i] is *(a + i), so one
  * operand is a pointer, or an array, which is one here, and the other an
@@ -1216,8 +1294,13 @@ static void check_expression(struct sema *s, struct node *n)
         check_expression(s, n->rhs);
         n->etype = index_type(s, n);
         break;
+    case NODE_DOT:
+    case NODE_ARROW:
+        check_expression(s, n->lhs);
+        n->etype = member_type(s, n);
+        break;
     default:
-        /* dot, arrow or cond */
+        /* cond */
         check_expression(s, n->lhs);
         if (n->rhs != NULL)
             check_expression(s, n->rhs);

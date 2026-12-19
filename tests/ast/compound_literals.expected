@@ -50,7 +50,7 @@ unit
                 init
                   number 3 : int
                   number 4 : int
-            arrow y
+            arrow y -> field 2:19 : int
               ident q -> var 10:15 : struct P@2:8 *
       expr
         assign = : int
@@ -77,7 +77,7 @@ unit
               init
                 number 8 : int
       return
-        binary +
+        binary + : int
           ident n -> var 11:9 : int
-          dot x
+          dot x -> field 2:16 : int
             ident p -> var 9:14 : struct P@2:8

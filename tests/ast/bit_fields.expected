@@ -21,10 +21,10 @@ unit
     block
       var struct Flags@2:8 f
       expr
-        assign =
-          dot mode
+        assign = : unsigned int
+          dot mode -> field 3:25 : unsigned int
             ident f -> var 13:18 : struct Flags@2:8
           number 5 : int
       return
-        dot ready
+        dot ready -> field 3:14 : unsigned int
           ident f -> var 13:18 : struct Flags@2:8

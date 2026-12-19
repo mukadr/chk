@@ -16,29 +16,29 @@ unit
           unary & : struct Node@2:8 *
             ident n -> var 11:17 : struct Node@2:8
       expr
-        assign =
-          arrow value
+        assign = : int
+          arrow value -> field 3:9 : int
             ident p -> var 11:21 : struct Node@2:8 *
           number 1 : int
       expr
-        assign =
-          arrow next
-            arrow next
+        assign = : struct Node@2:8 *
+          arrow next -> field 4:18 : struct Node@2:8 *
+            arrow next -> field 4:18 : struct Node@2:8 *
               ident p -> var 11:21 : struct Node@2:8 *
-          dot next
+          dot next -> field 4:18 : struct Node@2:8 *
             unary * : struct Node@2:8
               ident p -> var 11:21 : struct Node@2:8 *
       expr
-        assign =
-          arrow value
+        assign = : int
+          arrow value -> field 3:9 : int
             call : struct Node@2:8 *
               ident head -> func 7:14 : struct Node@2:8 *(void)
           number 2 : int
       expr
         assign = : int
           ident x -> var 12:9 : int
-          unary -
-            arrow value
+          unary - : int
+            arrow value -> field 3:9 : int
               ident p -> var 11:21 : struct Node@2:8 *
       while
         binary > : int
@@ -50,11 +50,11 @@ unit
             ident x -> var 12:9 : int
             number 1 : int
       return
-        binary +
-          dot value
+        binary + : int
+          dot value -> field 3:9 : int
             index : struct Node@2:8
               ident p -> var 11:21 : struct Node@2:8 *
               number 0 : int
-          arrow value
+          arrow value -> field 3:9 : int
             unary & : struct Node@2:8 *
               ident n -> var 11:17 : struct Node@2:8

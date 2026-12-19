@@ -1,0 +1,69 @@
+unit
+  struct L
+  struct T
+    field int x
+    struct
+      field int y
+      union
+        field long z
+      field union (anonymous)@7:15
+    field struct (anonymous)@5:12
+    field const char c
+    field int a[2]
+    field struct L@2:8 *next
+  struct L -> struct 2:8
+    field struct T@3:8 t
+  func void f
+    param struct T@3:8 t
+    param struct T@3:8 *tp
+    param const struct T@3:8 *cp
+    param volatile struct T@3:8 *vp
+    param struct L@2:8 *lp
+    block
+      var struct T@3:8 ta[2]
+      struct
+        field int u
+      var struct (anonymous)@18:12 un
+      expr
+        dot x -> field 4:9 : int
+          ident t -> param 15:17 : struct T@3:8
+      expr
+        dot y -> field 6:13 : int
+          ident t -> param 15:17 : struct T@3:8
+      expr
+        dot z -> field 7:22 : long
+          ident t -> param 15:17 : struct T@3:8
+      expr
+        arrow x -> field 4:9 : int
+          ident tp -> param 15:30 : struct T@3:8 *
+      expr
+        dot x -> field 4:9 : int
+          unary * : struct T@3:8
+            ident tp -> param 15:30 : struct T@3:8 *
+      expr
+        arrow x -> field 4:9 : const int
+          ident cp -> param 15:50 : const struct T@3:8 *
+      expr
+        arrow y -> field 6:13 : volatile int
+          ident vp -> param 15:73 : volatile struct T@3:8 *
+      expr
+        dot c -> field 9:16 : const char
+          ident t -> param 15:17 : struct T@3:8
+      expr
+        dot a -> field 10:9 : int [2]
+          ident t -> param 15:17 : struct T@3:8
+      expr
+        arrow x -> field 4:9 : int
+          ident ta -> var 17:14 : struct T@3:8 [2]
+      expr
+        dot x -> field 4:9 : int
+          arrow t -> field 13:21 : struct T@3:8
+            dot next -> field 11:15 : struct L@2:8 *
+              ident t -> param 15:17 : struct T@3:8
+      expr
+        dot c -> field 9:16 : const char
+          arrow t -> field 13:21 : struct T@3:8
+            ident lp -> param 15:87 : struct L@2:8 *
+      expr
+        dot u -> field 18:18 : int
+          ident un -> var 18:23 : struct (anonymous)@18:12

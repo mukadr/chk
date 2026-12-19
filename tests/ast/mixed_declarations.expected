@@ -29,8 +29,8 @@ unit
         field int a
       var struct S@14:12 s
       expr
-        assign =
-          dot a
+        assign = : int
+          dot a -> field 14:20 : int
             ident s -> var 14:25 : struct S@14:12
           unary * : int
             ident p -> var 12:9 : int *
@@ -49,7 +49,7 @@ unit
       var int u
         number 0 : int
       return
-        binary +
+        binary + : int
           ident u -> var 23:7 : int
-          dot a
+          dot a -> field 14:20 : int
             ident s -> var 14:25 : struct S@14:12

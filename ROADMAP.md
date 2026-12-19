@@ -996,7 +996,9 @@ qualifiers: it calls a function or a pointer to one, and what it returns must be
 arguments wait for the assignment checks. A call node keeps its `(`, and an index its `[`, for
 errors. An index `a[i]` (168) is `*(a + i)`: the element, an lvalue with its qualifiers; one operand
 a pointer or an array and the other an integer, in either order, the pointer to an object of known
-size.
+size. Member access `s.x` and `p->x` (169) has the member's type with the struct's qualifiers added,
+and links to the field it names, which the dump shows as `-> field L:C`; the members of an anonymous
+struct or union count as the outer one's, and the struct must be complete there.
 `check()` runs after `parse()`, so `--dump-ast` and plain `chk` report its errors alike.
 
 A pass over the tree after parsing, with a symbol table (the parser's name table, grown up), a tag
