@@ -1125,7 +1125,9 @@ An array's size (172d) is an integer, greater than zero if it is a constant, who
 kept for compatibility. One that is no constant, even only by a comma, is evaluated quietly, so
 `n * (1 / 0)` is no error; it makes the type variably modified, which only a block's identifier
 with no linkage may be, and not a member; a block's `static` object may point to a variable length
-array but not be one.
+array but not be one. A bit-field (172e) has any integer type, as GCC allows, and a width that is
+an integer constant expression, not negative, no more than its type's bits (one for `_Bool`), and
+zero only with no name; its value is kept, but only an enumerator's shows in the dump.
 `check()` runs after `parse()`, so `--dump-ast` and plain `chk` report its errors alike.
 
 A pass over the tree after parsing, with a symbol table (the parser's name table, grown up), a tag
@@ -1150,8 +1152,9 @@ today.
   array: `int g[const 3];`, `void f(int m[2][static 3]);`; and `[*]` only in a prototype, not in a
   function definition or outside a parameter list, `int a[*];`
 - members ("Struct, union and enum design"): a member of function type; a flexible array member
-  (C99), `int a[];`, anywhere but last, or in a struct with no other member; a bit-field's type
-  (`int`, `signed int` or `unsigned int` in C89) and width; a zero width only when unnamed
+  (C99), `int a[];`, anywhere but last, or in a struct with no other member
+- the type of a bit-field member narrower than `int`, which promotes to `int` (C99 6.3.1.1): its
+  width is known since 172e
 - declarations that declare nothing usable: `struct { int x; };`, and `enum E;`, since C89 has no
   incomplete enums
 - storage classes ("Storage class design"): `auto` or `register` at file scope; a storage class
@@ -1170,7 +1173,7 @@ today.
 
 Nothing is evaluated today; every one of these is kept as written.
 
-- bit-field widths must be constant; designator indexes too, with the initializers
+- designator indexes must be constant, with the initializers
 - a global's initializer must be constant, as must each initializer of an aggregate in C89
   ("Initializer design")
 

@@ -475,7 +475,7 @@ static void dump_node(const struct node *n, int depth)
     } else if (name.len > 0) {
         printf(" %.*s", name.len, name.start);
     }
-    if (n->value_known) {
+    if (n->kind == NODE_ENUMERATOR && n->value_known) {
         u64_format(n->value, 1, value);
         printf(" = %s", value);
     }

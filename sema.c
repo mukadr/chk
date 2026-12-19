@@ -2265,6 +2265,44 @@ static void check_variable_size(struct sema *s, struct node *n)
 }
 
 /*
+ * The bit-field n (C99 6.7.2.1): of an integer type, as GCC allows any, with
+ * a width that is an integer constant expression, not negative, and no more
+ * than the bits of its type, one for _Bool; zero only with no name, as int : 0
+ * ends the unit bit-fields are packed in. The width's value is kept on its
+ * node; a width whose value comes later, such as a sizeof, isn't checked.
+ */
+static void check_bit_field(struct sema *s, struct node *n)
+{
+    struct node *width = n->lhs;
+    struct u64 v;
+    enum constness c;
+    int bits;
+    char text[22];
+
+    check_expression(s, width);
+    if (!is_integer(n->type))
+        error_at(width->tok, "a bit-field must have an integer type");
+    c = evaluate(s, width, &v);
+    if (c == NOT_CONSTANT)
+        error_at(width->tok, "a bit-field's width must be an integer constant expression");
+    if (c != CONSTANT)
+        return;
+    u64_format(v, is_signed_type(s, converted(width->etype)), text);
+    if (is_negative_value(s, v, converted(width->etype)))
+        error_at(width->tok, "a bit-field's width can't be negative, as %s is", text);
+    bits = n->type->kind == TY_BOOL ? 1 : type_bits(s, n->type);
+    if (u64_cmp(v, u64_from((unsigned long)bits)) > 0) {
+        error_at(width->tok, "a bit-field's width, %s, is more than the %d bits of '%s'", text, bits,
+            type_name(n->type));
+    }
+    if (u64_is_zero(v) && n->tok.len != 0)
+        error_at(width->tok, "bit-field '%.*s' has a width of zero, which only one with no name may have",
+            n->tok.len, n->tok.start);
+    width->value_known = 1;
+    width->value = v;
+}
+
+/*
  * A declaration's node: var, func, typedef, or the body of a struct, union or
  * enum. A function's body is a statement, and is checked by check().
  */
@@ -2307,7 +2345,7 @@ static void check_declaration(struct sema *s, struct node *n)
         check_type(s, n->type);
         check_variable_size(s, n);
         if (n->lhs != NULL)
-            check_expression(s, n->lhs);
+            check_bit_field(s, n);
         break;
     case NODE_ENUM:
         check_tag_node(s, n);
