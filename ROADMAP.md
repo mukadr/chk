@@ -919,6 +919,45 @@ operators, the arithmetic and bitwise ones, comparisons and logical ones, pointe
 assignments and `,`, calls, `a[i]`, members, and `sizeof` and its kin. Each adds the errors its
 operators can have.
 
+### Lvalue design
+
+The parser's `is_lvalue` looks only at a node's shape, so it takes `RED = 1` and `f = 0`, where RED
+is an enumerator and f a function, and rejects `&"abc"`, a string literal being an object. With
+types and links, the semantic phase can say what C99 6.3.2.1 says, and the parser's check goes.
+
+**An lvalue** designates an object:
+- a name of a variable or a parameter; not an enumerator, which is a value, nor a function
+- a string literal, an array of its characters
+- `*p`, when what p points to is an object, not a function
+- `a[i]`, `p->x` and a compound literal; and `s.x` when s is an lvalue, so `f().x` isn't one
+- not a cast, a call, an assignment or any other operator's result
+
+**What needs one** (C99 6.5.3.2, 6.5.16, 6.5.2.4, 6.5.3.1):
+- `&` takes an lvalue or a function designator, a function's name or `*fp`, so `&f` and `&*fp`
+  stay valid; the lvalue can't be a bit-field, which may start inside a byte, nor a variable
+  declared `register`, which may have no address
+- `=`, the compound assignments, `++` and `--` take a *modifiable* lvalue: one that isn't an
+  array, isn't of incomplete type, isn't `const`, and isn't a struct or union with a `const`
+  member, at any depth, anonymous members and members that are structs included, but not
+  through a pointer. A bit-field is modifiable, as `t.b = 1` shows; only its address is out.
+
+**Messages** keep the parser's for what is no lvalue, `lvalue required as left operand of
+assignment`, as increment, decrement or `unary '&'` operand, so the tests that show them stay;
+the new ones name what is wrong, at the operator: a const object, an array, a struct with a
+const member and which, an incomplete type, a bit-field, a register variable. GCC agrees on
+each case before it is a test.
+
+**Not here:** C99 6.3.2.1 makes converting a `register` array to a pointer undefined, but no
+constraint forbids it, so `ra[0]` is accepted, as GCC accepts it without `-pedantic`. C89's rule
+that `f().a[0]` is no lvalue went with C99, where it is one.
+
+**Steps:**
+- **171a:** what an lvalue is, in `sema.c`, with the parser's check gone: an enumerator or a
+  function is no lvalue, a string literal is one, and `&` takes a function designator too.
+- **171b:** `&` on a bit-field or a `register` variable.
+- **171c:** modifiable lvalues: `const` objects, arrays, structs with a `const` member,
+  incomplete types.
+
 ### Semantic phase
 
 The steps, in order: the target; a pass over the tree in `sema.c`, after parsing, whose findings
@@ -1079,14 +1118,12 @@ Nothing is evaluated today; every one of these is kept as written.
   be constant, as a global's are. A function or incomplete type, `(void) { 0 }`, is checked
   (170c); the size of `(int []) { 1, 2 }`, which has no type until then, is counted here
 
-**Lvalues** ("Struct, union and enum design", "Qualifier design")
+**Lvalues** ("Lvalue design", steps 171a–c)
 
-`is_lvalue` looks only at a node's shape. These need types, or what a name is:
-
-- assigning to a const object, `cs.x = 1;`, or to an array, `s.a = t.a;`
-- assigning to an enumerator, `RED = 1;`
-- taking the address of a bit-field, `&s.b`
-- indexing an array member of a struct that isn't an lvalue, `f().a[0] = 1;`, in C89
+- what is no lvalue, by what a name is: `RED = 1;`, `f = 0;`; and `&"abc"`, which is one
+- `&` on a bit-field, `&s.b`, or on a `register` variable
+- assigning to a const object, `cs.x = 1;`, a struct with a const member, an array,
+  `s.a = t.a;`, or an object of incomplete type
 
 **Types**
 
