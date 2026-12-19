@@ -75,7 +75,8 @@ The style is also recorded in `.editorconfig`.
 - Comments count as whitespace and are skipped in `skip_whitespace()`.
 - Keywords are looked up in the `keywords[]` table after an identifier has been scanned. A new keyword needs entries in three places, each kept in alphabetical order:
   - the `enum token_kind` in `scanner.h`
-  - `keywords[]`
+  - `keywords[]`, in byte order as `strcmp` sorts (`_Bool` before `auto`): it is searched by halves, and
+    `tests/ok/keywords.c` fails if it is out of order
   - `token_name()`
 - Two-character punctuators work like this: consume the first character, then call `match(s, c)` to take the second one if it's there. The longest token always wins.
 

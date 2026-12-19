@@ -538,14 +538,30 @@ static void scan_char_const(struct scanner *s, int line, int col)
     scan_quoted(s, '\'', line, col);
 }
 
-/* An identifier spelled like a keyword is that keyword. */
+/*
+ * An identifier spelled like a keyword is that keyword. Every identifier is
+ * looked up, and most are not keywords, so the search halves keywords[] at each
+ * step rather than trying each keyword in turn. That is why the table must be
+ * in the order strcmp gives, byte by byte: _Bool before auto, since '_' comes
+ * before the lowercase letters.
+ */
 static enum token_kind keyword_or_ident(const char *start, size_t len)
 {
-    size_t i;
+    size_t lo = 0, hi = ARRAY_SIZE(keywords);   /* the keyword, if any, is in [lo, hi) */
+    size_t mid;
+    int cmp;
 
-    for (i = 0; i < ARRAY_SIZE(keywords); i++) {
-        if (strncmp(keywords[i].name, start, len) == 0 && keywords[i].name[len] == '\0')
-            return keywords[i].kind;
+    while (lo < hi) {
+        mid = lo + (hi - lo) / 2;
+        cmp = strncmp(keywords[mid].name, start, len);
+        if (cmp == 0 && keywords[mid].name[len] != '\0')
+            cmp = 1;    /* the keyword is longer, as int is than the name in: it comes after */
+        if (cmp == 0)
+            return keywords[mid].kind;
+        if (cmp < 0)
+            lo = mid + 1;
+        else
+            hi = mid;
     }
     return TOK_IDENT;
 }
