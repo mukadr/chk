@@ -827,6 +827,9 @@ label its function doesn't define is an error (152b). A `goto` may jump forward,
 linked once the whole function has been read. Each `struct S` is linked to the node of its tag,
 which the dump shows in the type, `struct S@4:8` (153a, see "Tag design"). A body written in a
 type name or a parameter is the `def` of the node whose type it is, which the walk reaches (153b).
+A tag used as another kind, `struct T; union T *u;`, is an error, and so is a tag with two bodies in
+one scope (153c): every node that declares a tag again in a scope is linked to the first, so the
+pass keeps the bodies it has seen, and a body whose tag already has one is the second.
 `check()` runs after `parse()`, so `--dump-ast` and plain `chk` report its errors alike.
 
 A pass over the tree after parsing, with a symbol table (the parser's name table, grown up), a tag
@@ -839,8 +842,7 @@ today.
 
 - two declarations of one name with linkage, which may be in one scope (step 150), must have types
   that agree: `int x; long x;` and `int f(void); int f(int);` are errors
-- tags ("Struct, union and enum design"): linking `struct S` to its definition, incomplete
-  types, a redefinition, and a tag declared again in an inner scope
+- tags ("Tag design"): incomplete types (153d)
 - a duplicate member in a struct or union, where the members of an anonymous struct or union
   (C11, step 138) count as the outer one's: `struct { int a; union { int a; }; }` has two `a`s
 

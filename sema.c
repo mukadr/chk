@@ -5,6 +5,7 @@
 #include "alloc.h"
 #include "ast.h"
 #include "sema.h"
+#include "type.h"
 
 /*
  * The semantic phase walks the tree after parsing. The parser checks the
@@ -25,6 +26,8 @@ struct sema {
     size_t nlabels;
     struct node **gotos;            /* its gotos so far, linked to their labels once it has been read */
     size_t ngotos;
+    struct node **bodies;           /* the bodies of tagged structs, unions and enums so far, in the file */
+    size_t nbodies;
 };
 
 /* Report an error at token t and stop. */
@@ -38,6 +41,15 @@ static void error_at(struct token t, const char *fmt, ...)
     va_end(ap);
     fprintf(stderr, "\n");
     exit(1);
+}
+
+/* Add node n to a list that grow keeps, of n so far. */
+static struct node **add_node(struct node **list, size_t *len, struct node *n)
+{
+    if (may_be_full(*len))
+        list = grow(list, (*len > 0 ? 2 * *len : 1) * sizeof(*list));
+    list[(*len)++] = n;
+    return list;
 }
 
 static void check_statement(struct sema *s, struct node *n);
@@ -71,6 +83,59 @@ static void check_redeclaration(struct sema *s, struct node *n)
     }
 }
 
+/* The kind of node a tag of a type of kind kind is declared by: struct, union or enum. */
+static enum node_kind tag_node_kind(enum type_kind kind)
+{
+    if (kind == TY_UNION)
+        return NODE_UNION;
+    return kind == TY_ENUM ? NODE_ENUM : NODE_STRUCT;
+}
+
+/* "struct", "union" or "enum", for a node of one of those kinds. */
+static const char *tag_kind_name(enum node_kind kind)
+{
+    if (kind == NODE_UNION)
+        return "union";
+    return kind == NODE_ENUM ? "enum" : "struct";
+}
+
+/*
+ * C99 6.7.2.3: a tag names one kind of type. In struct T; union T *u; the
+ * union T means the struct's tag, which is an error. kind is the kind of node
+ * the use at token t asks for, and decl is the tag's node.
+ */
+static void check_tag_kind(struct token t, enum node_kind kind, const struct node *decl)
+{
+    if (decl != NULL && decl->kind != kind) {
+        error_at(t, "tag '%.*s' is declared as '%s' on line %d, not '%s'", t.len, t.start, tag_kind_name(decl->kind),
+            decl->tok.line, tag_kind_name(kind));
+    }
+}
+
+/*
+ * A struct, union or enum node: the kind of its tag, and, for a body, whether
+ * the tag has one already. Every node that declares a tag again in one scope
+ * is linked to the first (see parser.c, declare_tag), so a body whose tag's
+ * first node is that of an earlier body defines the tag twice (C99 6.7.2.3).
+ */
+static void check_tag_node(struct sema *s, struct node *n)
+{
+    struct node *tag;
+    size_t i;
+
+    check_tag_kind(n->tok, n->kind, n->decl);
+    if (n->lhs == NULL || n->tok.len == 0)  /* struct S;, or an untagged body: no other can be its tag's */
+        return;
+    tag = n->decl != NULL ? n->decl : n;
+    for (i = 0; i < s->nbodies; i++) {
+        if ((s->bodies[i]->decl != NULL ? s->bodies[i]->decl : s->bodies[i]) == tag) {
+            error_at(n->tok, "'%s %.*s' is defined twice in one scope: the first body is on line %d",
+                tag_kind_name(n->kind), n->tok.len, n->tok.start, s->bodies[i]->tok.line);
+        }
+    }
+    s->bodies = add_node(s->bodies, &s->nbodies, n);
+}
+
 /* Each node of a list of expressions, such as a call's arguments. */
 static void check_expressions(struct sema *s, struct node *list)
 {
@@ -89,6 +154,8 @@ static void check_type(struct sema *s, struct type *t)
     struct node *param;
 
     for (; t != NULL; t = t->base) {
+        if (is_tagged(t))
+            check_tag_kind(t->tag, tag_node_kind(t->kind), t->decl);
         if (t->kind == TY_ARRAY && t->size != NULL)
             check_expression(s, t->size);
         if (t->kind == TY_FUNC) {
@@ -188,6 +255,7 @@ static void check_declaration(struct sema *s, struct node *n)
         break;
     case NODE_STRUCT:
     case NODE_UNION:
+        check_tag_node(s, n);
         for (item = n->lhs; item != NULL; item = item->next)
             check_declaration(s, item);
         break;
@@ -197,6 +265,7 @@ static void check_declaration(struct sema *s, struct node *n)
             check_expression(s, n->lhs);
         break;
     case NODE_ENUM:
+        check_tag_node(s, n);
         for (item = n->lhs; item != NULL; item = item->next) {
             check_redeclaration(s, item);
             if (item->lhs != NULL)
@@ -217,15 +286,6 @@ static void check_loop_body(struct sema *s, struct node *body)
     s->loops++;
     check_statement(s, body);
     s->loops--;
-}
-
-/* Add node n to a list that grow keeps, of n so far. */
-static struct node **add_node(struct node **list, size_t *len, struct node *n)
-{
-    if (may_be_full(*len))
-        list = grow(list, (*len > 0 ? 2 * *len : 1) * sizeof(*list));
-    list[(*len)++] = n;
-    return list;
 }
 
 /* The function's label named by token t, or NULL if it has none so far. */
@@ -385,6 +445,8 @@ void check(struct node *unit)
     s.default_label = NULL;
     s.labels = NULL;
     s.gotos = NULL;
+    s.bodies = NULL;
+    s.nbodies = 0;
     for (n = unit->lhs; n != NULL; n = n->next) {
         s.file_scope = 1;
         check_declaration(&s, n);
@@ -398,4 +460,5 @@ void check(struct node *unit)
     }
     free(s.labels);
     free(s.gotos);
+    free(s.bodies);
 }
