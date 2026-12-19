@@ -33,7 +33,7 @@ unit
     block
       enum Dir
         enumerator UP
-          unary -
+          unary - : int
             number 1 : int
         enumerator DOWN
           number 1 : int

@@ -32,8 +32,8 @@ unit
             ident b -> var 7:9 : int
             ident c -> var 8:9 : int
       expr
-        unary -
-          unary !
+        unary - : int
+          unary ! : int
             ident a -> var 6:9 : int
       expr
         call

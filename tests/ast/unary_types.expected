@@ -1,0 +1,79 @@
+unit
+  func int f
+    param int
+  func void g
+    param char c
+    param unsigned short us
+    param _Bool b
+    param unsigned int u
+    param long l
+    param float x
+    param double _Complex z
+    param const int *p
+    param void *vp
+    block
+      var const int cx
+        number 1 : int
+      var int a[3]
+      expr
+        unary - : int
+          ident c -> param 5:13 : char
+      expr
+        unary + : int
+          ident us -> param 5:31 : unsigned short
+      expr
+        unary - : int
+          ident b -> param 5:41 : _Bool
+      expr
+        unary ~ : unsigned int
+          ident u -> param 5:53 : unsigned int
+      expr
+        unary - : long
+          ident l -> param 5:61 : long
+      expr
+        unary - : float
+          ident x -> param 5:70 : float
+      expr
+        unary - : double _Complex
+          ident z -> param 5:89 : double _Complex
+      expr
+        unary ! : int
+          ident p -> param 5:103 : const int *
+      expr
+        unary ! : int
+          ident a -> var 8:9 : int [3]
+      expr
+        unary * : const int
+          ident p -> param 5:103 : const int *
+      expr
+        unary - : int
+          unary * : const int
+            ident p -> param 5:103 : const int *
+      expr
+        unary * : int
+          ident a -> var 8:9 : int [3]
+      expr
+        unary & : int (*)[3]
+          ident a -> var 8:9 : int [3]
+      expr
+        unary & : const int *
+          ident cx -> var 7:15 : const int
+      expr
+        unary & : const int *
+          unary * : const int
+            ident p -> param 5:103 : const int *
+      expr
+        ident f -> func 3:5 : int (int)
+      expr
+        unary * : int (int)
+          ident f -> func 3:5 : int (int)
+      expr
+        unary * : int (int)
+          unary * : int (int)
+            ident f -> func 3:5 : int (int)
+      expr
+        unary & : int (*)(int)
+          ident f -> func 3:5 : int (int)
+      expr
+        unary * : void
+          ident vp -> param 5:112 : void *

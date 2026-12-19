@@ -61,7 +61,7 @@ unit
       var struct Point@2:8 p
         init
           ident x -> var 14:9 : int
-          unary -
+          unary - : int
             ident x -> var 14:9 : int
       return
         binary +

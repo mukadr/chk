@@ -31,7 +31,7 @@ unit
       return
         binary +
           call
-            unary *
+            unary * : int (void)
               ident p -> var 19:11 : int (*)(void)
           call
             ident local -> func 18:9 : int (int)

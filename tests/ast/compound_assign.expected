@@ -60,12 +60,12 @@ unit
       expr
         assign =
           ident a -> var 4:9 : int
-          unary -
+          unary - : int
             ident b -> var 5:9 : int
       expr
         assign -=
           ident a -> var 4:9 : int
-          unary -
+          unary - : int
             ident b -> var 5:9 : int
       return
         ident a -> var 4:9 : int

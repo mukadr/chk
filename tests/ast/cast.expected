@@ -9,7 +9,7 @@ unit
         assign =
           ident x -> var 6:9 : int
           cast int
-            unary -
+            unary - : int
               number 1 : int
       expr
         assign =

@@ -23,7 +23,7 @@ unit
       expr
         assign =
           ident p -> var 12:9 : int *
-          unary &
+          unary & : int *
             ident y -> var 10:9 : int
       struct S
         field int a
@@ -32,7 +32,7 @@ unit
         assign =
           dot a
             ident s -> var 14:25 : struct S@14:12
-          unary *
+          unary * : int
             ident p -> var 12:9 : int *
       block
         expr

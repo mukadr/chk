@@ -13,7 +13,7 @@ unit
       expr
         assign =
           ident p -> var 11:21 : struct Node@2:8 *
-          unary &
+          unary & : struct Node@2:8 *
             ident n -> var 11:17 : struct Node@2:8
       expr
         assign =
@@ -26,7 +26,7 @@ unit
             arrow next
               ident p -> var 11:21 : struct Node@2:8 *
           dot next
-            unary *
+            unary * : struct Node@2:8
               ident p -> var 11:21 : struct Node@2:8 *
       expr
         assign =
@@ -56,5 +56,5 @@ unit
               ident p -> var 11:21 : struct Node@2:8 *
               number 0 : int
           arrow value
-            unary &
+            unary & : struct Node@2:8 *
               ident n -> var 11:17 : struct Node@2:8

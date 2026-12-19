@@ -973,6 +973,10 @@ on `x86_64-linux` and `long long` on `i386-linux`. `check()` takes the target fo
 other constants (161c): a character constant `int`, `L'x'` the target's `wchar_t`, a floating
 one by its suffix, and a string an array of its characters and a `'\0'`, its size a number node
 of its own; an escape counts as one character, and in a wide string so does one written in UTF-8.
+The unary operators (162): `+ - ~` give their operand promoted, `!` an `int`, `*` what a pointer
+points to and `&` a pointer to its operand's own type; an operand of the wrong type is an error.
+The operators take an operand's value, which `converted()` gives: an array or a function becomes
+a pointer, and an lvalue loses its qualifiers.
 `check()` runs after `parse()`, so `--dump-ast` and plain `chk` report its errors alike.
 
 A pass over the tree after parsing, with a symbol table (the parser's name table, grown up), a tag
@@ -986,6 +990,9 @@ today.
 - declarations of one name with linkage agree in type (155, 159, see "Type compatibility
   design"), but two parts of a type wait for constant expressions: array sizes,
   `int a[3]; int a[4];`, and an enum's integer type, `enum E { A }; enum E e; int e;`
+- an enum's integer type in the promotions too: GCC makes it `unsigned int` unless a value is
+  negative, then `int`, so `-e` is one or the other; until the values are known, every enum
+  promotes to `unsigned int` (162)
 
 **Statements in context** ("Statement label design")
 

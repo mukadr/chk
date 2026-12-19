@@ -4,7 +4,7 @@ unit
   var static int hidden
     number 1 : int
   var static int *ph
-    unary &
+    unary & : int *
       ident hidden -> var 5:12 : int
   var static int late
   var static const char *name

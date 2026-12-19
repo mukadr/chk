@@ -8,7 +8,7 @@ unit
     param int a[]
     block
       var void *self
-        unary &
+        unary & : void **
           ident self -> var 7:11 : void *
       enum
         enumerator B

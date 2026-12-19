@@ -35,8 +35,8 @@ unit
         postfix ++
           ident a -> var 4:9 : int
       expr
-        unary -
-          unary -
+        unary - : int
+          unary - : int
             ident a -> var 4:9 : int
       expr
         assign =

@@ -47,6 +47,6 @@ unit
       return
         cast int
           cast char *(*)[2]
-            unary &
+            unary & : char *(*)[2]
               ident names -> var 4:7 : char *[2]
   var int a[sizeof (int (*)(char, int *))]

@@ -15,7 +15,7 @@ unit
         number 1 : int
       var int y
       var int *p
-        unary &
+        unary & : int *
           ident x -> var 9:9 : int
       var int i
       var int j
@@ -30,5 +30,5 @@ unit
           binary +
             ident x -> var 9:9 : int
             ident y -> var 9:16 : int
-          unary *
+          unary * : int
             ident p -> var 9:20 : int *

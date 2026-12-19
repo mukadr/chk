@@ -2,7 +2,7 @@ unit
   var int x
     number 1 : int
   var int *p
-    unary &
+    unary & : int *
       ident x -> var 2:5 : int
   var int n
     number 2 : int

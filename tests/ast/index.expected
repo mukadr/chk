@@ -35,7 +35,7 @@ unit
         assign =
           ident i -> var 7:9 : int
           binary +
-            unary *
+            unary * : int
               ident a -> var 2:5 : int [10]
             unary -
               index

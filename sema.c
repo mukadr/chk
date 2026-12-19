@@ -538,6 +538,97 @@ static void check_param(struct sema *s, struct node *param)
     check_type(s, param->type);
 }
 
+/* Is t an integer type (C99 6.2.5): _Bool, char, the signed and unsigned ones, or an enum? */
+static int is_integer(const struct type *t)
+{
+    return (t->kind >= TY_BOOL && t->kind <= TY_ULLONG) || t->kind == TY_ENUM;
+}
+
+/* Is t an arithmetic type (C99 6.2.5): an integer, real floating or complex type? */
+static int is_arithmetic(const struct type *t)
+{
+    return is_integer(t) || (t->kind >= TY_FLOAT && t->kind <= TY_CLDOUBLE);
+}
+
+/* Is t a scalar type (C99 6.2.5): an arithmetic type or a pointer? */
+static int is_scalar(const struct type *t)
+{
+    return is_arithmetic(t) || t->kind == TY_PTR;
+}
+
+/*
+ * The type of the value of an expression of type t, where an operator uses it
+ * (C99 6.3.2.1): an array becomes a pointer to its first element, a function a
+ * pointer to it, and any other lvalue loses its qualifiers. sizeof, & and the
+ * other operators that take the expression itself use its own type instead.
+ */
+static struct type *converted(struct type *t)
+{
+    if (t->kind == TY_ARRAY)
+        return pointer_to(t->base);
+    if (t->kind == TY_FUNC)
+        return pointer_to(t);
+    return unqualified(t);
+}
+
+/*
+ * The integer promotions (C99 6.3.1.1): a type of lower rank than int becomes
+ * int, which can hold all its values on every target chk has: int is wider
+ * than short there. An enum becomes its integer type, which GCC makes unsigned
+ * int unless a value is negative. Its values are known only once constant
+ * expressions are evaluated, so until then every enum is taken as unsigned
+ * int: see ROADMAP.md, "Semantic phase". Any other type stays as it is.
+ */
+static struct type *promoted(struct type *t)
+{
+    if (t->kind == TY_ENUM)
+        return type_basic(TY_UINT);
+    if (t->kind >= TY_BOOL && t->kind <= TY_USHORT)
+        return type_basic(TY_INT);
+    return t;
+}
+
+/*
+ * The type of the unary operator n (C99 6.5.3.2, 6.5.3.3), whose operand has
+ * been given its type, and an error if the operand has a type the operator
+ * can't take: + and - take an arithmetic operand, ~ an integer, and both give
+ * it promoted; ! takes a scalar and gives int. * takes a pointer and gives
+ * what it points to; & gives a pointer to its operand's own type, which an
+ * array or a function keeps, and the parser has checked that it is one & may
+ * take. ++, -- and sizeof are typed by later steps.
+ */
+static struct type *unary_type(struct node *n)
+{
+    struct type *t;
+
+    if (n->lhs->etype == NULL)  /* an operand of a kind not typed yet */
+        return NULL;
+    if (n->tok.kind == TOK_AMP)
+        return pointer_to(n->lhs->etype);
+    t = converted(n->lhs->etype);
+    switch (n->tok.kind) {
+    case TOK_PLUS:
+    case TOK_MINUS:
+        if (!is_arithmetic(t))
+            error_at(n->tok, "unary '%.*s' needs an arithmetic operand", n->tok.len, n->tok.start);
+        return promoted(t);
+    case TOK_TILDE:
+        if (!is_integer(t))
+            error_at(n->tok, "'~' needs an integer operand");
+        return promoted(t);
+    case TOK_BANG:
+        if (!is_scalar(t))
+            error_at(n->tok, "'!' needs a scalar operand: a number or a pointer");
+        return type_basic(TY_INT);
+    case TOK_STAR:
+        if (t->kind != TY_PTR)
+            error_at(n->tok, "unary '*' needs a pointer operand");
+        return t->base;
+    default:
+        return NULL;
+    }
+}
+
 /*
  * The type of a name used in an expression, from the node that declares it
  * (C99 6.5.1): a variable's declared type, qualifiers and all; a parameter's
@@ -728,6 +819,10 @@ static void check_expression(struct sema *s, struct node *n)
         break;
     case NODE_STRING:
         n->etype = string_type(s, n);
+        break;
+    case NODE_UNARY:
+        check_expression(s, n->lhs);
+        n->etype = unary_type(n);
         break;
     case NODE_TYPE:
     case NODE_CAST:

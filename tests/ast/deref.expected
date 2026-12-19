@@ -7,18 +7,18 @@ unit
       var int **pp
       expr
         assign =
-          unary *
+          unary * : int
             ident p -> var 5:10 : int *
           number 1 : int
       expr
         assign =
           ident x -> var 4:9 : int
-          unary *
+          unary * : int
             ident p -> var 5:10 : int *
       expr
         assign =
-          unary *
-            unary *
+          unary * : int
+            unary * : int *
               ident pp -> var 6:11 : int **
           number 2 : int
       expr
@@ -27,32 +27,32 @@ unit
             ident p -> var 5:10 : int *
       expr
         postfix ++
-          unary *
+          unary * : int
             ident p -> var 5:10 : int *
       expr
         unary ++
-          unary *
+          unary * : int
             ident p -> var 5:10 : int *
       expr
         assign +=
-          unary *
+          unary * : int
             ident p -> var 5:10 : int *
           number 1 : int
       expr
         assign =
           ident x -> var 4:9 : int
           binary *
-            unary *
+            unary * : int
               ident p -> var 5:10 : int *
-            unary *
+            unary * : int
               ident p -> var 5:10 : int *
       expr
         assign =
           ident x -> var 4:9 : int
           binary *
             number 2 : int
-            unary *
+            unary * : int
               ident p -> var 5:10 : int *
       return
-        unary *
+        unary * : int
           ident p -> var 5:10 : int *
