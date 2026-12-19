@@ -448,7 +448,8 @@ static void dump_list(const struct node *n, int depth)
 static int keeps_keyword(const struct node *n)
 {
     return n->kind == NODE_BREAK || n->kind == NODE_CONTINUE || n->kind == NODE_CASE || n->kind == NODE_DEFAULT ||
-        n->kind == NODE_CALL || n->kind == NODE_INDEX || n->kind == NODE_CAST;
+        n->kind == NODE_CALL || n->kind == NODE_INDEX || n->kind == NODE_CAST || n->kind == NODE_COMPOUND ||
+        n->kind == NODE_VA_ARG || n->kind == NODE_OFFSETOF;
 }
 
 /*
@@ -460,7 +461,7 @@ static void dump_node(const struct node *n, int depth)
 {
     struct token name = n->tok;
 
-    if (keeps_keyword(n))       /* a cast's '(' is no name for its type */
+    if (keeps_keyword(n))       /* a cast's '(' is no name for its type, nor va_arg's keyword */
         name.len = 0;
     printf("%*s%s", depth * 2, "", node_name(n->kind));
     if (n->storage.len > 0)

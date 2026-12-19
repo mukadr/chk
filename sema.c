@@ -1095,6 +1095,46 @@ static struct type *cast_type(struct node *n)
 }
 
 /*
+ * The type of the compound literal n (C99 6.5.2.5): the type it names, an
+ * lvalue that keeps its qualifiers, as a variable of that type would. It
+ * must be an object type, not a function, nor incomplete, but an array of
+ * unknown size, which its brace list completes: (int []) { 1, 2 } has 2
+ * elements. Counting them waits for the step on initializers, and until then
+ * such a literal has no type.
+ */
+static struct type *compound_type(const struct sema *s, struct node *n)
+{
+    struct type *t = n->type;
+
+    if (t->kind == TY_FUNC)
+        error_at(n->tok, "a compound literal can't have a function type");
+    if (t->kind == TY_ARRAY && t->size == NULL)
+        return NULL;
+    if (is_incomplete(s, t))
+        error_at(n->tok, "a compound literal can't have an incomplete type");
+    return t;
+}
+
+/*
+ * The type of va_arg (C99 7.15.1.1), GCC's __builtin_va_arg: the type asked
+ * for, a value without its qualifiers. Its first operand must be a va_list,
+ * not converted, and the type a complete object type, which the next argument
+ * is read as.
+ */
+static struct type *va_arg_type(const struct sema *s, struct node *n)
+{
+    struct type *t = n->type;
+
+    if (n->lhs->etype != NULL && unqualified(n->lhs->etype)->kind != TY_VA_LIST)
+        error_at(n->tok, "the first operand of va_arg must be a va_list");
+    if (t->kind == TY_FUNC)
+        error_at(n->tok, "va_arg can't read a function");
+    if (is_incomplete(s, t))
+        error_at(n->tok, "va_arg can't read an incomplete type");
+    return unqualified(t);
+}
+
+/*
  * The type of the unary operator n (C99 6.5.3.2, 6.5.3.3), whose operand has
  * been given its type, and an error if the operand has a type the operator
  * can't take: + and - take an arithmetic operand, ~ an integer, and both give
@@ -1361,6 +1401,12 @@ static void check_expression(struct sema *s, struct node *n)
             check_expressions(s, n->lhs);
         if (n->kind == NODE_CAST)
             n->etype = cast_type(n);
+        else if (n->kind == NODE_COMPOUND)
+            n->etype = compound_type(s, n);
+        else if (n->kind == NODE_VA_ARG)
+            n->etype = va_arg_type(s, n);
+        else if (n->kind == NODE_OFFSETOF)   /* its member is checked by a later step */
+            n->etype = type_basic(s->target->size_type);
         break;
     case NODE_DESIGNATOR:
         if (n->lhs != NULL)     /* [i]; .x names a member, not an ordinary name */

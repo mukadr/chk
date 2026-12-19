@@ -1146,13 +1146,15 @@ static struct node *parse_initializer(struct parser *p);
  * brace list: (struct P) { 1, 2 }. Its caller has read the '(' type-name ')'
  * and found a '{': a cast, a sizeof or a primary expression, as each of them
  * reads a '(' before it knows what follows. type is the type-name's node, which
- * becomes the compound node, with the init node as lhs. It is a postfix
+ * becomes the compound node, with the init node as lhs, and lparen its '(', which
+ * it keeps for errors. It is a postfix
  * expression, so the caller applies the postfix operators that may follow:
  * (int[]) { 1, 2 }[0].
  */
-static struct node *parse_compound_literal(struct parser *p, struct node *type)
+static struct node *parse_compound_literal(struct parser *p, struct node *type, struct token lparen)
 {
     type->kind = NODE_COMPOUND;
+    type->tok = lparen;
     type->lhs = parse_initializer(p);
     return type;
 }
@@ -1215,6 +1217,7 @@ static struct node *parse_primary_expression(struct parser *p)
     struct node *n;
     struct node *type;      /* the type name of va_arg or offsetof */
     struct symbol *sym;
+    struct token lparen;
 
     if (accept(p, TOK_IDENT)) {
         n = new_leaf(NODE_IDENT, p->prev);
@@ -1232,6 +1235,7 @@ static struct node *parse_primary_expression(struct parser *p)
     if (accept(p, TOK_BUILTIN_VA_ARG)) {
         expect(p, TOK_LPAREN);
         n = new_node(NODE_VA_ARG);
+        n->tok = p->prev;       /* for errors */
         n->lhs = parse_assignment_expression(p);
         expect(p, TOK_COMMA);
         if (!is_type_start(p))
@@ -1245,6 +1249,7 @@ static struct node *parse_primary_expression(struct parser *p)
     if (accept(p, TOK_BUILTIN_OFFSETOF)) {
         expect(p, TOK_LPAREN);
         n = new_node(NODE_OFFSETOF);
+        n->tok = p->prev;       /* for errors */
         if (!is_type_start(p))
             expected(p, "type");
         type = parse_type_name(p);
@@ -1256,12 +1261,13 @@ static struct node *parse_primary_expression(struct parser *p)
         return n;
     }
     if (accept(p, TOK_LPAREN)) {
+        lparen = p->prev;
         if (is_type_start(p)) {
             n = parse_type_name(p);
             expect(p, TOK_RPAREN);
             if (p->tok.kind != TOK_LBRACE)
                 expected(p, "'{'");
-            return parse_compound_literal(p, n);
+            return parse_compound_literal(p, n, lparen);
         }
         n = parse_expression(p);
         expect(p, TOK_RPAREN);
@@ -1405,17 +1411,19 @@ static struct node *parse_unary_expression(struct parser *p)
 static struct node *parse_sizeof_operand(struct parser *p)
 {
     struct node *n;
+    struct token lparen;
 
     if (!accept(p, TOK_LPAREN)) {
         if (is_type_start(p))
             error(p, "a type after sizeof must be in parentheses");
         return parse_unary_expression(p);
     }
+    lparen = p->prev;
     if (is_type_start(p)) {
         n = parse_type_name(p);
         expect(p, TOK_RPAREN);
         if (p->tok.kind == TOK_LBRACE)      /* sizeof (int) { 1 }: the size of a compound literal */
-            return parse_postfix_operators(p, parse_compound_literal(p, n));
+            return parse_postfix_operators(p, parse_compound_literal(p, n, lparen));
         return n;
     }
     n = parse_expression(p);
@@ -1446,7 +1454,7 @@ static struct node *parse_cast_expression(struct parser *p)
         n = parse_type_name(p);
         expect(p, TOK_RPAREN);
         if (p->tok.kind == TOK_LBRACE)      /* not a cast: no expression starts with '{' */
-            return parse_postfix_operators(p, parse_compound_literal(p, n));
+            return parse_postfix_operators(p, parse_compound_literal(p, n, lparen));
         n->kind = NODE_CAST;
         n->tok = lparen;                    /* for errors */
         n->lhs = parse_cast_expression(p);

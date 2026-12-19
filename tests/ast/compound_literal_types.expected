@@ -1,0 +1,39 @@
+unit
+  struct P
+    field int x
+    field int y
+  func void g
+    param void
+    block
+      var int *p
+      var const struct P@2:8 *cp
+      expr
+        assign = : int *
+          ident p -> var 6:10 : int *
+          compound int [3] : int [3]
+            init
+              number 1 : int
+              number 2 : int
+              number 3 : int
+      expr
+        assign = : const struct P@2:8 *
+          ident cp -> var 7:21 : const struct P@2:8 *
+          unary & : const struct P@2:8 *
+            compound const struct P@2:8 : const struct P@2:8
+              init
+                number 1 : int
+                number 2 : int
+      expr
+        assign = : int *
+          ident p -> var 6:10 : int *
+          compound int []
+            init
+              number 1 : int
+              number 2 : int
+      expr
+        assign = : int *
+          ident p -> var 6:10 : int *
+          unary & : int *
+            compound int : int
+              init
+                number 0 : int

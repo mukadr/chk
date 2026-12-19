@@ -44,8 +44,8 @@ unit
       expr
         assign = : struct L@10:12 *
           ident l -> var 10:15 : struct L@10:12 *
-          unary &
-            compound struct L@10:12
+          unary & : struct L@10:12 *
+            compound struct L@10:12 : struct L@10:12
               struct L -> struct 10:12
                 field int x
               init
@@ -53,15 +53,15 @@ unit
       expr
         assign = : int
           ident size -> var 9:9 : int
-          arrow v
-            va_arg struct V@16:40 *
+          arrow v -> field 16:48 : int
+            va_arg struct V@16:40 * : struct V@16:40 *
               struct V
                 field int v
               ident ap -> var 8:23 : __builtin_va_list
       expr
         assign = : int
           ident size -> var 9:9 : int
-          offsetof struct O@17:38
+          offsetof struct O@17:38 : unsigned long
             struct O
               field int a
               field int b

@@ -6,15 +6,15 @@ unit
     block
       var __builtin_va_list ap
       var int total
-        va_arg int
+        va_arg int : int
           ident ap -> var 5:13 : __builtin_va_list
       var double d
-        binary *
-          va_arg double
+        binary * : double
+          va_arg double : double
             ident ap -> var 5:13 : __builtin_va_list
           number 2 : int
       var char *s
-        va_arg const char *
+        va_arg const char * : const char *
           ident ap -> var 5:13 : __builtin_va_list
       var int a[sizeof (__builtin_va_arg(ap, long))]
       return

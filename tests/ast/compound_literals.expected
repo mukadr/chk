@@ -10,13 +10,13 @@ unit
     param void
     block
       var struct P@2:8 p
-        compound struct P@2:8
+        compound struct P@2:8 : struct P@2:8
           init
             number 1 : int
             number 2 : int
       var struct P@2:8 *q
-        unary &
-          compound struct P@2:8
+        unary & : struct P@2:8 *
+          compound struct P@2:8 : struct P@2:8
             init
               designation
                 designator y
@@ -29,24 +29,24 @@ unit
               number 6 : int
           number 1 : int
       expr
-        assign =
-          compound int
+        assign = : int
+          compound int : int
             init
               number 0 : int
           number 7 : int
       expr
         assign = : int
           ident n -> var 11:9 : int
-          unary ++
-            compound int
+          unary ++ : int
+            compound int : int
               init
                 number 9 : int
       expr
         assign = : int
           ident n -> var 11:9 : int
-          binary +
-            dot x
-              compound struct P@2:8
+          binary + : int
+            dot x -> field 2:16 : int
+              compound struct P@2:8 : struct P@2:8
                 init
                   number 3 : int
                   number 4 : int
@@ -66,14 +66,14 @@ unit
         assign = : int
           ident n -> var 11:9 : int
           unary sizeof : unsigned long
-            compound int
+            compound int : int
               init
                 number 1 : int
       expr
         assign = : int
           ident n -> var 11:9 : int
           cast long : long
-            compound int
+            compound int : int
               init
                 number 8 : int
       return

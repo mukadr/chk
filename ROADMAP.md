@@ -1005,7 +1005,11 @@ a `size_t`, which the target names; its operand, which is not converted, must no
 incomplete type or a bit-field, and an array of unknown size counts as complete once an initializer
 or an earlier declaration with a size has completed it. A cast (170b) has the type it names,
 without qualifiers: to void from anything, or else from a scalar to a scalar, but not between a
-pointer and a floating number; it keeps its `(` for errors.
+pointer and a floating number; it keeps its `(` for errors. A compound literal (170c) is an lvalue
+of the type it names, qualifiers and all, which must be a complete object type or an array of
+unknown size; `va_arg` gives the type asked for, without qualifiers, from a `va_list`, and must not
+read a function or an incomplete type; `offsetof` is a `size_t`, and its member is for 170d. Like a
+cast, each keeps the token it starts with for errors.
 `check()` runs after `parse()`, so `--dump-ast` and plain `chk` report its errors alike.
 
 A pass over the tree after parsing, with a symbol table (the parser's name table, grown up), a tag
@@ -1069,9 +1073,9 @@ Nothing is evaluated today; every one of these is kept as written.
 - too many initializers for an array or a struct, and braces that don't fit the type
 - designators that don't fit the type, and which element or member a plain item after a
   designated one is for
-- a compound literal (C99) of a type that is no complete object type, `(void) { 0 }`,
-  `(int (void)) { 0 }`, or a variable length array; and at file scope its initializers must be
-  constant, as a global's are
+- a compound literal (C99) of a variable length array; and at file scope its initializers must
+  be constant, as a global's are. A function or incomplete type, `(void) { 0 }`, is checked
+  (170c); the size of `(int []) { 1, 2 }`, which has no type until then, is counted here
 
 **Lvalues** ("Struct, union and enum design", "Qualifier design")
 

@@ -1,0 +1,42 @@
+unit
+  struct T
+    field int x
+    field char c
+  func unsigned long g
+    param int n
+    ellipsis
+    block
+      var __builtin_va_list ap
+      var __builtin_va_list *pp
+        unary & : __builtin_va_list *
+          ident ap -> var 7:23 : __builtin_va_list
+      var int i
+      var struct T@3:8 t
+      expr
+        call : void
+          ident __builtin_va_start -> func built-in : void ()
+          ident ap -> var 7:23 : __builtin_va_list
+          ident n -> param 5:21 : int
+      expr
+        assign = : int
+          ident i -> var 8:9 : int
+          va_arg const int : int
+            ident ap -> var 7:23 : __builtin_va_list
+      expr
+        assign = : struct T@3:8
+          ident t -> var 9:14 : struct T@3:8
+          va_arg struct T@3:8 : struct T@3:8
+            unary * : __builtin_va_list
+              ident pp -> var 7:28 : __builtin_va_list *
+      expr
+        call : void
+          ident __builtin_va_end -> func built-in : void ()
+          ident ap -> var 7:23 : __builtin_va_list
+      return
+        binary + : unsigned long
+          binary + : unsigned long
+            offsetof struct T@3:8 : unsigned long
+              designator c
+            ident i -> var 8:9 : int
+          dot x -> field 3:16 : int
+            ident t -> var 9:14 : struct T@3:8
