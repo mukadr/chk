@@ -64,7 +64,7 @@ unit
           ident c -> var 4:10 : char
           char 'ab' : int
       return
-        binary ==
+        binary == : int
           ident c -> var 4:10 : char
           binary + : int
             char 'z' : int

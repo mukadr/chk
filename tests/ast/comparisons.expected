@@ -1,0 +1,62 @@
+unit
+  struct S
+  func int f
+    param int i
+    param double d
+    param double _Complex z
+    param int *p
+    param int *q
+    param const int *cp
+    param void *vp
+    param struct S@2:8 *s
+    param struct S@2:8 *t
+    param int (*fp)(void)
+    param int (*gp)(void)
+    block
+      var char a[2]
+      expr
+        binary < : int
+          ident i -> param 4:11 : int
+          ident d -> param 4:21 : double
+      expr
+        binary < : int
+          ident p -> param 4:48 : int *
+          ident q -> param 4:56 : int *
+      expr
+        binary >= : int
+          ident p -> param 4:48 : int *
+          ident cp -> param 4:70 : const int *
+      expr
+        binary <= : int
+          ident s -> param 4:94 : struct S@2:8 *
+          ident t -> param 4:107 : struct S@2:8 *
+      expr
+        binary > : int
+          ident a -> var 7:10 : char [2]
+          ident a -> var 7:10 : char [2]
+      expr
+        binary == : int
+          ident z -> param 4:40 : double _Complex
+          ident d -> param 4:21 : double
+      expr
+        binary != : int
+          ident p -> param 4:48 : int *
+          ident vp -> param 4:80 : void *
+      expr
+        binary == : int
+          ident fp -> param 5:11 : int (*)(void)
+          ident gp -> param 5:28 : int (*)(void)
+      expr
+        binary ==
+          ident p -> param 4:48 : int *
+          number 0 : int
+      expr
+        binary && : int
+          ident p -> param 4:48 : int *
+          ident d -> param 4:21 : double
+      expr
+        binary || : int
+          ident z -> param 4:40 : double _Complex
+          ident fp -> param 5:11 : int (*)(void)
+      return
+        number 0 : int

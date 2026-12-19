@@ -40,6 +40,6 @@ unit
           ident c -> var 4:10 : char
           char '\x4g' : int
       return
-        binary ==
+        binary == : int
           ident c -> var 4:10 : char
           char '\0' : int

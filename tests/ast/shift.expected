@@ -18,13 +18,13 @@ unit
             ident b -> var 5:9 : int
           ident c -> var 6:9 : int
       expr
-        binary <
+        binary < : int
           ident a -> var 4:9 : int
           binary << : int
             ident b -> var 5:9 : int
             ident c -> var 6:9 : int
       expr
-        binary >=
+        binary >= : int
           binary >> : int
             ident a -> var 4:9 : int
             ident b -> var 5:9 : int
@@ -36,7 +36,7 @@ unit
             ident b -> var 5:9 : int
           ident c -> var 6:9 : int
       expr
-        binary <=
+        binary <= : int
           ident a -> var 4:9 : int
           ident b -> var 5:9 : int
       return

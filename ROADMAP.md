@@ -907,9 +907,9 @@ lvalues, constant expressions, then the checks of assignments, arguments and `re
     name that isn't a member is an error
   - `sizeof`, `_Alignof`, `offsetof`: `size_t`; a cast, a compound literal, `va_arg`: the type
     written; the `__builtin_va_*` calls: `void`
-- **What waits**: the operands' checks that need a value, `?:` with a null pointer, and the type
-  of a bit-field member narrower than `int`, which promotes to `int` (C99 6.3.1.1) once its
-  width is known.
+- **What waits**: the operands' checks that need a value, `?:`, `==` and `!=` with a null
+  pointer, and the type of a bit-field member narrower than `int`, which promotes to `int` (C99
+  6.3.1.1) once its width is known.
 
 The steps, a group of operators each: 161a, `etype` and the dump, with names; 161b, the 64-bit
 helper and integer constants; 161c, character, floating and string constants; then unary
@@ -980,7 +980,11 @@ a pointer, and an lvalue loses its qualifiers. The arithmetic and bitwise operat
 `* / % + -` and `& ^ |` give their operands' common type, by the usual arithmetic conversions,
 which the target decides (`unsigned int + long` is `long` on `x86_64-linux`, `unsigned long` on
 `i386-linux`); a shift gives its left operand promoted. `+` and `-` with a pointer wait for
-pointer arithmetic.
+pointer arithmetic. Comparisons and the logical operators (164) give `int`: `<` and its kin
+compare real numbers or pointers to compatible object types, `==` and `!=` numbers, complex ones
+too, or pointers to compatible types, or an object pointer and a `void *`, and `&&` and `||`
+take scalars. `==` or `!=` of a pointer and an integer waits for null pointer constants, and stays
+untyped until then.
 `check()` runs after `parse()`, so `--dump-ast` and plain `chk` report its errors alike.
 
 A pass over the tree after parsing, with a symbol table (the parser's name table, grown up), a tag

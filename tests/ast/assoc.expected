@@ -20,8 +20,8 @@ unit
             ident b -> var 7:9 : int
           ident c -> var 8:9 : int
       expr
-        binary <
-          binary <
+        binary < : int
+          binary < : int
             ident a -> var 6:9 : int
             ident b -> var 7:9 : int
           ident c -> var 8:9 : int

@@ -11,6 +11,6 @@ unit
         ident __func__ -> var 8:1 : const char []
       block
         return
-          binary ==
+          binary == : int
             ident s -> param 7:22 : const char *
             ident __func__ -> var 8:1 : const char []

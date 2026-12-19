@@ -15,7 +15,7 @@ unit
               ident x -> var 4:9 : int
               number 1 : int
       if
-        binary <
+        binary < : int
           ident x -> var 4:9 : int
           number 10 : int
         goto again -> label 7:1

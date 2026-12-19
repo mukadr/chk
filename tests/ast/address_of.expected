@@ -51,7 +51,7 @@ unit
       expr
         assign =
           ident x -> var 6:9 : int
-          binary &&
+          binary && : int
             ident x -> var 6:9 : int
             ident x -> var 6:9 : int
       return

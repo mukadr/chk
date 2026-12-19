@@ -550,6 +550,24 @@ static int is_arithmetic(const struct type *t)
     return is_integer(t) || (t->kind >= TY_FLOAT && t->kind <= TY_CLDOUBLE);
 }
 
+/* Is t a real type (C99 6.2.5): an integer or a real floating type, not a complex one? */
+static int is_real(const struct type *t)
+{
+    return is_integer(t) || (t->kind >= TY_FLOAT && t->kind <= TY_LDOUBLE);
+}
+
+/*
+ * Are the pointers a and b a void * and a pointer to an object or an
+ * incomplete type, which == may compare (C99 6.5.9)? A pointer to a function
+ * isn't one: a void * may not hold it.
+ */
+static int is_void_pointer_pair(const struct type *a, const struct type *b)
+{
+    if (a->base->kind == TY_VOID)
+        return b->base->kind != TY_FUNC;
+    return b->base->kind == TY_VOID && a->base->kind != TY_FUNC;
+}
+
 /* Is t a scalar type (C99 6.2.5): an arithmetic type or a pointer? */
 static int is_scalar(const struct type *t)
 {
@@ -644,6 +662,55 @@ static struct type *arithmetic_type(struct sema *s, struct type *a, struct type 
     return type_basic(y + 1);   /* the unsigned type of y's rank */
 }
 
+/* Do the pointers a and b point to compatible types, whatever their qualifiers (C99 6.5.8, 6.5.9)? */
+static int same_target(struct type *a, struct type *b)
+{
+    return compatible(unqualified(a->base), unqualified(b->base));
+}
+
+/*
+ * The type of the comparison or logical operator n (C99 6.5.8, 6.5.9, 6.5.13,
+ * 6.5.14), whose operands a and b have been converted: int, and an error if
+ * they are not of types it may compare. < <= > >= compare real numbers, or
+ * pointers to compatible object types. == and != compare numbers, complex
+ * ones too, or pointers to compatible types, or a pointer to an object and a
+ * void *. && and || take two scalars. A pointer compared with an integer is
+ * right only if the integer is a null pointer constant, a constant 0, which
+ * isn't known until constant expressions are evaluated: == and != leave such a
+ * comparison untyped, while < and the others never take one.
+ */
+static struct type *comparison_type(struct node *n, struct type *a, struct type *b)
+{
+    int pointers = a->kind == TY_PTR && b->kind == TY_PTR;
+
+    switch (n->tok.kind) {
+    case TOK_LT:
+    case TOK_GT:
+    case TOK_LE:
+    case TOK_GE:
+        if (pointers && (!same_target(a, b) || a->base->kind == TY_FUNC))
+            error_at(n->tok, "'%.*s' compares pointers to different types, or to functions", n->tok.len,
+                n->tok.start);
+        if (!pointers && (!is_real(a) || !is_real(b)))
+            error_at(n->tok, "'%.*s' needs real numbers or two pointers", n->tok.len, n->tok.start);
+        break;
+    case TOK_EQ:
+    case TOK_NE:
+        if ((a->kind == TY_PTR && is_integer(b)) || (is_integer(a) && b->kind == TY_PTR))
+            return NULL;    /* with a null pointer constant */
+        if (pointers && !same_target(a, b) && !is_void_pointer_pair(a, b))
+            error_at(n->tok, "'%.*s' compares pointers to different types", n->tok.len, n->tok.start);
+        if (!pointers && (!is_arithmetic(a) || !is_arithmetic(b)))
+            error_at(n->tok, "'%.*s' needs numbers or two pointers", n->tok.len, n->tok.start);
+        break;
+    default:    /* && and || */
+        if (!is_scalar(a) || !is_scalar(b))
+            error_at(n->tok, "'%.*s' needs scalar operands: numbers or pointers", n->tok.len, n->tok.start);
+        break;
+    }
+    return type_basic(TY_INT);
+}
+
 /*
  * The type of the binary operator n (C99 6.5.5 to 6.5.7, 6.5.10 to 6.5.12),
  * and an error if an operand has a type it can't take: * and / take
@@ -651,7 +718,7 @@ static struct type *arithmetic_type(struct sema *s, struct type *a, struct type 
  * operands' common type; << and >> take integers and give the left one
  * promoted, as the right one only counts the bits. + and - take arithmetic
  * operands too, or a pointer, which a later step types. The comparisons and
- * the logical operators are typed by a later step too.
+ * the logical operators are typed by comparison_type.
  */
 static struct type *binary_type(struct sema *s, struct node *n)
 {
@@ -684,8 +751,10 @@ static struct type *binary_type(struct sema *s, struct node *n)
         if (!is_integer(a) || !is_integer(b))
             error_at(n->tok, "'%.*s' needs integer operands", n->tok.len, n->tok.start);
         return promoted(a);
-    default:
+    case TOK_COMMA:     /* typed with the assignments */
         return NULL;
+    default:
+        return comparison_type(n, a, b);
     }
 }
 

@@ -56,7 +56,7 @@ unit
               ident b -> var 8:9 : int
               number 10 : int
         expr
-          binary <
+          binary < : int
             ident a -> var 7:9 : int
             ident b -> var 8:9 : int
         expr
