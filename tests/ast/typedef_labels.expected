@@ -5,7 +5,7 @@ unit
     param void
     block
       label T
-        goto U
+        goto U -> label 12:5
       block
         var int x
         label U

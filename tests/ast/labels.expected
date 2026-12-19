@@ -18,7 +18,7 @@ unit
         binary <
           ident x -> var 4:9
           number 10
-        goto again
+        goto again -> label 7:1
       block
         label first
           expr
@@ -38,7 +38,7 @@ unit
       label x
         label a
           label b
-            goto out
+            goto out -> label 23:1
       label out
         empty
       return

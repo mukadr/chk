@@ -766,7 +766,10 @@ declares `__func__` (149c); the target also predefines the limits of its floatin
 A name that nothing declares is an error (149e), and so is a name declared twice in one scope
 where it has no linkage (150). Lists that grow and are freed share `grow` from `alloc.c` (151).
 A label defined twice in one function is an error (152a): labels have function scope, so the
-pass keeps each function's labels in one list, whatever blocks they are in.
+pass keeps each function's labels in one list, whatever blocks they are in. Each `goto` is
+linked to its label, and the dump shows the link (`goto out -> label 12:1`), or a `goto` to a
+label its function doesn't define is an error (152b). A `goto` may jump forward, so the gotos are
+linked once the whole function has been read.
 `check()` runs after `parse()`, so `--dump-ast` and plain `chk` report its errors alike.
 
 A pass over the tree after parsing, with a symbol table (the parser's name table, grown up), a tag
@@ -783,7 +786,6 @@ today.
   types, a redefinition, and a tag declared again in an inner scope
 - a duplicate member in a struct or union, where the members of an anonymous struct or union
   (C11, step 138) count as the outer one's: `struct { int a; union { int a; }; }` has two `a`s
-- labels ("Statement label design"): a `goto` to a label that doesn't exist
 
 **Statements in context** ("Statement label design")
 

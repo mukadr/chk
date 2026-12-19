@@ -23,6 +23,8 @@ struct sema {
     struct node *default_label;     /* the default of the innermost switch so far, or NULL */
     struct node **labels;           /* the labels of the function so far, in a list that grow keeps */
     size_t nlabels;
+    struct node **gotos;            /* its gotos so far, linked to their labels once it has been read */
+    size_t ngotos;
 };
 
 /* Report an error at token t and stop. */
@@ -206,6 +208,27 @@ static void check_loop_body(struct sema *s, struct node *body)
     s->loops--;
 }
 
+/* Add node n to a list that grow keeps, of n so far. */
+static struct node **add_node(struct node **list, size_t *len, struct node *n)
+{
+    if (may_be_full(*len))
+        list = grow(list, (*len > 0 ? 2 * *len : 1) * sizeof(*list));
+    list[(*len)++] = n;
+    return list;
+}
+
+/* The function's label named by token t, or NULL if it has none so far. */
+static struct node *find_label(struct sema *s, struct token t)
+{
+    size_t i;
+
+    for (i = 0; i < s->nlabels; i++) {
+        if (s->labels[i]->tok.len == t.len && memcmp(s->labels[i]->tok.start, t.start, t.len) == 0)
+            return s->labels[i];
+    }
+    return NULL;
+}
+
 /*
  * A label, added to its function's labels. C99 6.8.1: labels have function
  * scope, so a name may label only one statement in a function, however deep
@@ -213,18 +236,31 @@ static void check_loop_body(struct sema *s, struct node *body)
  */
 static void check_label(struct sema *s, struct node *label)
 {
-    size_t i;
     struct node *first;
 
-    for (i = 0; i < s->nlabels; i++) {
-        first = s->labels[i];
-        if (first->tok.len == label->tok.len && memcmp(first->tok.start, label->tok.start, label->tok.len) == 0)
-            error_at(label->tok, "label '%.*s' is defined twice in one function: the first is on line %d",
-                label->tok.len, label->tok.start, first->tok.line);
+    first = find_label(s, label->tok);
+    if (first != NULL)
+        error_at(label->tok, "label '%.*s' is defined twice in one function: the first is on line %d",
+            label->tok.len, label->tok.start, first->tok.line);
+    s->labels = add_node(s->labels, &s->nlabels, label);
+}
+
+/*
+ * Link each goto of the function just read to its label. A goto may jump
+ * forward, to a label further down, so this waits until every label is known.
+ * C99 6.8.6.1: the label must be in the same function.
+ */
+static void link_gotos(struct sema *s)
+{
+    size_t i;
+    struct node *g;
+
+    for (i = 0; i < s->ngotos; i++) {
+        g = s->gotos[i];
+        g->decl = find_label(s, g->tok);
+        if (g->decl == NULL)
+            error_at(g->tok, "label '%.*s' is not defined in this function", g->tok.len, g->tok.start);
     }
-    if (may_be_full(s->nlabels))
-        s->labels = grow(s->labels, (s->nlabels > 0 ? 2 * s->nlabels : 1) * sizeof(*s->labels));
-    s->labels[s->nlabels++] = label;
 }
 
 /*
@@ -310,6 +346,9 @@ static void check_statement(struct sema *s, struct node *n)
         check_label(s, n);
         check_statement(s, n->lhs);
         break;
+    case NODE_GOTO:
+        s->gotos = add_node(s->gotos, &s->ngotos, n);
+        break;
     case NODE_BREAK:
         /* C99 6.8.6.3: break ends the innermost loop or switch */
         if (s->loops == 0 && s->switches == 0)
@@ -321,7 +360,7 @@ static void check_statement(struct sema *s, struct node *n)
             error_at(n->tok, "'continue' outside a loop");
         break;
     default:
-        break;  /* empty, goto: nothing inside */
+        break;  /* empty: nothing inside */
     }
 }
 
@@ -334,13 +373,18 @@ void check(struct node *unit)
     s.switches = 0;
     s.default_label = NULL;
     s.labels = NULL;
+    s.gotos = NULL;
     for (n = unit->lhs; n != NULL; n = n->next) {
         s.file_scope = 1;
         check_declaration(&s, n);
         s.file_scope = 0;
         s.nlabels = 0;  /* each function has labels of its own */
-        if (n->kind == NODE_FUNC && n->rhs != NULL)
+        s.ngotos = 0;
+        if (n->kind == NODE_FUNC && n->rhs != NULL) {
             check_statement(&s, n->rhs);
+            link_gotos(&s);
+        }
     }
     free(s.labels);
+    free(s.gotos);
 }

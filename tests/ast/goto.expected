@@ -6,8 +6,11 @@ unit
       var int x
       if
         ident x -> var 6:9
-        goto out
-      goto T
-      goto x
-      return
-        number 0
+        goto out -> label 12:1
+      goto T -> label 13:1
+      goto x -> label 14:1
+      label out
+        label T
+          label x
+            return
+              number 0
