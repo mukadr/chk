@@ -572,7 +572,7 @@ static struct type *parse_type_specifiers(struct parser *p, struct node **def, s
     if (def != NULL)
         *def = NULL;
     if (storage != NULL) {
-        storage->len = 0;
+        memset(storage, 0, sizeof(*storage));   /* no storage class: kind TOK_EOF, len 0 */
         *is_inline = 0;
     }
     for (;;) {
