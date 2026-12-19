@@ -851,6 +851,70 @@ Not in these steps:
 - composite types (6.2.7): after `int a[]; int a[3];`, `a` has 3 elements. `sizeof` will need it.
 - linkage that disagrees, `int x; static int x;` (6.2.2).
 
+### Expression type design
+
+The third topic of the semantic phase: every expression gets a type, by C99 6.3 and 6.5, and an
+operator whose operands have types it can't take is an error. The later topics build on it:
+lvalues, constant expressions, then the checks of assignments, arguments and `return` values.
+
+- **A field of its own, `etype`**, which the semantic phase sets on every expression node. `type`
+  holds a type as written, which isn't always the expression's: `offsetof (struct S, x)` is written
+  with `struct S` and has type `size_t`. For a cast, a compound literal and `va_arg`, the two are
+  the same.
+- **The dump shows it at the end of the line**, after any link: `binary + : long`,
+  `ident a -> var 3:5 : int [3]`, spelled as a type name is, the way `sizeof (int [3])` prints.
+  Each step adds it to the kinds of node it types, so the golden files change a few kinds at a
+  time, and a script checks that only those lines did.
+- **No nodes for conversions.** C converts an operand implicitly: an array to a pointer to its
+  first element, a function to a pointer to it, a `short` to an `int`. The tree keeps each
+  expression's own type, so a name of array type is `int [3]`, and each operator works out the
+  converted types of its operands as it needs them (C99 6.3.2.1, 6.3.1.1, 6.3.1.8). The dump
+  then shows what was written; a later step can add conversion nodes if one needs them.
+- **Qualifiers stay on an lvalue's type and come off a value's.** A name declared `const int`
+  is `const int`, which the lvalue checks need, but `c + 1` is `int`.
+- **The target counts here first.** Which types the conversions give depends on sizes: on
+  `x86_64-linux` `long` is wider than `unsigned int`, so `unsigned int + long` is `long`; on
+  `i386-linux` they are the same size, and it is `unsigned long` (C99 6.3.1.8). So do the type of
+  an integer constant, `2147483648` being `long` or `long long`, and `size_t`, `ptrdiff_t` and
+  `wchar_t`, which the target names. `int` is wider than `short` on every target chk has, so a
+  `short` or `unsigned short` always promotes to `int`.
+- **Constants need their values**, to pick a type: C99 6.4.4.1 tries `int`, `long`, `long long`
+  (and the unsigned ones, for a hexadecimal or octal constant or a `u` suffix) until one holds the
+  value. chk is written in C89, which has no 64-bit type, so a constant's value is held in two
+  32-bit halves (see "Target design"), in a small helper the constant expressions will use too.
+  A constant that no type holds is an error.
+- **What each operator gives**, and what it rejects:
+  - names: a variable's, a parameter's or a function's declared type; an enumerator is `int`
+  - constants: as above; a character constant is `int` (`L'x'` is `wchar_t`); a floating one
+    `double`, or `float` with `f`, `long double` with `l`; a string `char [N]`, N its characters
+    after escapes and concatenation, with the `'\0'` (`L"..."`: `wchar_t [N]`)
+  - unary `+ - ~`: the promoted operand, arithmetic (`~` integer); `!`: `int`, scalar
+  - `*`: what a pointer points to, and only a pointer; `&`: a pointer to the operand
+  - `* / % + -`, `<< >>`, `& ^ |`: the usual arithmetic conversions, `%` and the bitwise ones on
+    integers only, a shift the promoted left operand; `+ -` with a pointer: the pointer, and
+    pointer minus pointer `ptrdiff_t`
+  - `< <= > >= == !=`, `&& ||`: `int`
+  - `?:`: the converted operands' common type; with pointers it needs null pointer constants,
+    which wait for constant expressions, so until then only arithmetic and identical types
+  - assignments: the left operand's type, unqualified; `,`: the right operand's
+  - `++ --`: the operand's type, unqualified
+  - calls: the return type, of a function or a pointer to one, and only of those
+  - `a[i]`: the element, one operand a pointer (or array) and the other an integer
+  - `.` and `->`: the member's type, with the struct's qualifiers added; the member is looked up in
+    the struct's body through its tag (see "Tag design"), anonymous members included, and a
+    name that isn't a member is an error
+  - `sizeof`, `_Alignof`, `offsetof`: `size_t`; a cast, a compound literal, `va_arg`: the type
+    written; the `__builtin_va_*` calls: `void`
+- **What waits**: the operands' checks that need a value, `?:` with a null pointer, and the type
+  of a bit-field member narrower than `int`, which promotes to `int` (C99 6.3.1.1) once its
+  width is known.
+
+The steps, a group of operators each: 161a, `etype` and the dump, with names; 161b, the 64-bit
+helper and integer constants; 161c, character, floating and string constants; then unary
+operators, the arithmetic and bitwise ones, comparisons and logical ones, pointer arithmetic,
+assignments and `,`, calls, `a[i]`, members, and `sizeof` and its kin. Each adds the errors its
+operators can have.
+
 ### Semantic phase
 
 The steps, in order: the target; a pass over the tree in `sema.c`, after parsing, whose findings
