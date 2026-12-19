@@ -448,7 +448,7 @@ static void dump_list(const struct node *n, int depth)
 static int keeps_keyword(const struct node *n)
 {
     return n->kind == NODE_BREAK || n->kind == NODE_CONTINUE || n->kind == NODE_CASE || n->kind == NODE_DEFAULT ||
-        n->kind == NODE_CALL || n->kind == NODE_INDEX;
+        n->kind == NODE_CALL || n->kind == NODE_INDEX || n->kind == NODE_CAST;
 }
 
 /*
@@ -458,6 +458,10 @@ static int keeps_keyword(const struct node *n)
  */
 static void dump_node(const struct node *n, int depth)
 {
+    struct token name = n->tok;
+
+    if (keeps_keyword(n))       /* a cast's '(' is no name for its type */
+        name.len = 0;
     printf("%*s%s", depth * 2, "", node_name(n->kind));
     if (n->storage.len > 0)
         printf(" %.*s", n->storage.len, n->storage.start);
@@ -465,9 +469,9 @@ static void dump_node(const struct node *n, int depth)
         printf(" inline");
     if (n->type != NULL) {
         printf(" ");
-        print_declarator(n->type, n->tok);
-    } else if (n->tok.len > 0 && !keeps_keyword(n)) {
-        printf(" %.*s", n->tok.len, n->tok.start);
+        print_declarator(n->type, name);
+    } else if (name.len > 0) {
+        printf(" %.*s", name.len, name.start);
     }
     if (n->decl != NULL && n->decl->tok.line == 0)    /* declared before any file */
         printf(" -> %s built-in", node_name(n->decl->kind));

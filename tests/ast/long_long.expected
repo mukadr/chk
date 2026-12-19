@@ -36,7 +36,7 @@ unit
             number 0xffULL : unsigned long long
             number 017LL : long long
       return
-        cast int
-          cast long long
+        cast int : int
+          cast long long : long long
             unary sizeof : unsigned long
               type unsigned long long

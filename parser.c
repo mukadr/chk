@@ -1437,15 +1437,18 @@ static struct node *parse_sizeof_operand(struct parser *p)
 static struct node *parse_cast_expression(struct parser *p)
 {
     struct node *n;
+    struct token lparen;
 
     if (!accept(p, TOK_LPAREN))
         return parse_unary_expression(p);
+    lparen = p->prev;
     if (is_type_start(p)) {
         n = parse_type_name(p);
         expect(p, TOK_RPAREN);
         if (p->tok.kind == TOK_LBRACE)      /* not a cast: no expression starts with '{' */
             return parse_postfix_operators(p, parse_compound_literal(p, n));
         n->kind = NODE_CAST;
+        n->tok = lparen;                    /* for errors */
         n->lhs = parse_cast_expression(p);
         return n;
     }

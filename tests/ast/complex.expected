@@ -11,6 +11,6 @@ unit
     block
       var float _Complex T
       return
-        cast int
+        cast int : int
           unary sizeof : unsigned long
             type long double _Complex

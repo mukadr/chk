@@ -41,7 +41,7 @@ unit
       expr
         assign = : enum Dir@18:10
           ident d -> var 18:36 : enum Dir@18:10
-          cast enum Dir@18:10
+          cast enum Dir@18:10 : enum Dir@18:10
             number 1 : int
       return
         binary + : unsigned long

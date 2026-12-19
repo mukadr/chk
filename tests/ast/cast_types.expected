@@ -1,0 +1,51 @@
+unit
+  struct S
+  struct T
+    field int x
+  var struct T@3:8 t
+  var int i
+  var int *p
+  var int a[3]
+  var double d
+  var double _Complex z
+  func int f
+    param void
+  func void v
+    param void
+  func void g
+    param void
+    block
+      expr
+        cast long : long
+          ident p -> var 4:9 : int *
+      expr
+        cast int * : int *
+          ident i -> var 4:5 : int
+      expr
+        cast char * : char *
+          ident a -> var 4:12 : int [3]
+      expr
+        cast long : long
+          ident f -> func 7:5 : int (void)
+      expr
+        cast struct S@2:8 * : struct S@2:8 *
+          ident p -> var 4:9 : int *
+      expr
+        cast _Bool : _Bool
+          ident p -> var 4:9 : int *
+      expr
+        cast double : double
+          ident z -> var 6:17 : double _Complex
+      expr
+        cast unsigned char : unsigned char
+          ident d -> var 5:8 : double
+      expr
+        cast const int : int
+          ident i -> var 4:5 : int
+      expr
+        cast void : void
+          ident t -> var 3:21 : struct T@3:8
+      expr
+        cast void : void
+          call : void
+            ident v -> func 8:6 : void (void)

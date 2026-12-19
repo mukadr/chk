@@ -1003,7 +1003,9 @@ and links to the field it names, which the dump shows as `-> field L:C`; the mem
 struct or union count as the outer one's, and the struct must be complete there. `sizeof` (170a) is
 a `size_t`, which the target names; its operand, which is not converted, must not be a function, an
 incomplete type or a bit-field, and an array of unknown size counts as complete once an initializer
-or an earlier declaration with a size has completed it.
+or an earlier declaration with a size has completed it. A cast (170b) has the type it names,
+without qualifiers: to void from anything, or else from a scalar to a scalar, but not between a
+pointer and a floating number; it keeps its `(` for errors.
 `check()` runs after `parse()`, so `--dump-ast` and plain `chk` report its errors alike.
 
 A pass over the tree after parsing, with a symbol table (the parser's name table, grown up), a tag

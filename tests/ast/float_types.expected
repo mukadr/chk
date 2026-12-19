@@ -17,9 +17,9 @@ unit
       expr
         assign = : float
           ident x -> var 14:11 : float
-          cast float
+          cast float : float
             unary sizeof : unsigned long
               type long double
       return
-        cast int
+        cast int : int
           ident x -> var 14:11 : float

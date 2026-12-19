@@ -20,7 +20,7 @@ unit
       expr
         assign = : struct S@16:12 *
           ident q -> var 18:15 : struct S@16:12 *
-          cast struct S@16:12 *
+          cast struct S@16:12 * : struct S@16:12 *
             number 0 : int
       return
         binary + : unsigned long

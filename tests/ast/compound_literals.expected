@@ -72,7 +72,7 @@ unit
       expr
         assign = : int
           ident n -> var 11:9 : int
-          cast long
+          cast long : long
             compound int
               init
                 number 8 : int

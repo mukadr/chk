@@ -36,8 +36,8 @@ unit
       expr
         assign = : int
           ident size -> var 9:9 : int
-          cast int
-            cast struct C@14:26 *
+          cast int : int
+            cast struct C@14:26 * : struct C@14:26 *
               struct C
                 field int c
               number 0 : int

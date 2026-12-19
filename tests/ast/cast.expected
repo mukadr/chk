@@ -8,7 +8,7 @@ unit
       expr
         assign = : int
           ident x -> var 6:9 : int
-          cast int
+          cast int : int
             unary - : int
               number 1 : int
       expr
@@ -20,28 +20,28 @@ unit
       expr
         assign = : char *
           ident s -> var 7:11 : char *
-          cast char *
+          cast char * : char *
             number 0 : int
       expr
         assign = : int
           ident x -> var 6:9 : int
-          cast int
-            cast char
+          cast int : int
+            cast char : char
               ident x -> var 6:9 : int
       expr
         assign = : int
           ident x -> var 6:9 : int
-          binary *
-            cast long
+          binary * : long
+            cast long : long
               ident x -> var 6:9 : int
             number 2 : int
       expr
         assign = : int
           ident x -> var 6:9 : int
-          cast int
+          cast int : int
             postfix ++ : int
               ident x -> var 6:9 : int
       return
-        cast int
+        cast int : int
           unary sizeof : unsigned long
             type int

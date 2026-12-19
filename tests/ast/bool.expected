@@ -14,12 +14,12 @@ unit
           ident is_even -> func 5:7 : _Bool (int n)
           number 4 : int
       return
-        binary +
-          binary +
-            cast int
+        binary + : int
+          binary + : int
+            cast int : int
               ident b -> var 9:11 : _Bool
-            cast int
+            cast int : int
               unary sizeof : unsigned long
                 type _Bool
-          cast _Bool
+          cast _Bool : _Bool
             number 2 : int

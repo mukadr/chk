@@ -15,6 +15,6 @@ unit
       var char *restrict *pp
         number 0 : int
       return
-        cast int
+        cast int : int
           unary sizeof : unsigned long
             type int *restrict

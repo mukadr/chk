@@ -17,15 +17,15 @@ unit
       expr
         assign = : char
           ident c -> var 15:10 : char
-          unary *
-            cast char *const *
+          unary * : char *const
+            cast char *const * : char *const *
               number 0 : int
       return
-        binary +
-          binary +
+        binary + : unsigned long
+          binary + : unsigned long
             unary sizeof : unsigned long
               type int *const
-            cast int
-              cast const char *
+            cast int : int
+              cast const char * : const char *
                 number 0 : int
           ident c -> var 15:10 : char

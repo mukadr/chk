@@ -7,32 +7,32 @@ unit
       expr
         assign = : int
           ident x -> var 4:9 : int
-          unary -
-            cast int
+          unary - : int
+            cast int : int
               ident x -> var 4:9 : int
       expr
         assign = : int
           ident x -> var 4:9 : int
-          unary !
-            cast char
+          unary ! : int
+            cast char : char
               ident x -> var 4:9 : int
       expr
         assign = : int
           ident x -> var 4:9 : int
-          binary *
-            unary ~
-              cast long
+          binary * : long
+            unary ~ : long
+              cast long : long
                 ident x -> var 4:9 : int
             number 2 : int
       expr
         assign = : int
           ident x -> var 4:9 : int
-          unary *
-            cast int *
+          unary * : int
+            cast int * : int *
               ident p -> var 5:11 : char *
       return
-        unary +
-          cast int
-            unary -
-              cast char
+        unary + : int
+          cast int : int
+            unary - : int
+              cast char : char
                 ident x -> var 4:9 : int

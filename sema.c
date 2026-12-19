@@ -1061,6 +1061,39 @@ static struct type *sizeof_type(struct sema *s, struct node *n)
     return type_basic(s->target->size_type);
 }
 
+/* Is t a floating type (C99 6.2.5): a real floating or a complex one? */
+static int is_floating(const struct type *t)
+{
+    return is_arithmetic(t) && !is_integer(t);
+}
+
+/*
+ * The type of the cast n (C99 6.5.4): the type cast to, a value without its
+ * qualifiers. It casts to void, which throws any value away, or else from a
+ * scalar to a scalar: an array or a function operand is converted to a
+ * pointer first, but a struct is no scalar, nor void, which has no value. A
+ * pointer and a floating number can't be cast to each other, as an integer
+ * can be cast to a pointer and back.
+ */
+static struct type *cast_type(struct node *n)
+{
+    struct type *to = unqualified(n->type);
+    struct type *from;
+
+    if (to->kind == TY_VOID)
+        return to;
+    if (!is_scalar(to))
+        error_at(n->tok, "a cast must be to void or to a scalar type: a number or a pointer");
+    if (n->lhs->etype == NULL)  /* an operand of a kind not typed yet */
+        return to;
+    from = converted(n->lhs->etype);
+    if (!is_scalar(from))
+        error_at(n->tok, "a cast needs a scalar operand: a number or a pointer");
+    if ((to->kind == TY_PTR && is_floating(from)) || (is_floating(to) && from->kind == TY_PTR))
+        error_at(n->tok, "a pointer and a floating number can't be cast to each other");
+    return to;
+}
+
 /*
  * The type of the unary operator n (C99 6.5.3.2, 6.5.3.3), whose operand has
  * been given its type, and an error if the operand has a type the operator
@@ -1326,6 +1359,8 @@ static void check_expression(struct sema *s, struct node *n)
         check_type(s, n->type);
         if (n->lhs != NULL)
             check_expressions(s, n->lhs);
+        if (n->kind == NODE_CAST)
+            n->etype = cast_type(n);
         break;
     case NODE_DESIGNATOR:
         if (n->lhs != NULL)     /* [i]; .x names a member, not an ordinary name */

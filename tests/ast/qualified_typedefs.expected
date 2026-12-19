@@ -18,8 +18,8 @@ unit
     block
       var const int x
       return
-        binary +
+        binary + : int
           ident x -> var 19:13 : const int
-          unary *
-            cast int *const
+          unary * : int
+            cast int *const : int *
               number 0 : int

@@ -131,7 +131,7 @@ struct node {
     enum node_kind kind;
     struct type *type;  /* var, func, param, typedef, type, cast, compound; NULL for the rest */
     struct token tok;   /* name, number or operator; break, continue, case, default: the keyword;
-                           call: its (; index: its [ */
+                           call: its (; index: its [; cast: its ( */
     struct token storage;   /* var, func, param: the storage-class keyword, e.g. static; len 0 if none */
     int is_inline;          /* var, func, param: 1 if the specifiers had inline (C99) */
     struct node *lhs;

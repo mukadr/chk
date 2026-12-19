@@ -9,6 +9,6 @@ unit
     param void
     block
       return
-        cast int
+        cast int : int
           unary sizeof : unsigned long
             type const char *volatile

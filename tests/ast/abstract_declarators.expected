@@ -24,7 +24,7 @@ unit
       expr
         assign = : int (*)(void)
           ident fp -> var 3:7 : int (*)(void)
-          cast int (*)(void)
+          cast int (*)(void) : int (*)(void)
             number 0 : int
       expr
         assign = : int
@@ -45,8 +45,8 @@ unit
           unary sizeof : unsigned long
             type int (*)(int ())
       return
-        cast int
-          cast char *(*)[2]
+        cast int : int
+          cast char *(*)[2] : char *(*)[2]
             unary & : char *(*)[2]
               ident names -> var 4:7 : char *[2]
   var int a[sizeof (int (*)(char, int *))]

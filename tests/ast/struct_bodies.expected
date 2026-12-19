@@ -26,7 +26,7 @@ unit
         field char c
       var struct B@18:12 b
       return
-        cast int
+        cast int : int
           unary sizeof : unsigned long
             type struct Q@21:33
               struct Q
