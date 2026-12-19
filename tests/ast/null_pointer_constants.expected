@@ -1,0 +1,68 @@
+unit
+  enum
+    enumerator Z = 0
+  var int *p
+  var int (*fp)(void)
+  func int f
+    param void
+    block
+      return
+        binary + : int
+          binary + : int
+            binary + : int
+              binary + : int
+                binary + : int
+                  binary + : int
+                    binary + : int
+                      binary + : int
+                        binary + : int
+                          binary + : int
+                            binary + : int
+                              binary == : int
+                                ident p -> var 3:6 : int *
+                                number 0 : int
+                              binary != : int
+                                number 0 : int
+                                ident p -> var 3:6 : int *
+                            binary == : int
+                              ident p -> var 3:6 : int *
+                              number 0L : long
+                          binary == : int
+                            ident p -> var 3:6 : int *
+                            char '\0' : int
+                        binary == : int
+                          ident p -> var 3:6 : int *
+                          binary - : int
+                            number 1 : int
+                            number 1 : int
+                      binary == : int
+                        ident p -> var 3:6 : int *
+                        ident Z -> enumerator 2:8 : int
+                    binary == : int
+                      ident p -> var 3:6 : int *
+                      cast char : char
+                        number 0 : int
+                  binary == : int
+                    ident p -> var 3:6 : int *
+                    cast void * : void *
+                      number 0 : int
+                binary == : int
+                  ident p -> var 3:6 : int *
+                  cast void * : void *
+                    binary - : int
+                      number 1 : int
+                      number 1 : int
+              binary == : int
+                ident fp -> var 4:7 : int (*)(void)
+                number 0 : int
+            binary == : int
+              ident fp -> var 4:7 : int (*)(void)
+              cast void * : void *
+                number 0 : int
+          binary == : int
+            ident p -> var 3:6 : int *
+            binary && : int
+              number 0 : int
+              binary / : int
+                number 1 : int
+                number 0 : int

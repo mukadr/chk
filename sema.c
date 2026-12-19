@@ -46,6 +46,7 @@ struct sema {
     size_t ncases;
     int unevaluated;    /* above 0 in an operand of a constant that is not evaluated, as in 0 && x */
     int quiet;          /* above 0 while a value is evaluated only to learn whether it is a constant */
+    int failed;         /* 1 once a value C doesn't allow has been met quietly: see evaluate_quietly */
     struct node **labels;           /* the labels of the function so far, in a list that grow keeps */
     size_t nlabels;
     struct node **gotos;            /* its gotos so far, linked to their labels once it has been read */
@@ -748,20 +749,22 @@ static struct type *pointer_arithmetic_type(struct sema *s, struct node *n, stru
     return type_basic(s->target->ptrdiff_type);
 }
 
+static int is_null_pointer_constant(struct sema *s, const struct node *n);
+
 /*
  * The type of the comparison or logical operator n (C99 6.5.8, 6.5.9, 6.5.13,
  * 6.5.14), whose operands a and b have been converted: int, and an error if
  * they are not of types it may compare. < <= > >= compare real numbers, or
  * pointers to compatible object types. == and != compare numbers, complex
  * ones too, or pointers to compatible types, or a pointer to an object and a
- * void *. && and || take two scalars. A pointer compared with an integer is
- * right only if the integer is a null pointer constant, a constant 0, which
- * isn't known until constant expressions are evaluated: == and != leave such a
- * comparison untyped, while < and the others never take one.
+ * void *. && and || take two scalars. == and != also take a pointer and a
+ * null pointer constant, a 0 or (void *) 0, which may even be compared with a
+ * pointer to a function; < and the others never take one.
  */
-static struct type *comparison_type(struct node *n, struct type *a, struct type *b)
+static struct type *comparison_type(struct sema *s, struct node *n, struct type *a, struct type *b)
 {
     int pointers = a->kind == TY_PTR && b->kind == TY_PTR;
+    int null = is_null_pointer_constant(s, n->lhs) || is_null_pointer_constant(s, n->rhs);
 
     switch (n->tok.kind) {
     case TOK_LT:
@@ -776,9 +779,13 @@ static struct type *comparison_type(struct node *n, struct type *a, struct type 
         break;
     case TOK_EQ:
     case TOK_NE:
-        if ((a->kind == TY_PTR && is_integer(b)) || (is_integer(a) && b->kind == TY_PTR))
-            return NULL;    /* with a null pointer constant */
-        if (pointers && !same_target(a, b) && !is_void_pointer_pair(a, b))
+        if ((a->kind == TY_PTR && is_integer(b)) || (is_integer(a) && b->kind == TY_PTR)) {
+            if (!null)
+                error_at(n->tok, "'%.*s' compares a pointer with an integer that is no null pointer constant",
+                    n->tok.len, n->tok.start);
+            break;
+        }
+        if (pointers && !same_target(a, b) && !is_void_pointer_pair(a, b) && !null)
             error_at(n->tok, "'%.*s' compares pointers to different types", n->tok.len, n->tok.start);
         if (!pointers && (!is_arithmetic(a) || !is_arithmetic(b)))
             error_at(n->tok, "'%.*s' needs numbers or two pointers", n->tok.len, n->tok.start);
@@ -834,7 +841,7 @@ static struct type *binary_type(struct sema *s, struct node *n)
     case TOK_COMMA:     /* C99 6.5.17: the right operand's value, an array a pointer */
         return b;
     default:
-        return comparison_type(n, a, b);
+        return comparison_type(s, n, a, b);
     }
 }
 
@@ -1636,12 +1643,26 @@ static struct u64 magnitude(const struct sema *s, struct u64 v, const struct typ
 }
 
 /*
- * C99 6.6: a constant must be a value its type has, and n's, of the signed
- * type t, isn't; unless it is not evaluated, where only its form counts.
+ * Is a value that C doesn't allow in a constant (C99 6.6p4), such as one that
+ * overflows or a division by zero, an error here? Not where it is not
+ * evaluated, as in 0 && 1 / 0, where only the form counts; nor while quiet,
+ * where it makes the expression no constant instead.
  */
-static void overflow_error(const struct sema *s, const struct node *n, const struct type *t)
+static int reports_value_error(struct sema *s)
 {
-    if (!s->unevaluated && !s->quiet)
+    if (s->unevaluated)
+        return 0;
+    if (s->quiet) {
+        s->failed = 1;
+        return 0;
+    }
+    return 1;
+}
+
+/* C99 6.6: a constant must be a value its type has, and n's, of the signed type t, isn't. */
+static void overflow_error(struct sema *s, const struct node *n, const struct type *t)
+{
+    if (reports_value_error(s))
         error_at(n->tok, "the value of '%.*s' overflows its type, '%s'", n->tok.len, n->tok.start, type_name(t));
 }
 
@@ -1650,7 +1671,7 @@ static void overflow_error(const struct sema *s, const struct node *n, const str
  * or an error at n if t can't hold it: its values go from -2^(w-1) to
  * 2^(w-1) - 1, for its width w. overflow says that m needed more than 64 bits.
  */
-static struct u64 signed_value(const struct sema *s, const struct node *n, struct u64 m, int negative, int overflow,
+static struct u64 signed_value(struct sema *s, const struct node *n, struct u64 m, int negative, int overflow,
     const struct type *t)
 {
     struct u64 limit = u64_shl(u64_from(1), type_bits(s, t) - 1);   /* 2^(w-1) */
@@ -1733,8 +1754,8 @@ static struct u64 binary_value(struct sema *s, const struct node *n, struct u64 
 
     if (n->tok.kind == TOK_SHL || n->tok.kind == TOK_SHR) {
         rt = promoted(converted(n->rhs->etype));
-        if (!s->unevaluated && !s->quiet &&
-            (is_negative_value(s, b, rt) || u64_cmp(b, u64_from((unsigned long)type_bits(s, t))) >= 0)) {
+        if ((is_negative_value(s, b, rt) || u64_cmp(b, u64_from((unsigned long)type_bits(s, t))) >= 0) &&
+            reports_value_error(s)) {
             error_at(n->tok, "a shift by a count that is negative or not below the width of '%s'", type_name(t));
         }
         count = (int)b.part[0];
@@ -1745,7 +1766,7 @@ static struct u64 binary_value(struct sema *s, const struct node *n, struct u64 
         }
         if (!is_signed_type(s, t))
             return converted_value(s, u64_shl(a, count), t);
-        if (is_negative_value(s, a, t) && !s->unevaluated && !s->quiet)
+        if (is_negative_value(s, a, t) && reports_value_error(s))
             error_at(n->tok, "a left shift of a negative value");
         q = u64_shl(a, count);
         return signed_value(s, n, q, 0, u64_cmp(u64_shr(q, count), a) != 0, t);
@@ -1753,7 +1774,7 @@ static struct u64 binary_value(struct sema *s, const struct node *n, struct u64 
     a = converted_value(s, a, t);
     b = converted_value(s, b, t);
     if ((n->tok.kind == TOK_SLASH || n->tok.kind == TOK_PERCENT) && u64_is_zero(b)) {
-        if (!s->unevaluated && !s->quiet)
+        if (reports_value_error(s))
             error_at(n->tok, "division by zero in a constant expression");
         return u64_zero();      /* not evaluated: any value will do */
     }
@@ -1873,8 +1894,8 @@ static enum constness evaluate_unevaluated(struct sema *s, const struct node *n)
  * Evaluate n, an expression that has been given its type, as an integer
  * constant expression (C99 6.6), into *v if it is a constant whose value is
  * known; see enum constness. A value that C doesn't allow, such as one that
- * overflows or a division by zero, is an error at its operator, unless it is
- * not evaluated: this is only called where a constant is needed.
+ * overflows or a division by zero, is an error at its operator: see
+ * reports_value_error.
  */
 static enum constness evaluate(struct sema *s, const struct node *n, struct u64 *v)
 {
@@ -2171,11 +2192,53 @@ static void check_enumerators(struct sema *s, struct node *enum_tag, struct node
 }
 
 /*
+ * Evaluate n where a constant may be but needn't be, as an array's size or a
+ * null pointer constant: a value C doesn't allow in a constant, such as a
+ * division by zero, makes n no constant, as GCC has it, so int a[1 / 0] in a
+ * block is a variable length array.
+ */
+static enum constness evaluate_quietly(struct sema *s, const struct node *n, struct u64 *v)
+{
+    enum constness c;
+    int failed = s->failed;
+
+    s->failed = 0;
+    s->quiet++;
+    c = evaluate(s, n, v);
+    s->quiet--;
+    if (s->failed)
+        c = NOT_CONSTANT;
+    s->failed = failed;
+    return c;
+}
+
+/*
+ * Is n a null pointer constant (C99 6.3.2.3): an integer constant expression
+ * whose value is 0, or one cast to void *? One whose value comes later,
+ * such as sizeof (int) - 4, may be 0, and is taken as one, so that no valid
+ * program is rejected.
+ */
+static int is_null_pointer_constant(struct sema *s, const struct node *n)
+{
+    struct u64 v;
+    enum constness c;
+
+    if (n->etype == NULL)
+        return 0;
+    if (n->kind == NODE_CAST && n->etype->kind == TY_PTR && n->etype->base->kind == TY_VOID &&
+        n->etype->base->quals == 0)
+        n = n->lhs;
+    if (n->etype == NULL || !is_integer(n->etype))
+        return 0;
+    c = evaluate_quietly(s, n, &v);
+    return c == CONSTANT_LATER || (c == CONSTANT && u64_is_zero(v));
+}
+
+/*
  * An array's size (C99 6.7.5.2): an integer, and if it is a constant, one
  * greater than zero, whose value is kept on the node for compatible. A size
- * that is no constant makes a variable length array, where a value C would
- * forbid in a constant, as in n * (1 / 0), is no error: so the size is first
- * evaluated quietly, to learn whether it is a constant.
+ * that is no constant, as n or 1 / 0 is, makes a variable length array: see
+ * evaluate_quietly.
  */
 static void check_array_size(struct sema *s, struct node *size)
 {
@@ -2188,11 +2251,7 @@ static void check_array_size(struct sema *s, struct node *size)
         return;
     if (!is_integer(converted(size->etype)))
         error_at(size->tok, "an array size must be an integer");
-    s->quiet++;
-    c = evaluate(s, size, &v);
-    s->quiet--;
-    if (c != NOT_CONSTANT)
-        c = evaluate(s, size, &v);
+    c = evaluate_quietly(s, size, &v);
     if (c != CONSTANT)
         return;
     if (u64_is_zero(v) || is_negative_value(s, v, converted(size->etype))) {
@@ -2203,10 +2262,7 @@ static void check_array_size(struct sema *s, struct node *size)
     size->value = v;
 }
 
-/*
- * Is the array size size, of a type that has been checked, no constant? It
- * is evaluated quietly: check_array_size has reported its errors already.
- */
+/* Is the array size size, of a type that has been checked, no constant? */
 static int is_variable_size(struct sema *s, const struct node *size)
 {
     struct u64 v;
@@ -2214,9 +2270,7 @@ static int is_variable_size(struct sema *s, const struct node *size)
 
     if (size == NULL || size->value_known)
         return 0;
-    s->quiet++;
-    c = evaluate(s, size, &v);
-    s->quiet--;
+    c = evaluate_quietly(s, size, &v);
     return c == NOT_CONSTANT;
 }
 

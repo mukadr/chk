@@ -47,7 +47,7 @@ unit
           ident fp -> param 5:11 : int (*)(void)
           ident gp -> param 5:28 : int (*)(void)
       expr
-        binary ==
+        binary == : int
           ident p -> param 4:48 : int *
           number 0 : int
       expr

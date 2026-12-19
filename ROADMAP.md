@@ -908,9 +908,9 @@ lvalues, constant expressions, then the checks of assignments, arguments and `re
     name that isn't a member is an error
   - `sizeof`, `_Alignof`, `offsetof`: `size_t`; a cast, a compound literal, `va_arg`: the type
     written; the `__builtin_va_*` calls: `void`
-- **What waits**: the operands' checks that need a value, `?:`, `==` and `!=` with a null
-  pointer, and the type of a bit-field member narrower than `int`, which promotes to `int` (C99
-  6.3.1.1) once its width is known.
+- **What waits**: the operands' checks that need a value, `?:` (172g), and the type of a
+  bit-field member narrower than `int`, which promotes to `int` (C99 6.3.1.1) now that its width
+  is known.
 
 The steps, a group of operators each: 161a, `etype` and the dump, with names; 161b, the 64-bit
 helper and integer constants; 161c, character, floating and string constants; then unary
@@ -1007,7 +1007,8 @@ other way to show: `enumerator B = 1`.
 - **172e:** bit-field widths: constant, not negative, not wider than the type, and zero only
   without a name.
 - **172f:** null pointer constants, an integer constant expression with value 0, or one cast to
-  `void *`: `p == 0` gets its type, and `?:` its type, pointers included.
+  `void *`: `p == 0` gets its type.
+- **172g:** `?:` gets its type, pointers included.
 
 Not here: an object's initializer that must be constant, an address constant, which belongs to the
 initializers; and `#if`, which computes in `long` in `pp.c` and may move to `struct u64` later.
@@ -1122,12 +1123,17 @@ which the dump shows as `enumerator B = 1`, and is the enumerator's value in a c
 An enum's integer type (172c) is `unsigned int`, or `int` once one of its values is negative, as GCC
 has it: in the promotions, in compatibility, and for a value of the enum's type, `(enum E) -1`.
 An array's size (172d) is an integer, greater than zero if it is a constant, whose value is then
-kept for compatibility. One that is no constant, even only by a comma, is evaluated quietly, so
-`n * (1 / 0)` is no error; it makes the type variably modified, which only a block's identifier
-with no linkage may be, and not a member; a block's `static` object may point to a variable length
-array but not be one. A bit-field (172e) has any integer type, as GCC allows, and a width that is
-an integer constant expression, not negative, no more than its type's bits (one for `_Bool`), and
-zero only with no name; its value is kept, but only an enumerator's shows in the dump.
+kept for compatibility. One that is no constant makes the type variably modified, which only a
+block's identifier with no linkage may be, and not a member; a block's `static` object may point to
+a variable length array but not be one. Where a constant may be but needn't be, as in an array size,
+a value C doesn't allow in a constant, such as `1 / 0` or an overflow, makes the expression no
+constant, as GCC has it (172f): `int a[1 / 0];` is a variable length array. A bit-field (172e) has
+any integer type, as GCC allows, and a width that is an integer constant expression, not negative,
+no more than its type's bits (one for `_Bool`), and zero only with no name; its value is kept, but
+only an enumerator's shows in the dump. A null pointer constant (172f) is an integer constant
+expression of value 0, or one cast to `void *` itself: `==` and `!=` take it with any pointer, even
+one to a function, and no other integer. One whose value comes later, `sizeof (int) - 4`, is taken
+as 0, so no valid program is rejected.
 `check()` runs after `parse()`, so `--dump-ast` and plain `chk` report its errors alike.
 
 A pass over the tree after parsing, with a symbol table (the parser's name table, grown up), a tag

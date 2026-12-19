@@ -14,7 +14,7 @@ int f(int i, double d, double _Complex z, int *p, int *q, const int *cp, void *v
     z == d;                     /* == takes complex numbers, unlike < */
     p != vp;                    /* a pointer to an object, and void * */
     fp == gp;                   /* pointers to functions may be equal, though not ordered */
-    p == 0;                     /* a null pointer constant: typed once constants are evaluated */
+    p == 0;                     /* a null pointer constant: int */
     p && d;                     /* && and || take any scalars */
     z || fp;
     return 0;
