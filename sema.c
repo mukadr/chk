@@ -105,17 +105,57 @@ static struct type *unqualified(struct type *t)
 }
 
 /*
+ * Does a call with no prototype change an argument of type t, as the default
+ * argument promotions do (C99 6.5.2.2)? _Bool, char and short become int or
+ * unsigned int, and float double. On every target chk has, int is wider than
+ * short, so which of the two doesn't matter here: either is another type.
+ */
+static int is_promoted(const struct type *t)
+{
+    switch (t->kind) {
+    case TY_BOOL:
+    case TY_CHAR:
+    case TY_SCHAR:
+    case TY_UCHAR:
+    case TY_SHORT:
+    case TY_USHORT:
+    case TY_FLOAT:
+        return 1;
+    default:
+        return 0;
+    }
+}
+
+/*
+ * Can a function with prototype params also be declared with (), no
+ * prototype (C99 6.7.5.3)? A call through () promotes its arguments, so each
+ * parameter must have a type the promotions keep, and the prototype may have no
+ * ...: int f(); int f(int); agree, int f(); int f(char); don't.
+ */
+static int agrees_with_no_prototype(struct node *params)
+{
+    for (; params != NULL; params = params->next) {
+        if (params->kind != NODE_PARAM || is_promoted(params->type))
+            return 0;
+    }
+    return 1;
+}
+
+/*
  * Are a function's parameters, a and b, compatible (C99 6.7.5.3)? NULL is (),
- * no prototype: against a prototype it is taken as compatible for now. Two
- * prototypes need as many parameters and the same ..., and each pair, once
- * adjusted, compatible whatever qualifiers the parameter itself has: int f(int
- * a[]) and int f(int *const b) agree. (void) is one void parameter, which only
- * another (void) matches.
+ * no prototype: two of those agree, and one agrees with a prototype as
+ * agrees_with_no_prototype says. Two prototypes need as many parameters and
+ * the same ..., and each pair, once adjusted, compatible whatever qualifiers
+ * the parameter itself has: int f(int a[]) and int f(int *const b) agree.
+ * (void) is one void parameter, which only another (void) matches, and which
+ * agrees with ().
  */
 static int compatible_params(struct node *a, struct node *b)
 {
-    if (a == NULL || b == NULL)
+    if (a == NULL && b == NULL)
         return 1;
+    if (a == NULL || b == NULL)
+        return agrees_with_no_prototype(a != NULL ? a : b);
     for (; a != NULL && b != NULL; a = a->next, b = b->next) {
         if (a->kind != b->kind)     /* a parameter against the ellipsis */
             return 0;

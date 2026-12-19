@@ -25,6 +25,9 @@ int f(int *q, void (*k)(void), int n)
 }
 
 int h(void);
-int h();                        /* () is no prototype: compatible with one for now (step 155b looks closer) */
+int h();                        /* () is no prototype: it agrees with (void) */
+int k();
+int k(int a, double d, long *p, char *s, unsigned u, enum E e);   /* types a call through () keeps */
+int k(int b, double e, long *q, char t[], unsigned v, enum E f);  /* and arrays, as pointers */
 int v(int, ...);
 int v(int n, ...);
