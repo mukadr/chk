@@ -6,66 +6,66 @@ unit
       expr
         assign =
           ident c -> var 4:10 : char
-          char 'a'
+          char 'a' : int
       expr
         assign =
           ident c -> var 4:10 : char
-          char ' '
+          char ' ' : int
       expr
         assign =
           ident c -> var 4:10 : char
-          char '"'
+          char '"' : int
       expr
         assign =
           ident c -> var 4:10 : char
-          char '\n'
+          char '\n' : int
       expr
         assign =
           ident c -> var 4:10 : char
-          char '\t'
+          char '\t' : int
       expr
         assign =
           ident c -> var 4:10 : char
-          char '\v'
+          char '\v' : int
       expr
         assign =
           ident c -> var 4:10 : char
-          char '\b'
+          char '\b' : int
       expr
         assign =
           ident c -> var 4:10 : char
-          char '\r'
+          char '\r' : int
       expr
         assign =
           ident c -> var 4:10 : char
-          char '\f'
+          char '\f' : int
       expr
         assign =
           ident c -> var 4:10 : char
-          char '\a'
+          char '\a' : int
       expr
         assign =
           ident c -> var 4:10 : char
-          char '\\'
+          char '\\' : int
       expr
         assign =
           ident c -> var 4:10 : char
-          char '\''
+          char '\'' : int
       expr
         assign =
           ident c -> var 4:10 : char
-          char '\"'
+          char '\"' : int
       expr
         assign =
           ident c -> var 4:10 : char
-          char '\?'
+          char '\?' : int
       expr
         assign =
           ident c -> var 4:10 : char
-          char 'ab'
+          char 'ab' : int
       return
         binary ==
           ident c -> var 4:10 : char
           binary +
-            char 'z'
+            char 'z' : int
             number 1 : int

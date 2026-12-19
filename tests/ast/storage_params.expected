@@ -23,7 +23,7 @@ unit
           call
             ident sum -> func 5:5 : int (register int n, register const char *s)
             number 1 : int
-            string "a"
+            string "a" : char [2]
           cast int
             cast int (*)(register int)
               number 0 : int

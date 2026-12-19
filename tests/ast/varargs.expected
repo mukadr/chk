@@ -20,7 +20,7 @@ unit
       return
         call
           ident printf -> func 2:5 : int (const char *fmt, ...)
-          string "%d %d\n"
+          string "%d %d\n" : char [7]
           number 1 : int
           call
             ident sum -> func 7:5 : int (int n, ...)

@@ -1,12 +1,12 @@
 unit
   var int c
-    char L'x'
+    char L'x' : int
   var int n
-    char L'\n'
+    char L'\n' : int
   var char *s
-    string L"wide"
+    string L"wide" : int [5]
   var char *t
-    string
+    string : int [11]
       string "narrow"
       string L"wide"
   var int L
@@ -14,4 +14,4 @@ unit
   var int l
     binary +
       ident L -> var 6:5 : int
-      char 'x'
+      char 'x' : int

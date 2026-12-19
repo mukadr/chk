@@ -969,7 +969,10 @@ parameters must be complete at its body, where a prototype needs neither (160b, 
 expression gets a type in `etype`, which the dump shows after a `:` (see "Expression type design"):
 so far, names (161a), a parameter's adjusted, `int a[]` being `int *`; and integer constants (161b),
 by C99's list of types for each suffix and base and the target's sizes, `2147483648` being `long`
-on `x86_64-linux` and `long long` on `i386-linux`. `check()` takes the target for it.
+on `x86_64-linux` and `long long` on `i386-linux`. `check()` takes the target for it. Then the
+other constants (161c): a character constant `int`, `L'x'` the target's `wchar_t`, a floating
+one by its suffix, and a string an array of its characters and a `'\0'`, its size a number node
+of its own; an escape counts as one character, and in a wide string so does one written in UTF-8.
 `check()` runs after `parse()`, so `--dump-ast` and plain `chk` report its errors alike.
 
 A pass over the tree after parsing, with a symbol table (the parser's name table, grown up), a tag

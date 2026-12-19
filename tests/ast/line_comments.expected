@@ -1,7 +1,7 @@
 unit
   var int x
   var char *url
-    string "http://example.com"
+    string "http://example.com" : char [19]
   func int main
     param void
     block

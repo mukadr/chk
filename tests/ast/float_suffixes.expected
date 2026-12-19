@@ -7,23 +7,23 @@ unit
       expr
         assign =
           ident f -> var 4:11 : float
-          number 1.5f
+          number 1.5f : float
       expr
         assign =
           ident f -> var 4:11 : float
-          number 1.F
+          number 1.F : float
       expr
         assign =
           ident f -> var 4:11 : float
-          number 1e5f
+          number 1e5f : float
       expr
         assign =
           ident ld -> var 5:17 : long double
-          number 2e3L
+          number 2e3L : long double
       expr
         assign =
           ident ld -> var 5:17 : long double
-          number .5l
+          number .5l : long double
       expr
         assign =
           ident f -> var 4:11 : float

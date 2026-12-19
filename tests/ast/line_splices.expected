@@ -2,7 +2,7 @@ unit
   var int long_name
   var unsigned int u
   var char *s
-    string "two halves"
+    string "two halves" : char [11]
   var int n
     number 1234 : int
   var int h
@@ -10,7 +10,7 @@ unit
   var long long ll
     number 1ll : long long
   var double half
-    number .5
+    number .5 : double
   func int f
     param int
     ellipsis

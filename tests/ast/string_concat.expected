@@ -6,40 +6,40 @@ unit
       expr
         call
           ident puts -> func 2:5 : int ()
-          string "hello"
+          string "hello" : char [6]
       expr
         call
           ident puts -> func 2:5 : int ()
-          string
+          string : char [13]
             string "hello, "
             string "world"
       expr
         call
           ident puts -> func 2:5 : int ()
-          string
+          string : char [4]
             string "a"
             string "b"
             string "c"
       expr
         call
           ident puts -> func 2:5 : int ()
-          string
+          string : char [7]
             string "one"
             string "two"
       expr
         call
           ident puts -> func 2:5 : int ()
-          string
+          string : char [3]
             string "a"
             string "b"
       expr
         call
           ident puts -> func 2:5 : int ()
-          string
+          string : char [3]
             string "\x4"
             string "1"
       expr
-        string
+        string : char [3]
           string "x"
           string "y"
       return

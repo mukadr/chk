@@ -37,12 +37,12 @@ unit
     init
       number 7 : int
   var char word[]
-    string "abc"
+    string "abc" : char [4]
   var char letters[]
     init
-      char 'a'
-      char 'b'
-      char 'c'
+      char 'a' : int
+      char 'b' : int
+      char 'c' : int
   func int main
     param void
     block

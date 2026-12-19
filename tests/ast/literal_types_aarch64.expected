@@ -1,0 +1,8 @@
+unit
+  func void f
+    param void
+    block
+      expr
+        char L'a' : unsigned int
+      expr
+        string L"ab" : unsigned int [3]

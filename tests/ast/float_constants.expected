@@ -6,37 +6,37 @@ unit
       expr
         assign =
           ident d -> var 4:12 : double
-          number 1.5
+          number 1.5 : double
       expr
         assign =
           ident d -> var 4:12 : double
-          number 1.
+          number 1. : double
       expr
         assign =
           ident d -> var 4:12 : double
-          number .5
+          number .5 : double
       expr
         assign =
           ident d -> var 4:12 : double
-          number 08.5
+          number 08.5 : double
       expr
         assign =
           ident d -> var 4:12 : double
-          number 0.
+          number 0. : double
       expr
         assign =
           ident d -> var 4:12 : double
           binary -
             binary *
-              number 3.14159
-              number 2.
-            number .5
+              number 3.14159 : double
+              number 2. : double
+            number .5 : double
       expr
         assign =
           ident d -> var 4:12 : double
           binary +
             ident d -> var 4:12 : double
-            number .5
+            number .5 : double
       return
         unary sizeof
-          number 1.5
+          number 1.5 : double

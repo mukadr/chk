@@ -6,28 +6,28 @@ unit
       expr
         call
           ident puts -> func 2:5 : int ()
-          string "hello, world\n"
+          string "hello, world\n" : char [14]
       expr
         call
           ident puts -> func 2:5 : int ()
-          string ""
+          string "" : char [1]
       expr
         call
           ident puts -> func 2:5 : int ()
-          string "it's"
+          string "it's" : char [5]
       expr
         call
           ident puts -> func 2:5 : int ()
-          string "say \"hi\""
+          string "say \"hi\"" : char [9]
       expr
         call
           ident puts -> func 2:5 : int ()
-          string "\x41\102\t\\"
+          string "\x41\102\t\\" : char [5]
       expr
         call
           ident puts -> func 2:5 : int ()
-          string "/* not a comment */"
+          string "/* not a comment */" : char [20]
       expr
-        string "unused"
+        string "unused" : char [7]
       return
         number 0 : int

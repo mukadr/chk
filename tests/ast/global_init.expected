@@ -11,9 +11,9 @@ unit
   var int y
     number 3 : int
   var char *s
-    string "text"
+    string "text" : char [5]
   var char c
-    char 'c'
+    char 'c' : int
   var long big
     binary <<
       number 1L : long

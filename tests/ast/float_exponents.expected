@@ -6,34 +6,34 @@ unit
       expr
         assign =
           ident d -> var 4:12 : double
-          number 1e10
+          number 1e10 : double
       expr
         assign =
           ident d -> var 4:12 : double
-          number 1.5e-3
+          number 1.5e-3 : double
       expr
         assign =
           ident d -> var 4:12 : double
-          number .5E+2
+          number .5E+2 : double
       expr
         assign =
           ident d -> var 4:12 : double
-          number 1.e2
+          number 1.e2 : double
       expr
         assign =
           ident d -> var 4:12 : double
-          number 08e1
+          number 08e1 : double
       expr
         assign =
           ident d -> var 4:12 : double
           binary -
-            number 2e3
+            number 2e3 : double
             number 1 : int
       expr
         assign =
           ident d -> var 4:12 : double
           binary +
-            number 1e+1
+            number 1e+1 : double
             number 1 : int
       expr
         assign =

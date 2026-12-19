@@ -1,0 +1,44 @@
+unit
+  func void f
+    param void
+    block
+      expr
+        char 'a' : int
+      expr
+        char 'ab' : int
+      expr
+        char L'a' : int
+      expr
+        number 1.5 : double
+      expr
+        number 1.5f : float
+      expr
+        number 1.5L : long double
+      expr
+        number 0x1p3f : float
+      expr
+        number 0x1.fp3 : double
+      expr
+        string "abc" : char [4]
+      expr
+        string "" : char [1]
+      expr
+        string "\x41\102\t\\" : char [5]
+      expr
+        string "\1234" : char [3]
+      expr
+        string "\x0041z" : char [3]
+      expr
+        string : char [4]
+          string "a"
+          string "bc"
+      expr
+        string "é" : char [3]
+      expr
+        string L"é" : int [2]
+      expr
+        string : int [3]
+          string "a"
+          string L"é"
+      expr
+        string "two halves" : char [11]

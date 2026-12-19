@@ -14,6 +14,6 @@ unit
     param char **argv
     block
       var char *s
-        string "hi"
+        string "hi" : char [3]
       return
         ident s -> var 12:11 : char *

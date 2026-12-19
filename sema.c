@@ -625,6 +625,84 @@ static struct type *integer_type(struct sema *s, struct token t)
 }
 
 /*
+ * The type of the floating constant t (C99 6.4.4.2): double, or float with an
+ * f suffix, long double with l. The suffix is the last character: a
+ * hexadecimal constant ends in its exponent's digits, so its last f is never a
+ * digit. The scanner has checked the rest.
+ */
+static struct type *floating_type(struct token t)
+{
+    char last = t.start[t.len - 1];
+
+    if (last == 'f' || last == 'F')
+        return type_basic(TY_FLOAT);
+    if (last == 'l' || last == 'L')
+        return type_basic(TY_LDOUBLE);
+    return type_basic(TY_DOUBLE);
+}
+
+/*
+ * The number of characters between the quotes of the string literal t (C99
+ * 6.4.5), in a literal that is wide if wide is not 0. An escape is one
+ * character, however many digits it has. In a wide literal, so is a character
+ * written in UTF-8: the bytes after its first one, 10xxxxxx, add none. The
+ * scanner has checked the escapes, and joined any line splices.
+ */
+static size_t string_chars(struct token t, int wide)
+{
+    const char *p = t.start, *end = t.start + t.len - 1;   /* end: the closing quote */
+    size_t n;
+    int digits;
+
+    if (*p == 'L')
+        p++;
+    for (p++, n = 0; p < end; n++) {
+        if (*p != '\\') {
+            for (p++; wide && p < end && ((unsigned char)*p & 0xc0) == 0x80; p++)
+                ;
+        } else if (p[1] == 'x') {
+            for (p += 2; p < end && isxdigit((unsigned char)*p); p++)
+                ;
+        } else if (p[1] >= '0' && p[1] <= '7') {
+            for (p++, digits = 0; digits < 3 && *p >= '0' && *p <= '7'; p++, digits++)
+                ;
+        } else {
+            p += 2;     /* \n, \", and the other simple escapes */
+        }
+    }
+    return n;
+}
+
+/*
+ * The type of the string literal n, one or adjacent ones (C99 6.4.5): an array
+ * of char, or of wchar_t if any of them is wide, L"...", of its characters
+ * and a '\0', all the literals' joined. The array's size is a number node of
+ * its own, which no source text has: "ab" "c" is char [4].
+ */
+static struct type *string_type(struct sema *s, struct node *n)
+{
+    struct node *part, *parts = n->lhs != NULL ? n->lhs : n;
+    struct token size;
+    size_t chars = 1;   /* the '\0' */
+    int wide = 0;
+    char *text;
+
+    for (part = parts; part != NULL; part = n->lhs != NULL ? part->next : NULL) {
+        if (part->tok.start[0] == 'L')
+            wide = 1;
+    }
+    for (part = parts; part != NULL; part = n->lhs != NULL ? part->next : NULL)
+        chars += string_chars(part->tok, wide);
+    text = alloc(24);   /* an unsigned long's digits: 20 at most, for 64 bits */
+    sprintf(text, "%lu", (unsigned long)chars);
+    size = parts->tok;
+    size.kind = TOK_NUMBER;
+    size.start = text;
+    size.len = (int)strlen(text);
+    return array_of(type_basic(wide ? s->target->wchar_type : TY_CHAR), new_leaf(NODE_NUMBER, size));
+}
+
+/*
  * An expression, and the expressions and types inside it. An initializer's
  * brace list is one too, with its designations, so that a designator's index,
  * [i] = 1, is reached.
@@ -641,9 +719,15 @@ static void check_expression(struct sema *s, struct node *n)
     case NODE_NUMBER:
         if (n->tok.kind == TOK_NUMBER)
             n->etype = integer_type(s, n->tok);
+        else
+            n->etype = floating_type(n->tok);
         break;
     case NODE_CHAR:
+        /* C99 6.4.4.4: 'x' is an int, and L'x' a wchar_t, which the target names */
+        n->etype = type_basic(n->tok.start[0] == 'L' ? s->target->wchar_type : TY_INT);
+        break;
     case NODE_STRING:
+        n->etype = string_type(s, n);
         break;
     case NODE_TYPE:
     case NODE_CAST:
