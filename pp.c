@@ -47,17 +47,6 @@ void pp_init(struct pp *pp, const char *filename, const char *src, const char **
     predefine_target(pp, target);
 }
 
-/* realloc, but chk stops if memory runs out. */
-static void *grow(void *p, size_t size)
-{
-    p = realloc(p, size);
-    if (p == NULL) {
-        fprintf(stderr, "chk: out of memory\n");
-        exit(1);
-    }
-    return p;
-}
-
 /*
  * Read the whole file into a NUL-terminated buffer, or return NULL, with errno
  * set, if it can't be opened.
@@ -219,20 +208,6 @@ static int same_definition(struct macro *a, struct macro *b)
             return 0;
     }
     return 1;
-}
-
-/*
- * Might a list of n items be full, so that one more needs a bigger one? append
- * and append_char double a list when it might be, rather than growing it by one
- * item at each call, so a list of n items is moved at most about log2(n) times.
- * The room is never written down. A list that starts empty, as NULL and 0, and
- * grows only this way always has room for at least the smallest power of two
- * that is n or more, so it can only be full when n is 0 or a power of two.
- * Making n smaller, as #endif does to pp->ifs, keeps that true.
- */
-static int may_be_full(size_t n)
-{
-    return (n & (n - 1)) == 0;  /* true for 0 too */
 }
 
 /* Add t at the end of the list *toks of *n tokens. */
