@@ -168,10 +168,27 @@ static void push_symbol(struct parser *p, struct symbol *sym)
 }
 
 /*
+ * Has the declaration of sym linkage, so that a block's extern int x; can mean
+ * it? A function has, and a variable at file scope or declared extern (C99
+ * 6.2.2). A built-in typedef name has no node.
+ */
+static int has_linkage(const struct symbol *sym)
+{
+    if (sym->decl == NULL)
+        return 0;
+    if (sym->decl->kind == NODE_FUNC)
+        return 1;
+    return sym->decl->kind == NODE_VAR && (sym->depth == 0 || sym->decl->storage.kind == TOK_EXTERN);
+}
+
+/*
  * Record a name, in the current scope: a typedef name for type, or another
  * name. decl is the node that declares it. If the innermost declaration of the
- * name so far is in the same scope, decl is linked to it: whether a name may
- * be declared twice is for the semantic phase.
+ * name so far is in the same scope, decl is linked to it, as redeclares:
+ * whether a name may be declared twice is for the semantic phase. If it is
+ * further out and has linkage, decl is linked to it as outer, for a block's
+ * extern int x; to mean it. decl's own storage class isn't read yet here, so
+ * the semantic phase decides whether decl has linkage to use the link.
  */
 static void add_symbol(struct parser *p, struct token name, int is_typedef, struct type *type, struct node *decl)
 {
@@ -180,6 +197,8 @@ static void add_symbol(struct parser *p, struct token name, int is_typedef, stru
     sym = lookup(p, name);
     if (sym != NULL && sym->depth == p->depth && decl != NULL)
         decl->redeclares = sym->decl;
+    else if (sym != NULL && decl != NULL && (decl->kind == NODE_VAR || decl->kind == NODE_FUNC) && has_linkage(sym))
+        decl->outer = sym->decl;
     sym = alloc(sizeof(*sym));
     sym->name = name;
     sym->is_typedef = is_typedef;

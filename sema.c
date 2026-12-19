@@ -233,6 +233,11 @@ static int is_internal(struct node *n)
  */
 static void check_redeclaration(struct sema *s, struct node *n)
 {
+    /* a block's extern int x; means the x further out: the same object, of a compatible type */
+    if (n->outer != NULL && n->redeclares == NULL && has_linkage(s, n) && !same_type(n, n->outer)) {
+        error_at(n->tok, "'%.*s' is declared again with another type: the first is on line %d", n->tok.len,
+            n->tok.start, n->outer->tok.line);
+    }
     if (n->redeclares == NULL)
         return;
     if (!(has_linkage(s, n) && has_linkage(s, n->redeclares))) {
