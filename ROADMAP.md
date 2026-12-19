@@ -747,7 +747,59 @@ declares `x` twice: the parser opens no new depth for that block.
 Not done yet: a struct, union or enum body written in a type name or a parameter,
 `sizeof (struct { int a[n]; })` or `void f(struct s { int x : W; } *p)`, is in no node of the tree
 (see `parse_type_specifiers`, whose `def` is NULL there), so the walk doesn't reach the names in
-it. The tags step gives such a body a place.
+it. The tags step gives such a body a place (153b, see "Tag design").
+
+### Tag design
+
+The second part of "Names and scopes": every `struct S`, `union U` and `enum E` is linked to the
+tag it means, so that the semantic phase can find a struct's members, tell when it is complete,
+and report a tag used wrongly.
+
+- **The parser links tags, as it links names.** Tags are a name space of their own, but their
+  scopes are the ordinary ones (C99 6.2.1), which the parser already keeps right: a block, a `for`
+  header, a parameter list, a function body with its parameters. So tags go in the parser's name
+  table, each symbol marked as a tag or not, and a lookup sees only its own space: `struct T` never
+  finds a typedef `T`, and `T` never finds a tag. A struct or union body is not a scope: a tag
+  defined inside one is declared in the scope around it. This replaces "the parser doesn't resolve
+  tags" in "Struct, union and enum design": that was written before the parser linked names.
+- **Each tag has one node per scope it is declared in**, the entity every use links to:
+  - a body, `struct S { ... }`, declares S before the body is read (C99 6.7.2.3), so
+    `struct S { struct S *next; }` links its member to S itself
+  - `struct S;` alone declares S in the current scope even when an outer S is visible: it is how
+    C hides an outer tag before defining a new one
+  - any other `struct S`, when no S is visible, declares S in the current scope as an incomplete
+    type, and makes its node there, placed at the tag and in no list, as `__func__`'s is
+  - any other `struct S`, when an S is visible, means that S, however far out
+- **A tagged type gets a `decl` field**, the node of its tag, as an `ident` has one; a qualified
+  copy shares it, so `const struct S` is the same S. An untagged struct links to its own body.
+  When S is declared again in the same scope, by a second `struct S;` or by the body after
+  `struct S;`, that node's `decl` points at the first, and the first is the one types link to. So
+  every `struct S` in a scope ends at one node, however many times S is declared there.
+- **The dump shows the link in the type**, as `struct S@2:8`: the tag's node, where its name
+  is (for an untagged struct, its `{`). `var struct S@2:8 *p` reads as C does with the link added.
+  A struct node that declares S again shows `-> struct 2:8`, like an `ident`. 20 golden files
+  change, 127 lines, all of them types or tag nodes.
+- **Whether S is complete depends on where the use is**, not only on the tag: in
+  `struct S; struct S *p; struct S { int x; };`, S is incomplete at `p` and complete after the
+  body. The semantic phase walks the tree in order, so it can follow that as it goes; the parser
+  only links.
+
+The steps:
+
+- **153a:** tags in the parser's table, the `decl` of tagged types and tag nodes, and the dump.
+- **153b:** a body written in a type name or a parameter, `sizeof (struct S { int x; })` or
+  `void f(struct S { int a[n]; } *p)`, gets a place in the tree: the node that holds the type
+  (`sizeof`, a cast, a compound literal, `offsetof`, `va_arg`, a parameter) keeps it, the dump
+  shows it as a child, and the walk reaches the names in it.
+- **153c:** a tag used as the wrong kind, `struct S; union S *p;`, and a tag defined twice in
+  one scope, `struct S { int x; }; struct S { int y; };` (C99 6.7.2.3, both constraints).
+- **153d:** incomplete types where C needs a complete one: an object, `struct S s;` with S not
+  yet defined (a tentative definition at file scope is the exception: it may be completed later
+  in the file, C99 6.9.2), a member, and `enum E` before its enumerators, which C has no
+  incomplete form of. `sizeof` and member access on an incomplete type come with the steps that
+  give expressions their types.
+
+Duplicate members, which need a struct's members, come after.
 
 ### Semantic phase
 
