@@ -1054,7 +1054,10 @@ each index is an integer into an array, and the path doesn't end at a bit-field.
 (171a) is the semantic phase's now, not the parser's: it knows what a name is, so an enumerator or a
 function is no lvalue, a string literal is one, and `&` takes a function designator too. `&` (171b)
 can't take a bit-field, nor a `register` variable or a member of one, `&rs.m`; a member reached
-through a pointer, even a `register` one, is in another object.
+through a pointer, even a `register` one, is in another object. What `=`, `++` and `--` store
+into (171c) must be a modifiable lvalue: not an array, not of incomplete type, not const, and not a
+struct or union with a const member at any depth, held in a member or an array element but not
+pointed to.
 `check()` runs after `parse()`, so `--dump-ast` and plain `chk` report its errors alike.
 
 A pass over the tree after parsing, with a symbol table (the parser's name table, grown up), a tag
@@ -1121,11 +1124,6 @@ Nothing is evaluated today; every one of these is kept as written.
 - a compound literal (C99) of a variable length array; and at file scope its initializers must
   be constant, as a global's are. A function or incomplete type, `(void) { 0 }`, is checked
   (170c); the size of `(int []) { 1, 2 }`, which has no type until then, is counted here
-
-**Lvalues** ("Lvalue design", steps 171a–c)
-
-- assigning to a const object, `cs.x = 1;`, a struct with a const member, an array,
-  `s.a = t.a;`, or an object of incomplete type
 
 **Types**
 

@@ -1236,19 +1236,75 @@ static void check_address(const struct node *n)
 }
 
 /*
+ * The member of the struct or union t, which is complete, that is const, if
+ * it has one (C99 6.3.2.1): its own, or one of a struct or union it holds,
+ * anonymous or named, or held in an array, at any depth. A member reached
+ * through a pointer is in another object, so struct { const int *p; } has
+ * none. NULL if there is none.
+ */
+static struct node *const_member(const struct sema *s, const struct type *t)
+{
+    struct node *field, *found;
+    const struct type *ft;
+
+    for (field = body_of(s, t->decl)->lhs; field != NULL; field = field->next) {
+        if (field->kind != NODE_FIELD)
+            continue;
+        ft = field->type;
+        while (ft->kind == TY_ARRAY)
+            ft = ft->base;
+        if (ft->quals & Q_CONST)
+            return field;
+        if ((ft->kind == TY_STRUCT || ft->kind == TY_UNION) && (found = const_member(s, ft)) != NULL)
+            return found;
+    }
+    return NULL;
+}
+
+/*
+ * What an assignment, ++ or -- stores into must be a modifiable lvalue (C99
+ * 6.3.2.1): not an array, which is never assigned whole; not of incomplete
+ * type, which has no size to store; not const; and not a struct or union with
+ * a const member, which storing the whole would change. A member's type has
+ * its struct's qualifiers, so cs.m is const when cs is. The error points at
+ * the operator.
+ */
+static void check_modifiable(const struct sema *s, const struct node *n)
+{
+    const struct type *t = n->lhs->etype;
+    const struct node *field;
+
+    if (t == NULL)              /* an operand of a kind not typed yet */
+        return;
+    if (t->kind == TY_ARRAY)
+        error_at(n->tok, "'%.*s' can't change an array", n->tok.len, n->tok.start);
+    if (is_incomplete(s, t))
+        error_at(n->tok, "'%.*s' can't change an object of incomplete type", n->tok.len, n->tok.start);
+    if (t->quals & Q_CONST)
+        error_at(n->tok, "'%.*s' can't change a const object", n->tok.len, n->tok.start);
+    if ((t->kind == TY_STRUCT || t->kind == TY_UNION) && (field = const_member(s, t)) != NULL) {
+        error_at(n->tok, "'%.*s' can't change a %s with a const member, '%.*s'", n->tok.len, n->tok.start,
+            tag_kind_name(tag_node_kind(t->kind)), field->tok.len, field->tok.start);
+    }
+}
+
+/*
  * The operand of an operator that stores into it or takes its address must
  * be an lvalue (C99 6.5.2.4, 6.5.3.1, 6.5.3.2, 6.5.16): the left one of an
  * assignment, that of ++ and --, and that of &, which also takes a function
- * designator, a function's name or *fp, so &f is the function's address. The
- * error points at the operator.
+ * designator, a function's name or *fp, so &f is the function's address. An
+ * lvalue stored into must be a modifiable one, and one & takes must have an
+ * address. The error points at the operator.
  */
-static void check_lvalue(const struct node *n)
+static void check_lvalue(const struct sema *s, const struct node *n)
 {
     const struct node *operand = n->lhs;
 
     if (is_lvalue(operand)) {
         if (n->tok.kind == TOK_AMP)
             check_address(n);
+        else
+            check_modifiable(s, n);
         return;
     }
     if (n->kind == NODE_ASSIGN)
@@ -1496,7 +1552,7 @@ static void check_expression(struct sema *s, struct node *n)
     case NODE_UNARY:
         check_expression(s, n->lhs);
         if (n->tok.kind == TOK_INC || n->tok.kind == TOK_DEC || n->tok.kind == TOK_AMP)
-            check_lvalue(n);
+            check_lvalue(s, n);
         if (n->tok.kind == TOK_INC || n->tok.kind == TOK_DEC)
             n->etype = increment_type(s, n);
         else if (n->tok.kind == TOK_SIZEOF)
@@ -1506,13 +1562,13 @@ static void check_expression(struct sema *s, struct node *n)
         break;
     case NODE_POSTFIX:
         check_expression(s, n->lhs);
-        check_lvalue(n);
+        check_lvalue(s, n);
         n->etype = increment_type(s, n);
         break;
     case NODE_ASSIGN:
         check_expression(s, n->lhs);
         check_expression(s, n->rhs);
-        check_lvalue(n);
+        check_lvalue(s, n);
         n->etype = assignment_type(s, n);
         break;
     case NODE_BINARY:
