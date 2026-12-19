@@ -2,7 +2,7 @@ unit
   var int x
   enum
     enumerator B
-      number 2
+      number 2 : int
   func int f
     param int n
     param int a[]
@@ -14,7 +14,7 @@ unit
         enumerator B
           binary +
             ident B -> enumerator 3:8 : int
-            number 1
+            number 1 : int
       var int i
       expr
         assign =
@@ -27,16 +27,16 @@ unit
           assign =
             index
               ident a -> param 5:18 : int *
-              number 0
+              number 0 : int
             ident x -> var 13:13 : int
       for
         decl
           var int i
-            number 0
+            number 0 : int
         expr
           binary <
             ident i -> var 16:14 : int
-            number 1
+            number 1 : int
         expr
           postfix ++
             ident i -> var 16:14 : int
@@ -48,7 +48,7 @@ unit
         assign =
           index
             ident a -> param 5:18 : int *
-            number 1
+            number 1 : int
           ident i -> var 9:9 : int
       return
         call

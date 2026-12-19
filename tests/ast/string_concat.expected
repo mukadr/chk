@@ -43,4 +43,4 @@ unit
           string "x"
           string "y"
       return
-        number 0
+        number 0 : int

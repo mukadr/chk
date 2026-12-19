@@ -30,4 +30,4 @@ unit
       expr
         string "unused"
       return
-        number 0
+        number 0 : int

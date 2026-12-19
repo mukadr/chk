@@ -6,5 +6,5 @@ unit
     block
       return
         binary *
-          number 10
-          number 2
+          number 10 : int
+          number 2 : int

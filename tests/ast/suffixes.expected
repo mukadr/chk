@@ -6,42 +6,42 @@ unit
       expr
         assign =
           ident x -> var 4:10 : long
-          number 10u
+          number 10u : unsigned int
       expr
         assign =
           ident x -> var 4:10 : long
-          number 10U
+          number 10U : unsigned int
       expr
         assign =
           ident x -> var 4:10 : long
-          number 10l
+          number 10l : long
       expr
         assign =
           ident x -> var 4:10 : long
-          number 10L
+          number 10L : long
       expr
         assign =
           ident x -> var 4:10 : long
-          number 10ul
+          number 10ul : unsigned long
       expr
         assign =
           ident x -> var 4:10 : long
-          number 10LU
+          number 10LU : unsigned long
       expr
         assign =
           ident x -> var 4:10 : long
-          number 10uL
+          number 10uL : unsigned long
       expr
         assign =
           ident x -> var 4:10 : long
-          number 0x1Fu
+          number 0x1Fu : unsigned int
       expr
         assign =
           ident x -> var 4:10 : long
-          number 017L
+          number 017L : long
       expr
         assign =
           ident x -> var 4:10 : long
-          number 0xful
+          number 0xful : unsigned long
       return
-        number 0
+        number 0 : int

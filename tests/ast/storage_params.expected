@@ -14,7 +14,7 @@ unit
           ident n -> param 5:22 : int
           index
             ident s -> param 5:46 : const char *
-            number 0
+            number 0 : int
   func int main
     param void
     block
@@ -22,8 +22,8 @@ unit
         binary +
           call
             ident sum -> func 5:5 : int (register int n, register const char *s)
-            number 1
+            number 1 : int
             string "a"
           cast int
             cast int (*)(register int)
-              number 0
+              number 0 : int

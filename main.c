@@ -107,7 +107,7 @@ int main(int argc, char **argv)
         return 0;
     }
     unit = parse(path, src, include_dirs, target);
-    check(unit);
+    check(unit, target);
     if (dump)
         dump_ast(unit);
     free(src);

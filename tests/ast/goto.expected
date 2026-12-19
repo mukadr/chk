@@ -13,4 +13,4 @@ unit
         label T
           label x
             return
-              number 0
+              number 0 : int

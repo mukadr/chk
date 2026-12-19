@@ -53,4 +53,4 @@ unit
           unary &
             ident head -> var 6:3 : struct list@4:8
       return
-        number 0
+        number 0 : int

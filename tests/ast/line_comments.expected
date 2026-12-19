@@ -6,4 +6,4 @@ unit
     param void
     block
       return
-        number 6
+        number 6 : int

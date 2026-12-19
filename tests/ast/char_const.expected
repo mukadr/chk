@@ -68,4 +68,4 @@ unit
           ident c -> var 4:10 : char
           binary +
             char 'z'
-            number 1
+            number 1 : int

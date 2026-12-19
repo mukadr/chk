@@ -1,7 +1,7 @@
 CC = cc
 CFLAGS = -std=c89 -Wall -Wextra -pedantic -g -O2
 
-OBJS = main.o alloc.o scanner.o pp.o parser.o ast.o type.o target.o sema.o
+OBJS = main.o alloc.o scanner.o pp.o parser.o ast.o type.o target.o sema.o u64.o
 
 chk: $(OBJS)
 	$(CC) $(CFLAGS) -o $@ $(OBJS)
@@ -14,7 +14,8 @@ parser.o: alloc.h ast.h chk.h parser.h pp.h scanner.h target.h type.h
 ast.o: alloc.h ast.h scanner.h type.h
 type.o: alloc.h type.h
 target.o: chk.h scanner.h target.h type.h
-sema.o: alloc.h ast.h scanner.h sema.h type.h
+sema.o: alloc.h ast.h scanner.h sema.h target.h type.h u64.h
+u64.o: u64.h
 
 test: chk
 	CC="$(CC)" sh tests/run.sh

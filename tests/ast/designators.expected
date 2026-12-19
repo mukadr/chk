@@ -9,65 +9,65 @@ unit
     init
       designation
         designator y
-        number 1
+        number 1 : int
   var int squares[4]
     init
       designation
         designator
-          number 1
-        number 1
+          number 1 : int
+        number 1 : int
       designation
         designator
-          number 3
-        number 9
+          number 3 : int
+        number 9 : int
   var int m[2][2]
     init
       init
-        number 1
-        number 2
+        number 1 : int
+        number 2 : int
       init
         designation
           designator
-            number 1
-          number 4
+            number 1 : int
+          number 4 : int
   var struct Line@3:8 l
     init
       designation
         designator a
         designator
-          number 1
+          number 1 : int
         designator y
-        number 5
+        number 5 : int
       designation
         designator width
-        number 2
+        number 2 : int
   var struct Point@2:8 mixed[2]
     init
       init
-        number 1
-        number 2
+        number 1 : int
+        number 2 : int
       designation
         designator
-          number 1
+          number 1 : int
         init
           designation
             designator x
-            number 3
+            number 3 : int
   var int next[3]
     init
       designation
         designator
-          number 1
-        number 1
-      number 2
+          number 1 : int
+        number 1 : int
+      number 2 : int
   var int sized[]
     init
       designation
         designator
           binary +
-            number 2
-            number 1
-        number 0
+            number 2 : int
+            number 1 : int
+        number 0 : int
   func int main
     param void
     block
@@ -80,7 +80,7 @@ unit
           designation
             designator y
             unary -
-              number 1
+              number 1 : int
       return
         dot x
           ident q -> var 18:18 : struct Point@2:8

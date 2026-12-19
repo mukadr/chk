@@ -680,7 +680,9 @@ target as an option instead of taking the machine it runs on.
   The same file can then be tested for each target.
 - **The arithmetic is done in 64 bits on any machine.** A target's widest integer, `long long`,
   has 64 bits, and C89 promises no type that wide: `unsigned long` may have 32. chk's constants
-  are held in a type of its own, two 32-bit halves, wrapped to the target's width of the type.
+  are held in a type of its own, `struct u64` (`u64.c`), wrapped to the target's width of the type:
+  four 16-bit parts, not two 32-bit halves, so that a product of two parts fits the 32 bits C89
+  promises.
   `#if` keeps its `long`, until a step needs more.
 
 What the target changes in the checks, each in the step that needs it:
@@ -880,8 +882,8 @@ lvalues, constant expressions, then the checks of assignments, arguments and `re
   `short` or `unsigned short` always promotes to `int`.
 - **Constants need their values**, to pick a type: C99 6.4.4.1 tries `int`, `long`, `long long`
   (and the unsigned ones, for a hexadecimal or octal constant or a `u` suffix) until one holds the
-  value. chk is written in C89, which has no 64-bit type, so a constant's value is held in two
-  32-bit halves (see "Target design"), in a small helper the constant expressions will use too.
+  value. chk is written in C89, which has no 64-bit type, so a constant's value is held in four
+  16-bit parts (see "Target design"), in a small helper the constant expressions will use too.
   A constant that no type holds is an error.
 - **What each operator gives**, and what it rejects:
   - names: a variable's, a parameter's or a function's declared type; an enumerator is `int`
@@ -965,7 +967,9 @@ a type name too (160a, C99 6.7.5.2): the error is at the element's tag, as a typ
 its own; an object's or a member's names the object. A function definition's return type and
 parameters must be complete at its body, where a prototype needs neither (160b, C99 6.9.1). Every
 expression gets a type in `etype`, which the dump shows after a `:` (see "Expression type design"):
-so far, names (161a), a parameter's adjusted, `int a[]` being `int *`.
+so far, names (161a), a parameter's adjusted, `int a[]` being `int *`; and integer constants (161b),
+by C99's list of types for each suffix and base and the target's sizes, `2147483648` being `long`
+on `x86_64-linux` and `long long` on `i386-linux`. `check()` takes the target for it.
 `check()` runs after `parse()`, so `--dump-ast` and plain `chk` report its errors alike.
 
 A pass over the tree after parsing, with a symbol table (the parser's name table, grown up), a tag

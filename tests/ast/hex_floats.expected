@@ -12,4 +12,4 @@ unit
   var long double g
     number 0xA.Bp1L
   var int h
-    number 0x1f
+    number 0x1f : int

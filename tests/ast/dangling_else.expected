@@ -12,11 +12,11 @@ unit
           expr
             assign =
               ident x -> var 6:9 : int
-              number 1
+              number 1 : int
           expr
             assign =
               ident x -> var 6:9 : int
-              number 2
+              number 2 : int
       if
         ident a -> var 4:9 : int
         block
@@ -25,10 +25,10 @@ unit
             expr
               assign =
                 ident x -> var 6:9 : int
-                number 3
+                number 3 : int
         expr
           assign =
             ident x -> var 6:9 : int
-            number 4
+            number 4 : int
       return
         ident x -> var 6:9 : int

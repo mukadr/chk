@@ -2,7 +2,7 @@ unit
   typedef int T
   var extern int count
   var static int hidden
-    number 1
+    number 1 : int
   var static int *ph
     unary &
       ident hidden -> var 5:12 : int
@@ -25,7 +25,7 @@ unit
     param void
     block
       var auto int a
-        number 1
+        number 1 : int
       var register int r
       var static int calls
       var extern int count

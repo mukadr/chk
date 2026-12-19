@@ -9,18 +9,18 @@ unit
           expr
             assign =
               ident x -> var 4:9 : int
-              number 1
+              number 1 : int
           break
       switch
         binary ,
           binary +
             ident x -> var 4:9 : int
-            number 1
+            number 1 : int
           ident x -> var 4:9 : int
         expr
           assign =
             ident x -> var 4:9 : int
-            number 2
+            number 2 : int
       switch
         ident x -> var 4:9 : int
         empty

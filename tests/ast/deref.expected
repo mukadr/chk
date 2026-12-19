@@ -9,7 +9,7 @@ unit
         assign =
           unary *
             ident p -> var 5:10 : int *
-          number 1
+          number 1 : int
       expr
         assign =
           ident x -> var 4:9 : int
@@ -20,7 +20,7 @@ unit
           unary *
             unary *
               ident pp -> var 6:11 : int **
-          number 2
+          number 2 : int
       expr
         unary *
           postfix ++
@@ -37,7 +37,7 @@ unit
         assign +=
           unary *
             ident p -> var 5:10 : int *
-          number 1
+          number 1 : int
       expr
         assign =
           ident x -> var 4:9 : int
@@ -50,7 +50,7 @@ unit
         assign =
           ident x -> var 4:9 : int
           binary *
-            number 2
+            number 2 : int
             unary *
               ident p -> var 5:10 : int *
       return

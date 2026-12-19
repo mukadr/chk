@@ -5,6 +5,6 @@ unit
       func int f
         param int a
       var int x
-        number 1
+        number 1 : int
       var int (*fp)(int)
         ident f -> func 4:9 : int (int a)

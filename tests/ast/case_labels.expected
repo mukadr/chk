@@ -8,41 +8,41 @@ unit
         ident x -> var 4:9 : int
         block
           case
-            number 0
+            number 0 : int
             expr
               assign =
                 ident n -> var 5:9 : int
-                number 1
+                number 1 : int
           break
           case
-            number 1
+            number 1 : int
             case
-              number 2
+              number 2 : int
               expr
                 assign =
                   ident n -> var 5:9 : int
-                  number 2
+                  number 2 : int
           break
           case
             binary +
-              number 1
+              number 1 : int
               binary *
-                number 2
-                number 3
+                number 2 : int
+                number 3 : int
             case
               cond
                 ident x -> var 4:9 : int
-                number 8
-                number 9
+                number 8 : int
+                number 9 : int
               expr
                 assign =
                   ident n -> var 5:9 : int
-                  number 3
+                  number 3 : int
           default
             expr
               assign =
                 ident n -> var 5:9 : int
-                number 4
+                number 4 : int
       switch
         ident x -> var 4:9 : int
         default
@@ -53,7 +53,7 @@ unit
           expr
             assign =
               ident n -> var 5:9 : int
-              number 0
+              number 0 : int
           default
             case
               char 'a'

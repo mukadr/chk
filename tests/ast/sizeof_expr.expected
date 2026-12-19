@@ -12,14 +12,14 @@ unit
           binary +
             unary sizeof
               ident x -> var 6:9 : int
-            number 1
+            number 1 : int
       expr
         assign =
           ident x -> var 6:9 : int
           binary *
             unary sizeof
               ident x -> var 6:9 : int
-            number 2
+            number 2 : int
       expr
         assign =
           ident x -> var 6:9 : int

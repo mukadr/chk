@@ -4,11 +4,11 @@ unit
   var char *s
     string "two halves"
   var int n
-    number 1234
+    number 1234 : int
   var int h
-    number 0x1F
+    number 0x1F : int
   var long long ll
-    number 1ll
+    number 1ll : long long
   var double half
     number .5
   func int f
@@ -20,6 +20,6 @@ unit
       expr
         assign +=
           ident n -> var 8:5 : int
-          number 1
+          number 1 : int
       return
         ident n -> var 8:5 : int

@@ -22,4 +22,4 @@ unit
           ident x -> var 19:13 : const int
           unary *
             cast int *const
-              number 0
+              number 0 : int

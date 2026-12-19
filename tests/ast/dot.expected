@@ -18,14 +18,14 @@ unit
         assign =
           dot x
             ident p -> var 11:18 : struct Point@4:8
-          number 1
+          number 1 : int
       expr
         assign =
           dot y
             index
               dot a
                 ident l -> var 12:17 : struct Line@5:8
-              number 0
+              number 0 : int
           dot y
             ident p -> var 11:18 : struct Point@4:8
       expr

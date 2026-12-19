@@ -19,7 +19,7 @@ unit
           ident c -> var 15:10 : char
           unary *
             cast char *const *
-              number 0
+              number 0 : int
       return
         binary +
           binary +
@@ -27,5 +27,5 @@ unit
               type int *const
             cast int
               cast const char *
-                number 0
+                number 0 : int
           ident c -> var 15:10 : char

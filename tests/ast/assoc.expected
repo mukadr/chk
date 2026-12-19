@@ -42,4 +42,4 @@ unit
             ident a -> var 6:9 : int
           ident b -> var 7:9 : int
       return
-        number 0
+        number 0 : int

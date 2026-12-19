@@ -7,12 +7,12 @@ unit
     param void
     block
       var int local
-        number 1
+        number 1 : int
       expr
         assign =
           ident local -> var 9:23 : int
-          number 2
+          number 2 : int
       return
         binary +
           ident local -> var 9:23 : int
-          number 1
+          number 1 : int

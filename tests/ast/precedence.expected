@@ -30,7 +30,7 @@ unit
             call
               ident f -> func 2:5 : int (int a)
               ident a -> var 6:9 : int
-          number 1
+          number 1 : int
       expr
         binary ==
           binary <

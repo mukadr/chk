@@ -1,11 +1,15 @@
+#include <ctype.h>
 #include <stdarg.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include "alloc.h"
 #include "ast.h"
+#include "chk.h"
 #include "sema.h"
+#include "target.h"
 #include "type.h"
+#include "u64.h"
 
 /*
  * The semantic phase walks the tree after parsing. The parser checks the
@@ -26,6 +30,7 @@ struct linked {
 };
 
 struct sema {
+    const struct target *target;    /* whose sizes decide some types */
     int file_scope;     /* 1 outside any function body */
     int loops;          /* the loops around the statement being checked */
     int switches;       /* the switches around it */
@@ -554,6 +559,71 @@ static struct type *name_type(struct node *decl)
     }
 }
 
+/* Is kind one of the unsigned integer types an integer constant may have? */
+static int is_unsigned_kind(enum type_kind kind)
+{
+    return kind == TY_UINT || kind == TY_ULONG || kind == TY_ULLONG;
+}
+
+/* How many l a type needs in a suffix to be on a constant's list: 0 for int, 1 for long, 2 for long long. */
+static int longs_of(enum type_kind kind)
+{
+    if (kind == TY_INT || kind == TY_UINT)
+        return 0;
+    return kind == TY_LONG || kind == TY_ULONG ? 1 : 2;
+}
+
+/*
+ * The type of the integer constant t (C99 6.4.4.1): the first type, in the
+ * order below, that its suffix allows and that holds its value. A suffix of
+ * l or ll skips the shorter types, and u the signed ones; without u, a
+ * decimal constant never becomes unsigned, but an octal or hexadecimal one
+ * may. So 2147483648 is a long where long has 64 bits, and a long long where
+ * it has 32. A value that no allowed type holds is an error. The scanner has
+ * checked the digits and the suffix.
+ */
+static struct type *integer_type(struct sema *s, struct token t)
+{
+    static const enum type_kind kinds[] = { TY_INT, TY_UINT, TY_LONG, TY_ULONG, TY_LLONG, TY_ULLONG };
+    const char *p = t.start, *end = t.start + t.len;
+    unsigned base = 10, digit;
+    int is_unsigned = 0, longs = 0, bits, size;
+    size_t i;
+    struct u64 value = u64_zero();
+
+    if (p[0] == '0' && (p[1] == 'x' || p[1] == 'X')) {
+        base = 16;
+        p += 2;
+    } else if (p[0] == '0') {
+        base = 8;
+    }
+    for (; p < end && isxdigit((unsigned char)*p); p++) {
+        digit = isdigit((unsigned char)*p) ? (unsigned)(*p - '0') : (unsigned)(tolower((unsigned char)*p) - 'a' + 10);
+        if (!u64_mul_add(&value, base, digit))
+            error_at(t, "integer constant '%.*s' is too large for any type", t.len, t.start);
+    }
+    for (; p < end; p++) {
+        if (*p == 'u' || *p == 'U')
+            is_unsigned = 1;
+        else
+            longs++;    /* l, L, or each letter of ll or LL */
+    }
+    bits = u64_bits(value);
+    for (i = 0; i < ARRAY_SIZE(kinds); i++) {
+        if (longs_of(kinds[i]) < longs)
+            continue;
+        if (is_unsigned && !is_unsigned_kind(kinds[i]))     /* u: the unsigned types only */
+            continue;
+        if (!is_unsigned && base == 10 && is_unsigned_kind(kinds[i]))   /* decimal: the signed ones only */
+            continue;
+        size = basic_size(s->target, kinds[i]) * 8;
+        if (is_unsigned_kind(kinds[i]) ? bits <= size : bits < size)   /* a signed type's top bit is its sign */
+            return type_basic(kinds[i]);
+    }
+    error_at(t, "integer constant '%.*s' is too large for any type it may have", t.len, t.start);
+    return NULL;
+}
+
 /*
  * An expression, and the expressions and types inside it. An initializer's
  * brace list is one too, with its designations, so that a designator's index,
@@ -569,6 +639,9 @@ static void check_expression(struct sema *s, struct node *n)
         n->etype = name_type(n->decl);
         break;
     case NODE_NUMBER:
+        if (n->tok.kind == TOK_NUMBER)
+            n->etype = integer_type(s, n->tok);
+        break;
     case NODE_CHAR:
     case NODE_STRING:
         break;
@@ -821,13 +894,14 @@ static void check_statement(struct sema *s, struct node *n)
     }
 }
 
-void check(struct node *unit)
+void check(struct node *unit, const struct target *target)
 {
     struct sema s;
     struct node *n;
     struct type *t;
     size_t i;
 
+    s.target = target;
     s.loops = 0;
     s.switches = 0;
     s.default_label = NULL;

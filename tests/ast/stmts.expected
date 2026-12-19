@@ -7,7 +7,7 @@ unit
     block
       var int x
       var int y
-        number 1
+        number 1 : int
       block
         var int z
         empty
@@ -17,12 +17,12 @@ unit
           call
             ident f -> func 2:5 : int (int a, int b)
             ident y -> var 7:9 : int
-            number 2
+            number 2 : int
       expr
         call
           ident f -> func 2:5 : int (int a, int b)
-          number 1
-          number 2
+          number 1 : int
+          number 2 : int
       empty
       return
         ident x -> var 6:9 : int
@@ -30,7 +30,7 @@ unit
     param void
     block
       while
-        number 1
+        number 1 : int
         block
           break
           continue

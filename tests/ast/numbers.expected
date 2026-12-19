@@ -6,30 +6,30 @@ unit
       expr
         assign =
           ident x -> var 4:9 : int
-          number 0x1F
+          number 0x1F : int
       expr
         assign =
           ident x -> var 4:9 : int
-          number 0XabC
+          number 0XabC : int
       expr
         assign =
           ident x -> var 4:9 : int
-          number 017
+          number 017 : int
       expr
         assign =
           ident x -> var 4:9 : int
-          number 0
+          number 0 : int
       expr
         assign =
           ident x -> var 4:9 : int
-          number 00
+          number 00 : int
       expr
         assign =
           ident x -> var 4:9 : int
-          number 1234
+          number 1234 : int
       return
         binary +
           binary +
-            number 0x10
-            number 010
-          number 10
+            number 0x10 : int
+            number 010 : int
+          number 10 : int

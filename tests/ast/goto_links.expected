@@ -8,7 +8,7 @@ unit
           binary >
             postfix --
               ident n -> param 2:11 : int
-            number 0
+            number 0 : int
           goto again -> label 5:1
       return
         ident n -> param 2:11 : int
@@ -20,7 +20,7 @@ unit
           binary >
             postfix --
               ident n -> param 11:11 : int
-            number 0
+            number 0 : int
           goto again -> label 13:1
       return
         ident n -> param 11:11 : int
@@ -28,4 +28,4 @@ unit
     param void
     block
       return
-        number 0
+        number 0 : int

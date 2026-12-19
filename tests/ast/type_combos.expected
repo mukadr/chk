@@ -22,6 +22,6 @@ unit
     param void
     block
       var unsigned long total
-        number 0
+        number 0 : int
       return
         ident total -> var 23:19 : unsigned long

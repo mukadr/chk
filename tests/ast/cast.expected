@@ -10,18 +10,18 @@ unit
           ident x -> var 6:9 : int
           cast int
             unary -
-              number 1
+              number 1 : int
       expr
         assign =
           ident x -> var 6:9 : int
           binary -
             ident x -> var 6:9 : int
-            number 1
+            number 1 : int
       expr
         assign =
           ident s -> var 7:11 : char *
           cast char *
-            number 0
+            number 0 : int
       expr
         assign =
           ident x -> var 6:9 : int
@@ -34,7 +34,7 @@ unit
           binary *
             cast long
               ident x -> var 6:9 : int
-            number 2
+            number 2 : int
       expr
         assign =
           ident x -> var 6:9 : int

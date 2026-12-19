@@ -21,4 +21,4 @@ unit
       return
         call
           ident square -> func 3:19 : int (int x)
-          number 2
+          number 2 : int

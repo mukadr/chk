@@ -24,10 +24,10 @@ unit
         binary ,
           assign =
             ident a -> var 7:9 : int
-            number 1
+            number 1 : int
           assign =
             ident b -> var 8:9 : int
-            number 2
+            number 2 : int
       expr
         call
           ident f -> func 2:5 : int (int a, int b)
@@ -51,10 +51,10 @@ unit
           binary ,
             assign =
               ident a -> var 7:9 : int
-              number 0
+              number 0 : int
             assign =
               ident b -> var 8:9 : int
-              number 10
+              number 10 : int
         expr
           binary <
             ident a -> var 7:9 : int
@@ -65,12 +65,12 @@ unit
               ident a -> var 7:9 : int
               binary +
                 ident a -> var 7:9 : int
-                number 1
+                number 1 : int
             assign =
               ident b -> var 8:9 : int
               binary -
                 ident b -> var 8:9 : int
-                number 1
+                number 1 : int
         empty
       return
         binary ,

@@ -4,15 +4,15 @@ unit
     param void
     block
       var int sum
-        number 0
+        number 0 : int
       for
         decl
           var int i
-            number 0
+            number 0 : int
         expr
           binary <
             ident i -> var 8:14 : int
-            number 3
+            number 3 : int
         expr
           postfix ++
             ident i -> var 8:14 : int
@@ -23,9 +23,9 @@ unit
       for
         decl
           var int i
-            number 0
+            number 0 : int
           var int j
-            number 10
+            number 10 : int
         expr
           binary <
             ident i -> var 10:14 : int
@@ -40,18 +40,18 @@ unit
       for
         decl
           var const unsigned long n
-            number 2
+            number 2 : int
         empty
         empty
         break
       for
         decl
           var int T
-            number 0
+            number 0 : int
         expr
           binary <
             ident T -> var 14:12 : int
-            number 3
+            number 3 : int
         expr
           postfix ++
             ident T -> var 14:12 : int
@@ -66,11 +66,11 @@ unit
       for
         decl
           var int k
-            number 0
+            number 0 : int
         expr
           binary <
             ident k -> var 17:14 : int
-            number 2
+            number 2 : int
         expr
           postfix ++
             ident k -> var 17:14 : int

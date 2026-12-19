@@ -30,5 +30,5 @@ unit
             ident argv -> param 12:26 : char **
             binary -
               ident argc -> param 12:14 : int
-              number 1
-          number 0
+              number 1 : int
+          number 0 : int

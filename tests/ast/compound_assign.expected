@@ -8,23 +8,23 @@ unit
       expr
         assign +=
           ident a -> var 4:9 : int
-          number 1
+          number 1 : int
       expr
         assign -=
           ident a -> var 4:9 : int
-          number 1
+          number 1 : int
       expr
         assign *=
           ident a -> var 4:9 : int
-          number 2
+          number 2 : int
       expr
         assign /=
           ident a -> var 4:9 : int
-          number 2
+          number 2 : int
       expr
         assign %=
           ident a -> var 4:9 : int
-          number 3
+          number 3 : int
       expr
         assign &=
           ident a -> var 4:9 : int
@@ -40,11 +40,11 @@ unit
       expr
         assign <<=
           ident a -> var 4:9 : int
-          number 1
+          number 1 : int
       expr
         assign >>=
           ident a -> var 4:9 : int
-          number 1
+          number 1 : int
       expr
         assign +=
           ident a -> var 4:9 : int

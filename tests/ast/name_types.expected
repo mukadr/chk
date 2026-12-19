@@ -7,7 +7,7 @@ unit
     field int y
   typedef unsigned long size
   var const int limit
-    number 10
+    number 10 : int
   var int table[4]
   var struct point@3:8 origin
   var unsigned long count
@@ -48,4 +48,4 @@ unit
       expr
         ident old -> func 12:5 : int ()
       return
-        number 0
+        number 0 : int

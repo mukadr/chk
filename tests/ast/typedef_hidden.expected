@@ -10,11 +10,11 @@ unit
       expr
         assign =
           ident T -> var 7:10 : long
-          number 1
+          number 1 : int
       expr
         assign =
           ident S -> var 8:7 : char *
-          number 0
+          number 0 : int
       expr
         binary *
           ident T -> var 7:10 : long

@@ -21,7 +21,7 @@ unit
         assign =
           ident q -> var 18:15 : struct S@16:12 *
           cast struct S@16:12 *
-            number 0
+            number 0 : int
       return
         binary +
           unary sizeof

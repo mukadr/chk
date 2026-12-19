@@ -28,16 +28,16 @@ unit
           ident d -> var 4:12 : double
           binary -
             number 2e3
-            number 1
+            number 1 : int
       expr
         assign =
           ident d -> var 4:12 : double
           binary +
             number 1e+1
-            number 1
+            number 1 : int
       expr
         assign =
           ident d -> var 4:12 : double
-          number 0x1e
+          number 0x1e : int
       return
-        number 0
+        number 0 : int

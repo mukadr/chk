@@ -48,7 +48,7 @@ unit
           ident a -> var 4:9 : int
           assign =
             ident x -> var 9:9 : int
-            number 1
+            number 1 : int
           ident c -> var 6:9 : int
       return
         cond

@@ -9,29 +9,29 @@ unit
         expr
           assign =
             ident n -> var 5:9 : int
-            number 1
+            number 1 : int
       if
         binary <
           ident i -> var 4:9 : int
-          number 2
+          number 2 : int
         expr
           assign =
             ident n -> var 5:9 : int
-            number 2
+            number 2 : int
         expr
           assign =
             ident n -> var 5:9 : int
-            number 3
+            number 3 : int
       while
         binary <
           ident i -> var 4:9 : int
-          number 10
+          number 10 : int
         expr
           assign =
             ident i -> var 4:9 : int
             binary +
               ident i -> var 4:9 : int
-              number 1
+              number 1 : int
       do
         block
           expr
@@ -39,35 +39,35 @@ unit
               ident i -> var 4:9 : int
               binary -
                 ident i -> var 4:9 : int
-                number 1
+                number 1 : int
         ident i -> var 4:9 : int
       for
         expr
           assign =
             ident i -> var 4:9 : int
-            number 0
+            number 0 : int
         expr
           binary <
             ident i -> var 4:9 : int
-            number 10
+            number 10 : int
         expr
           assign =
             ident i -> var 4:9 : int
             binary +
               ident i -> var 4:9 : int
-              number 1
+              number 1 : int
         block
           if
             binary ==
               ident i -> var 4:9 : int
-              number 5
+              number 5 : int
             break
           continue
       for
         expr
           assign =
             ident i -> var 4:9 : int
-            number 0
+            number 0 : int
         empty
         empty
         empty

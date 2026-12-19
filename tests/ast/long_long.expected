@@ -14,27 +14,27 @@ unit
       expr
         assign =
           ident e -> var 6:20 : unsigned long long
-          number 1ULL
+          number 1ULL : unsigned long long
       expr
         assign =
           ident a -> var 2:11 : long long
           binary +
-            number 1LL
-            number 2ll
+            number 1LL : long long
+            number 2ll : long long
       expr
         assign =
           ident e -> var 6:20 : unsigned long long
           binary +
             binary +
-              number 3uLL
-              number 4llu
-            number 5LLU
+              number 3uLL : unsigned long long
+              number 4llu : unsigned long long
+            number 5LLU : unsigned long long
       expr
         assign =
           ident e -> var 6:20 : unsigned long long
           binary +
-            number 0xffULL
-            number 017LL
+            number 0xffULL : unsigned long long
+            number 017LL : long long
       return
         cast int
           cast long long

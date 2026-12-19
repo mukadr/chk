@@ -25,7 +25,7 @@ unit
         assign =
           ident fp -> var 3:7 : int (*)(void)
           cast int (*)(void)
-            number 0
+            number 0 : int
       expr
         assign =
           ident x -> var 8:9 : int
