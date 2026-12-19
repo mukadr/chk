@@ -1594,6 +1594,7 @@ static struct node *parse_conditional_expression(struct parser *p)
     if (!accept(p, TOK_QUESTION))
         return n;
     cond = new_node(NODE_COND);
+    cond->tok = p->prev;        /* the '?', for the semantic phase's errors */
     cond->lhs = n;
     cond->rhs = parse_expression(p);
     expect(p, TOK_COLON);

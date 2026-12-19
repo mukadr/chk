@@ -9,28 +9,28 @@ unit
       var int e
       var int x
       expr
-        cond
+        cond : int
           ident a -> var 4:9 : int
           ident b -> var 5:9 : int
           ident c -> var 6:9 : int
       expr
-        cond
+        cond : int
           ident a -> var 4:9 : int
           ident b -> var 5:9 : int
-          cond
+          cond : int
             ident c -> var 6:9 : int
             ident d -> var 7:9 : int
             ident e -> var 8:9 : int
       expr
-        cond
+        cond : int
           ident a -> var 4:9 : int
-          cond
+          cond : int
             ident b -> var 5:9 : int
             ident c -> var 6:9 : int
             ident d -> var 7:9 : int
           ident e -> var 8:9 : int
       expr
-        cond
+        cond : int
           binary || : int
             ident a -> var 4:9 : int
             ident b -> var 5:9 : int
@@ -39,19 +39,19 @@ unit
       expr
         assign = : int
           ident x -> var 9:9 : int
-          cond
+          cond : int
             ident a -> var 4:9 : int
             ident b -> var 5:9 : int
             ident c -> var 6:9 : int
       expr
-        cond
+        cond : int
           ident a -> var 4:9 : int
           assign = : int
             ident x -> var 9:9 : int
             number 1 : int
           ident c -> var 6:9 : int
       return
-        cond
+        cond : int
           binary < : int
             ident a -> var 4:9 : int
             ident b -> var 5:9 : int

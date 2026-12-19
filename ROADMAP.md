@@ -898,7 +898,7 @@ lvalues, constant expressions, then the checks of assignments, arguments and `re
     pointer minus pointer `ptrdiff_t`
   - `< <= > >= == !=`, `&& ||`: `int`
   - `?:`: the converted operands' common type; with pointers it needs null pointer constants,
-    which wait for constant expressions, so until then only arithmetic and identical types
+    so it came with constant expressions (172g)
   - assignments: the left operand's type, unqualified; `,`: the right operand's
   - `++ --`: the operand's type, unqualified
   - calls: the return type, of a function or a pointer to one, and only of those
@@ -908,9 +908,8 @@ lvalues, constant expressions, then the checks of assignments, arguments and `re
     name that isn't a member is an error
   - `sizeof`, `_Alignof`, `offsetof`: `size_t`; a cast, a compound literal, `va_arg`: the type
     written; the `__builtin_va_*` calls: `void`
-- **What waits**: the operands' checks that need a value, `?:` (172g), and the type of a
-  bit-field member narrower than `int`, which promotes to `int` (C99 6.3.1.1) now that its width
-  is known.
+- **What waits**: the type of a bit-field member narrower than `int`, which promotes to `int`
+  (C99 6.3.1.1) now that its width is known.
 
 The steps, a group of operators each: 161a, `etype` and the dump, with names; 161b, the 64-bit
 helper and integer constants; 161c, character, floating and string constants; then unary
@@ -1133,7 +1132,11 @@ no more than its type's bits (one for `_Bool`), and zero only with no name; its 
 only an enumerator's shows in the dump. A null pointer constant (172f) is an integer constant
 expression of value 0, or one cast to `void *` itself: `==` and `!=` take it with any pointer, even
 one to a function, and no other integer. One whose value comes later, `sizeof (int) - 4`, is taken
-as 0, so no valid program is rejected.
+as 0, so no valid program is rejected. `?:` (172g) has the converted operands' common type:
+numbers', a struct's, `void`; with a pointer, a null pointer constant takes the pointer's type, two
+compatible pointers make one to their composite type, `int (*)[3]` from `int (*)[]` and it, and a
+`void *` with an object pointer makes a `void *`, each pointing to a type with both sides'
+qualifiers. In a constant expression, its value is the operand it takes, converted to its type.
 `check()` runs after `parse()`, so `--dump-ast` and plain `chk` report its errors alike.
 
 A pass over the tree after parsing, with a symbol table (the parser's name table, grown up), a tag

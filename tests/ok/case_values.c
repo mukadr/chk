@@ -34,7 +34,7 @@ int g(int i, long l, unsigned char uc)
     case RED + 5:               /* 5: an enumerator is a constant */
     case sizeof (int):          /* and so is sizeof, whose value comes with the layout of types */
     case (int) 3.5:             /* and a floating constant cast to an integer */
-    case 1 ? 8 : 9:             /* ?: waits for its type */
+    case 1 ? 8 : 9:             /* 8 */
         break;
     }
     return 0;

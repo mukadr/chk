@@ -449,7 +449,7 @@ static int keeps_keyword(const struct node *n)
 {
     return n->kind == NODE_BREAK || n->kind == NODE_CONTINUE || n->kind == NODE_CASE || n->kind == NODE_DEFAULT ||
         n->kind == NODE_CALL || n->kind == NODE_INDEX || n->kind == NODE_CAST || n->kind == NODE_COMPOUND ||
-        n->kind == NODE_VA_ARG || n->kind == NODE_OFFSETOF;
+        n->kind == NODE_VA_ARG || n->kind == NODE_OFFSETOF || n->kind == NODE_COND;
 }
 
 /*

@@ -1,0 +1,85 @@
+unit
+  struct S
+    field int x
+  var struct S@2:8 s
+  var struct S@2:8 t
+  var int i
+  var int *p
+  var int a3[3]
+  var const int *cp
+  var volatile int *vp
+  var void *v
+  var double d
+  var int (*fp)(void)
+  var int (*unknown)[]
+  var int (*three)[3]
+  func void g
+    param void
+  func void f
+    param void
+    block
+      expr
+        cond : double
+          number 1 : int
+          ident i -> var 3:5 : int
+          ident d -> var 7:8 : double
+      expr
+        cond : int
+          number 1 : int
+          cast char : char
+            number 1 : int
+          cast char : char
+            number 2 : int
+      expr
+        cond : struct S@2:8
+          ident p -> var 3:9 : int *
+          ident s -> var 2:21 : struct S@2:8
+          ident t -> var 2:24 : struct S@2:8
+      expr
+        cond : void
+          number 1 : int
+          call : void
+            ident g -> func 11:6 : void (void)
+          call : void
+            ident g -> func 11:6 : void (void)
+      expr
+        cond : int *
+          number 1 : int
+          ident p -> var 3:9 : int *
+          number 0 : int
+      expr
+        cond : int *
+          number 1 : int
+          number 0 : int
+          ident p -> var 3:9 : int *
+      expr
+        cond : int (*)(void)
+          number 1 : int
+          ident fp -> var 8:7 : int (*)(void)
+          number 0 : int
+      expr
+        cond : const int *
+          number 1 : int
+          ident cp -> var 4:12 : const int *
+          cast void * : void *
+            number 0 : int
+      expr
+        cond : const volatile int *
+          number 1 : int
+          ident cp -> var 4:12 : const int *
+          ident vp -> var 5:15 : volatile int *
+      expr
+        cond : int *
+          number 1 : int
+          ident p -> var 3:9 : int *
+          ident a3 -> var 3:12 : int [3]
+      expr
+        cond : const void *
+          number 1 : int
+          ident cp -> var 4:12 : const int *
+          ident v -> var 6:7 : void *
+      expr
+        cond : int (*)[3]
+          number 1 : int
+          ident unknown -> var 9:7 : int (*)[]
+          ident three -> var 10:7 : int (*)[3]

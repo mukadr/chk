@@ -799,6 +799,66 @@ static struct type *comparison_type(struct sema *s, struct node *n, struct type 
 }
 
 /*
+ * The composite type of the compatible types a and b (C99 6.2.7p3): what both
+ * say, so an array of 3 from an array of unknown size and one of 3, and a
+ * prototype from it and a function declared with (). Only the outermost array
+ * or function is merged: a composite deeper inside is taken from a.
+ */
+static struct type *composite(struct type *a, struct type *b)
+{
+    if (a->kind == TY_PTR)
+        return qualified(pointer_to(composite(a->base, b->base)), a->quals);
+    if (a->kind == TY_ARRAY && a->size == NULL)
+        return b;
+    if (a->kind == TY_FUNC && a->params == NULL)
+        return b;
+    return a;
+}
+
+/*
+ * The type of the conditional expression n, c ? a : b (C99 6.5.15): c is a
+ * scalar, and of a and b, converted, two numbers have their common type, two
+ * compatible structs or unions their type, and two voids void. A pointer and
+ * a null pointer constant have the pointer's type; two pointers to compatible
+ * types a pointer to their composite, and a pointer to an object and a void *
+ * a void *, each with what the two point to qualified by both qualifiers.
+ */
+static struct type *conditional_type(struct sema *s, struct node *n)
+{
+    struct type *c = n->lhs->etype, *a = n->rhs->etype, *b = n->els->etype, *target;
+    int quals;
+
+    if (c != NULL && !is_scalar(converted(c)))
+        error_at(n->tok, "the first operand of '?:' must be a scalar: a number or a pointer");
+    if (a == NULL || b == NULL)
+        return NULL;
+    a = converted(a);
+    b = converted(b);
+    if (is_arithmetic(a) && is_arithmetic(b))
+        return arithmetic_type(s, a, b);
+    if ((a->kind == TY_STRUCT || a->kind == TY_UNION) && compatible(a, b))
+        return a;
+    if (a->kind == TY_VOID && b->kind == TY_VOID)
+        return a;
+    if (a->kind == TY_PTR && is_null_pointer_constant(s, n->els))
+        return a;
+    if (b->kind == TY_PTR && is_null_pointer_constant(s, n->rhs))
+        return b;
+    if (a->kind == TY_PTR && b->kind == TY_PTR) {
+        quals = a->base->quals | b->base->quals;
+        if (same_target(a, b))
+            target = composite(unqualified(a->base), unqualified(b->base));
+        else if (is_void_pointer_pair(a, b))
+            target = type_basic(TY_VOID);
+        else
+            error_at(n->tok, "'?:' has pointers to different types");
+        return pointer_to(qualified(target, quals));
+    }
+    error_at(n->tok, "the second and third operands of '?:' have types that don't go together");
+    return NULL;
+}
+
+/*
  * The type of the binary operator n (C99 6.5.5 to 6.5.7, 6.5.10 to 6.5.12),
  * and an error if an operand has a type it can't take: * and / take
  * arithmetic operands, %, &, ^ and | integers, and all of them give their
@@ -2003,14 +2063,19 @@ static enum constness evaluate(struct sema *s, const struct node *n, struct u64 
             break;
         }
         return CONSTANT;
-    case NODE_COND:     /* not typed yet: a constant, if what it takes is, whose value waits for its type */
+    case NODE_COND:     /* the operand it takes, converted to its type */
+        if (n->etype == NULL || !is_integer(n->etype))
+            return NOT_CONSTANT;
         ca = evaluate_truth(s, n->lhs, &truth);
         if (ca == NOT_CONSTANT)
             return NOT_CONSTANT;
         if (ca == CONSTANT) {
             if (evaluate_unevaluated(s, truth ? n->els : n->rhs) == NOT_CONSTANT)
                 return NOT_CONSTANT;
-            return evaluate(s, truth ? n->rhs : n->els, &a) == NOT_CONSTANT ? NOT_CONSTANT : CONSTANT_LATER;
+            cb = evaluate(s, truth ? n->rhs : n->els, &a);
+            if (cb == CONSTANT)
+                *v = converted_value(s, a, n->etype);
+            return cb;
         }
         if (evaluate(s, n->rhs, &a) == NOT_CONSTANT || evaluate(s, n->els, &b) == NOT_CONSTANT)
             return NOT_CONSTANT;
@@ -2123,10 +2188,9 @@ static void check_expression(struct sema *s, struct node *n)
     default:
         /* cond */
         check_expression(s, n->lhs);
-        if (n->rhs != NULL)
-            check_expression(s, n->rhs);
-        if (n->els != NULL)
-            check_expression(s, n->els);
+        check_expression(s, n->rhs);
+        check_expression(s, n->els);
+        n->etype = conditional_type(s, n);
         break;
     }
 }

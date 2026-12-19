@@ -30,7 +30,7 @@ unit
                 number 2 : int
                 number 3 : int
             case
-              cond
+              cond : int
                 number 1 : int
                 number 8 : int
                 number 9 : int
