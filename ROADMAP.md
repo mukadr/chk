@@ -619,7 +619,8 @@ Not done yet, each a step when we want it:
 
 ## Planned
 
-The semantic phase comes next. Newer standards wait.
+The semantic phase comes next. Newer standards wait, and so do the Safe C checks, which come after
+the semantic phase.
 
 ### Newer standards
 
@@ -719,3 +720,35 @@ Nothing is evaluated today; every one of these is kept as written.
 - a `return` value against the function's type, and a condition (`if`, `while`, `for`, `?:`) of
   scalar type
 - assignments and initializers between types that don't convert
+
+### Safe C checks (later)
+
+Not planned yet: an idea for after the semantic phase. Safe C (https://safe-c-project.github.io/)
+is a checked subset of C with annotations: owned pointers that are moved and must be freed,
+borrows that can't outlive what they borrow, nullable pointers that must be checked, locals set
+before they are read, bounds carried by pointer types, and `__unsafe` blocks that lift the rules.
+It is a fork of Clang, and it also checks some things at run time: chk generates no code, so it can
+only take on the compile-time checks. A bounds check is then either proven or rejected.
+
+By difficulty:
+
+1. Over the tree, with types only: parsing the annotations (`_Owned`, `_Nullable`,
+   `__counted_by(n)`, ...) as qualifiers, like `restrict`; `__unsafe` blocks; banned library
+   functions (`strcpy`, `gets`, ...); limited casts; no pointers in untagged unions; a constant
+   index outside an array.
+2. Flow checks, one dataflow pass each over a control-flow graph: a local read before it is set,
+   a nullable pointer used before it is checked (`if (p)` refines the state), and ownership of
+   locals (moved, freed, still owned at the end, freed twice, used after it was freed).
+3. Borrows and lifetimes, ownership through struct members (`_Take`), proving bounds such as
+   `i < n`, and checking that every file declares a shared function with the same annotations.
+
+The representation, decided when we get there:
+
+- No SSA to start with. Each check in tier 2 tracks a few states per variable (for example set,
+  not set, maybe) and merges them where paths join, until nothing changes. That needs only a
+  control-flow graph. Clang does its own such checks on a graph whose blocks hold the tree's
+  statements, and chk can do the same with its AST nodes.
+- Borrows (tier 3) are easier on a lowered form, like Rust's MIR: simple statements, explicit
+  temporaries, and places such as `x`, `x.f` and `*p`. That form is still a control-flow graph,
+  not SSA.
+- SSA pays off only for proving bounds, which needs value ranges. It comes last, if at all.
