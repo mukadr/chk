@@ -829,7 +829,11 @@ which the dump shows in the type, `struct S@4:8` (153a, see "Tag design"). A bod
 type name or a parameter is the `def` of the node whose type it is, which the walk reaches (153b).
 A tag used as another kind, `struct T; union T *u;`, is an error, and so is a tag with two bodies in
 one scope (153c): every node that declares a tag again in a scope is linked to the first, so the
-pass keeps the bodies it has seen, and a body whose tag already has one is the second.
+pass keeps the bodies it has seen, and a body whose tag already has one is the second. An object
+or a member of a struct, union or enum type that is incomplete where it is declared is an error,
+as is `enum E` before E's enumerators (153d). A tag is complete from the `}` of its body on, which
+the pass, walking in order, records as it passes; an object at file scope with no initializer is a
+tentative definition, so its type is looked at again when the file ends (C99 6.9.2).
 `check()` runs after `parse()`, so `--dump-ast` and plain `chk` report its errors alike.
 
 A pass over the tree after parsing, with a symbol table (the parser's name table, grown up), a tag
@@ -842,7 +846,9 @@ today.
 
 - two declarations of one name with linkage, which may be in one scope (step 150), must have types
   that agree: `int x; long x;` and `int f(void); int f(int);` are errors
-- tags ("Tag design"): incomplete types (153d)
+- incomplete types where 153d doesn't look yet: an array of an incomplete element outside an
+  object or a member, as in a parameter, `void f(struct S a[]);`, a cast or a typedef; and a
+  function definition's parameters and return type (C99 6.7.5.3, 6.9.1)
 - a duplicate member in a struct or union, where the members of an anonymous struct or union
   (C11, step 138) count as the outer one's: `struct { int a; union { int a; }; }` has two `a`s
 

@@ -28,6 +28,10 @@ struct sema {
     size_t ngotos;
     struct node **bodies;           /* the bodies of tagged structs, unions and enums so far, in the file */
     size_t nbodies;
+    struct node **complete;         /* the tags whose bodies have ended so far: see is_complete */
+    size_t ncomplete;
+    struct node **tentative;        /* objects at file scope whose type is incomplete so far */
+    size_t ntentative;
 };
 
 /* Report an error at token t and stop. */
@@ -112,11 +116,71 @@ static void check_tag_kind(struct token t, enum node_kind kind, const struct nod
     }
 }
 
+/* The node a tag node stands for: the first node of its tag in its scope. See parser.c, declare_tag. */
+static struct node *tag_of(struct node *n)
+{
+    return n->decl != NULL ? n->decl : n;
+}
+
+/* Has a body of tag, the first node of a tag in its scope, ended where the walk is? See is_complete. */
+static int is_complete_tag(const struct sema *s, const struct node *tag)
+{
+    size_t i;
+
+    for (i = 0; i < s->ncomplete; i++) {
+        if (s->complete[i] == tag)
+            return 1;
+    }
+    return 0;
+}
+
+/*
+ * Is t complete at the point the walk has reached? Only a struct, union or
+ * enum can be incomplete here: it is complete once a body of its tag has
+ * ended, at the '}' (C99 6.7.2.1, 6.7.2.2), so inside its own body it is not
+ * yet. An untagged one is its own body's, so it is complete wherever it is
+ * named, after its '}'.
+ */
+static int is_complete(const struct sema *s, const struct type *t)
+{
+    return !is_tagged(t) || is_complete_tag(s, t->decl);
+}
+
+/*
+ * An object or a member needs a complete type, for its size, and so does an
+ * array's element (C99 6.7, 6.7.2.1, 6.7.5.2). n is a var or a field. An
+ * extern declaration needs none, as it defines nothing; nor does an object at
+ * file scope with no initializer, a tentative definition, if a body comes
+ * later in the file (C99 6.9.2): check() looks at those at the end.
+ */
+static void check_complete(struct sema *s, struct node *n)
+{
+    struct type *t;
+
+    for (t = n->type; t->kind == TY_ARRAY; t = t->base)
+        ;
+    if (is_complete(s, t))
+        return;
+    if (t != n->type) {
+        error_at(n->tok, "'%.*s' is an array of incomplete type '%s %.*s'", n->tok.len, n->tok.start,
+            tag_kind_name(tag_node_kind(t->kind)), t->tag.len, t->tag.start);
+    }
+    if (n->kind == NODE_VAR && n->storage.kind == TOK_EXTERN && n->lhs == NULL)
+        return;
+    if (n->kind == NODE_VAR && s->file_scope && n->lhs == NULL) {
+        s->tentative = add_node(s->tentative, &s->ntentative, n);
+        return;
+    }
+    error_at(n->tok, "'%.*s' has incomplete type '%s %.*s'", n->tok.len, n->tok.start,
+        tag_kind_name(tag_node_kind(t->kind)), t->tag.len, t->tag.start);
+}
+
 /*
  * A struct, union or enum node: the kind of its tag, and, for a body, whether
  * the tag has one already. Every node that declares a tag again in one scope
  * is linked to the first (see parser.c, declare_tag), so a body whose tag's
  * first node is that of an earlier body defines the tag twice (C99 6.7.2.3).
+ * enum E; alone, before E's body, is a use of an incomplete enum.
  */
 static void check_tag_node(struct sema *s, struct node *n)
 {
@@ -124,11 +188,13 @@ static void check_tag_node(struct sema *s, struct node *n)
     size_t i;
 
     check_tag_kind(n->tok, n->kind, n->decl);
+    if (n->kind == NODE_ENUM && n->lhs == NULL && !is_complete_tag(s, tag_of(n)))
+        error_at(n->tok, "'enum %.*s' is used before its enumerators", n->tok.len, n->tok.start);
     if (n->lhs == NULL || n->tok.len == 0)  /* struct S;, or an untagged body: no other can be its tag's */
         return;
-    tag = n->decl != NULL ? n->decl : n;
+    tag = tag_of(n);
     for (i = 0; i < s->nbodies; i++) {
-        if ((s->bodies[i]->decl != NULL ? s->bodies[i]->decl : s->bodies[i]) == tag) {
+        if (tag_of(s->bodies[i]) == tag) {
             error_at(n->tok, "'%s %.*s' is defined twice in one scope: the first body is on line %d",
                 tag_kind_name(n->kind), n->tok.len, n->tok.start, s->bodies[i]->tok.line);
         }
@@ -156,6 +222,9 @@ static void check_type(struct sema *s, struct type *t)
     for (; t != NULL; t = t->base) {
         if (is_tagged(t))
             check_tag_kind(t->tag, tag_node_kind(t->kind), t->decl);
+        /* C99 6.7.2.3: enum E only after E's enumerators, as C has no incomplete enum */
+        if (t->kind == TY_ENUM && !is_complete(s, t))
+            error_at(t->tag, "'enum %.*s' is used before its enumerators", t->tag.len, t->tag.start);
         if (t->kind == TY_ARRAY && t->size != NULL)
             check_expression(s, t->size);
         if (t->kind == TY_FUNC) {
@@ -240,6 +309,7 @@ static void check_declaration(struct sema *s, struct node *n)
     case NODE_VAR:
         check_redeclaration(s, n);
         check_type(s, n->type);
+        check_complete(s, n);
         if (n->lhs != NULL)
             check_expression(s, n->lhs);
         break;
@@ -258,9 +328,12 @@ static void check_declaration(struct sema *s, struct node *n)
         check_tag_node(s, n);
         for (item = n->lhs; item != NULL; item = item->next)
             check_declaration(s, item);
+        if (n->lhs != NULL)     /* complete from its '}' on */
+            s->complete = add_node(s->complete, &s->ncomplete, tag_of(n));
         break;
     case NODE_FIELD:
         check_type(s, n->type);
+        check_complete(s, n);
         if (n->lhs != NULL)
             check_expression(s, n->lhs);
         break;
@@ -271,6 +344,8 @@ static void check_declaration(struct sema *s, struct node *n)
             if (item->lhs != NULL)
                 check_expression(s, item->lhs);
         }
+        if (n->lhs != NULL)
+            s->complete = add_node(s->complete, &s->ncomplete, tag_of(n));
         break;
     default:
         break;
@@ -439,6 +514,8 @@ void check(struct node *unit)
 {
     struct sema s;
     struct node *n;
+    struct type *t;
+    size_t i;
 
     s.loops = 0;
     s.switches = 0;
@@ -447,6 +524,10 @@ void check(struct node *unit)
     s.gotos = NULL;
     s.bodies = NULL;
     s.nbodies = 0;
+    s.complete = NULL;
+    s.ncomplete = 0;
+    s.tentative = NULL;
+    s.ntentative = 0;
     for (n = unit->lhs; n != NULL; n = n->next) {
         s.file_scope = 1;
         check_declaration(&s, n);
@@ -458,7 +539,18 @@ void check(struct node *unit)
             link_gotos(&s);
         }
     }
+    /* C99 6.9.2: a tentative definition takes its type as the file leaves it */
+    for (i = 0; i < s.ntentative; i++) {
+        t = s.tentative[i]->type;
+        if (!is_complete(&s, t)) {
+            error_at(s.tentative[i]->tok, "'%.*s' has incomplete type '%s %.*s', which no body in the file completes",
+                s.tentative[i]->tok.len, s.tentative[i]->tok.start, tag_kind_name(tag_node_kind(t->kind)), t->tag.len,
+                t->tag.start);
+        }
+    }
     free(s.labels);
     free(s.gotos);
     free(s.bodies);
+    free(s.complete);
+    free(s.tentative);
 }
