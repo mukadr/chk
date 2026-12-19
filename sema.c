@@ -32,6 +32,8 @@ struct sema {
     size_t ncomplete;
     struct node **tentative;        /* objects at file scope whose type is incomplete so far */
     size_t ntentative;
+    struct node **members;          /* the named members of the struct being checked: see check_members */
+    size_t nmembers;
 };
 
 /* Report an error at token t and stop. */
@@ -173,6 +175,46 @@ static void check_complete(struct sema *s, struct node *n)
     }
     error_at(n->tok, "'%.*s' has incomplete type '%s %.*s'", n->tok.len, n->tok.start,
         tag_kind_name(tag_node_kind(t->kind)), t->tag.len, t->tag.start);
+}
+
+/*
+ * Add the named members of body, a struct or union's list, to s->members, and
+ * report a name that is there already: outer is the struct or union whose
+ * members they are. A member with no name is an unnamed bit-field, int : 3;,
+ * which adds none, or an anonymous struct or union, whose members are outer's
+ * (C11 6.7.2.1), however deep. A struct defined among the members, as in
+ * struct T { int a; } t;, has members of its own: it is no field, and is
+ * skipped.
+ */
+static void add_members(struct sema *s, struct node *outer, struct node *body)
+{
+    struct node *field;
+    size_t i;
+
+    for (field = body; field != NULL; field = field->next) {
+        if (field->kind != NODE_FIELD)
+            continue;
+        if (field->tok.len == 0) {
+            if (field->lhs == NULL)     /* not a bit-field: the parser allows only an anonymous struct or union */
+                add_members(s, outer, field->type->decl->lhs);
+            continue;
+        }
+        for (i = 0; i < s->nmembers; i++) {
+            if (s->members[i]->tok.len == field->tok.len &&
+                memcmp(s->members[i]->tok.start, field->tok.start, field->tok.len) == 0) {
+                error_at(field->tok, "member '%.*s' is declared twice in one %s: the first is on line %d",
+                    field->tok.len, field->tok.start, tag_kind_name(outer->kind), s->members[i]->tok.line);
+            }
+        }
+        s->members = add_node(s->members, &s->nmembers, field);
+    }
+}
+
+/* C99 6.7.2.1: the members of a struct or union n have names of their own. */
+static void check_members(struct sema *s, struct node *n)
+{
+    s->nmembers = 0;
+    add_members(s, n, n->lhs);
 }
 
 /*
@@ -326,6 +368,7 @@ static void check_declaration(struct sema *s, struct node *n)
     case NODE_STRUCT:
     case NODE_UNION:
         check_tag_node(s, n);
+        check_members(s, n);
         for (item = n->lhs; item != NULL; item = item->next)
             check_declaration(s, item);
         if (n->lhs != NULL)     /* complete from its '}' on */
@@ -528,6 +571,7 @@ void check(struct node *unit)
     s.ncomplete = 0;
     s.tentative = NULL;
     s.ntentative = 0;
+    s.members = NULL;
     for (n = unit->lhs; n != NULL; n = n->next) {
         s.file_scope = 1;
         check_declaration(&s, n);
@@ -553,4 +597,5 @@ void check(struct node *unit)
     free(s.bodies);
     free(s.complete);
     free(s.tentative);
+    free(s.members);
 }

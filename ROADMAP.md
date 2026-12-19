@@ -833,7 +833,9 @@ pass keeps the bodies it has seen, and a body whose tag already has one is the s
 or a member of a struct, union or enum type that is incomplete where it is declared is an error,
 as is `enum E` before E's enumerators (153d). A tag is complete from the `}` of its body on, which
 the pass, walking in order, records as it passes; an object at file scope with no initializer is a
-tentative definition, so its type is looked at again when the file ends (C99 6.9.2).
+tentative definition, so its type is looked at again when the file ends (C99 6.9.2). A member
+declared twice in one struct or union is an error (154), where an anonymous struct or union's
+members count as the outer one's, however deep.
 `check()` runs after `parse()`, so `--dump-ast` and plain `chk` report its errors alike.
 
 A pass over the tree after parsing, with a symbol table (the parser's name table, grown up), a tag
@@ -849,8 +851,6 @@ today.
 - incomplete types where 153d doesn't look yet: an array of an incomplete element outside an
   object or a member, as in a parameter, `void f(struct S a[]);`, a cast or a typedef; and a
   function definition's parameters and return type (C99 6.7.5.3, 6.9.1)
-- a duplicate member in a struct or union, where the members of an anonymous struct or union
-  (C11, step 138) count as the outer one's: `struct { int a; union { int a; }; }` has two `a`s
 
 **Statements in context** ("Statement label design")
 
