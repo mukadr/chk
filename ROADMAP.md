@@ -754,6 +754,9 @@ Steps, in order:
    `__attribute__((fallthrough));`, and stands where only a statement may go too. No other
    statement takes them: GCC takes none in a block, and after a case label only some, as the
    attribute decides.
+   Attributes after `struct`, `union` or `enum` (237) are the type's, which its node keeps in
+   `attrs`, when it has a body or declares the tag alone; where it is only named, GCC ignores
+   them, and so does chk.
 6. **`asm`**, in every form. `asm`, `__asm` and `__asm__` are a keyword in GNU C only, as in
    GCC; in C, `asm` is a name. An asm statement (218a) has a template, a string, and in
    extended asm its outputs, inputs and what else it changes, after a `:` each: an `asm` node,

@@ -1187,11 +1187,11 @@ static struct node *parse_enum_body(struct parser *p)
 
 /*
  * struct-specifier:
- *     ('struct' | 'union') identifier? '{' struct-declaration+ '}'
- *     ('struct' | 'union') identifier
+ *     ('struct' | 'union') attribute-specifier* identifier? '{' struct-declaration+ '}'
+ *     ('struct' | 'union') attribute-specifier* identifier
  * enum-specifier:
- *     'enum' identifier? '{' enumerator (',' enumerator)* ','? '}'
- *     'enum' identifier
+ *     'enum' attribute-specifier* identifier? '{' enumerator (',' enumerator)* ','? '}'
+ *     'enum' attribute-specifier* identifier
  *
  * The three are read alike: only the body and the kind of type and node
  * differ. Without a tag, the tag's token has length 0, like an unnamed
@@ -1205,14 +1205,17 @@ static struct node *parse_enum_body(struct parser *p)
  *   declares it before its members, which may point to S itself.
  * - any other struct S means the S in scope, however far out, or if there is
  *   none, declares S in the current scope, with a node of its own in no list.
- * An untagged type is linked to its body.
+ * An untagged type is linked to its body. In GNU C, attributes may follow the
+ * keyword, as in struct __attribute__((packed)) S { ... }: the type's, which
+ * its node keeps in attrs. Where no node is made, a type only named, GCC
+ * ignores them, and so does chk.
  */
 static struct type *parse_tag_specifier(struct parser *p, struct node **def)
 {
     enum type_kind kind;
     struct token tag;
     struct type *type;
-    struct node *n;
+    struct node *n, *attrs = NULL;
     struct symbol *sym;
 
     if (p->tok.kind == TOK_ENUM)
@@ -1222,6 +1225,8 @@ static struct type *parse_tag_specifier(struct parser *p, struct node **def)
     else
         kind = TY_STRUCT;
     advance(p);             /* the keyword: see is_tag_start() */
+    if (p->tok.kind == TOK_ATTRIBUTE)   /* a keyword in GNU C only */
+        attrs = parse_attributes(p);
     tag = p->tok;
     if (!accept(p, TOK_IDENT))
         tag.len = 0;
@@ -1237,6 +1242,7 @@ static struct type *parse_tag_specifier(struct parser *p, struct node **def)
         return type;
     }
     n = new_tag_node(type);
+    n->attrs = attrs;
     if (tag.len > 0)
         declare_tag(p, n, type);
     else

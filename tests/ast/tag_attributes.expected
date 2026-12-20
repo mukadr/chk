@@ -1,0 +1,20 @@
+unit
+  struct S
+    attribute packed
+    field char c
+    field int i
+  union U
+    attribute aligned
+      number 8
+    field int i
+  enum E
+    attribute packed
+    enumerator A = 0
+    enumerator B = 1
+  struct
+    attribute packed
+    field char c
+  var struct (anonymous)@9:32 anon
+  struct T
+    attribute packed
+  var struct S@3:32 *p
