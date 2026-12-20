@@ -11,6 +11,7 @@ struct options {
     const char **include_dirs;      /* the directories of -I options, in order, then a NULL */
     const char **macros;            /* the -D and -U options, in order, each without its '-', then a NULL:
                                        "Dname", "Dname=value" or "Uname" */
+    const char **forced;            /* the files of -include options, in order, then a NULL */
     const struct target *target;    /* the machine the program is for */
 };
 

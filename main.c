@@ -37,7 +37,7 @@ static void print_tokens(const char *path, const char *src, const struct options
 static int usage(void)
 {
     fprintf(stderr, "usage: chk [--dump-ast | -E] [--parse-only] [--target=NAME] [-I dir]... [-D name[=value]]...\n"
-        "           [-U name]... <file>\n");
+        "           [-U name]... [-include file]... <file>\n");
     return 1;
 }
 
@@ -47,7 +47,8 @@ static int usage(void)
  * the machine the program is for, from those in target.c; without it, chk
  * takes the machine it was built on. -D name, -D name=value and -U name define
  * and undefine macros as GCC's do, in order, after the predefined ones; each
- * may be written with no space, -Dname. --parse-only stops after the parser: the
+ * may be written with no space, -Dname. -include file reads the file first, as
+ * if it were #include'd at the top. --parse-only stops after the parser: the
  * semantic phase doesn't run, and --dump-ast prints the tree with no types. -E
  * stops before the parser, so the two don't go together.
  */
@@ -56,11 +57,13 @@ int main(int argc, char **argv)
     const char *path = NULL;
     const char **include_dirs;
     const char **macros;
+    const char **forced;
     char *macro;
     const char *target_name = NULL;
     struct options options;
     int ndirs = 0;
     int nmacros = 0;
+    int nforced = 0;
     int dump = 0;
     int tokens = 0;
     int parse_only = 0;
@@ -70,7 +73,8 @@ int main(int argc, char **argv)
 
     include_dirs = malloc(argc * sizeof(*include_dirs));     /* more than enough */
     macros = malloc(argc * sizeof(*macros));
-    if (include_dirs == NULL || macros == NULL) {
+    forced = malloc(argc * sizeof(*forced));
+    if (include_dirs == NULL || macros == NULL || forced == NULL) {
         fprintf(stderr, "chk: out of memory\n");
         return 1;
     }
@@ -92,6 +96,8 @@ int main(int argc, char **argv)
             macros[nmacros++] = macro;
         } else if ((strncmp(argv[i], "-D", 2) == 0 || strncmp(argv[i], "-U", 2) == 0) && argv[i][2] != '\0')
             macros[nmacros++] = argv[i] + 1;
+        else if (strcmp(argv[i], "-include") == 0 && i + 1 < argc)
+            forced[nforced++] = argv[++i];
         else if (strncmp(argv[i], "--target=", 9) == 0 && target_name == NULL)
             target_name = argv[i] + 9;
         else if (argv[i][0] != '-' && path == NULL)
@@ -103,8 +109,10 @@ int main(int argc, char **argv)
         return usage();
     include_dirs[ndirs] = NULL;
     macros[nmacros] = NULL;
+    forced[nforced] = NULL;
     options.include_dirs = include_dirs;
     options.macros = macros;
+    options.forced = forced;
     if (target_name != NULL) {
         options.target = find_target(target_name);
         if (options.target == NULL) {
@@ -129,6 +137,7 @@ int main(int argc, char **argv)
         free(src);
         free(include_dirs);
         free(macros);
+        free(forced);
         return 0;
     }
     unit = parse(path, src, &options);
@@ -139,6 +148,7 @@ int main(int argc, char **argv)
     free(src);
     free(include_dirs);
     free(macros);
+    free(forced);
 
     return 0;
 }

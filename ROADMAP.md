@@ -681,8 +681,9 @@ Steps, in order:
 1. **Measuring:** `--parse-only` (step 191); `tests/linux.py` (192).
 2. **The driver:** the options in one struct (step 193); `-D` and `-U` (194), in order after the
    predefined macros, by the rules of `#define` and `#undef`, so a different redefinition is an
-   error where GCC warns; `-include`, `-isystem`, `-nostdinc`, `-std=`, `-funsigned-char`,
-   `-fshort-wchar`, `-fms-extensions`.
+   error where GCC warns; `-include` (195), each file read in order before the file, looked for
+   from the working directory, then the `-I` ones; `-isystem`, `-nostdinc`, `-std=`,
+   `-funsigned-char`, `-fshort-wchar`, `-fms-extensions`.
 3. **C11:** `_Static_assert` (as a declaration, a member and a statement), `_Alignof` and
    `_Alignas`, `_Noreturn`, `_Thread_local`, `_Generic`.
 4. **GNU spellings and types:** `__inline__`, `__volatile__`, `__const__`, `__signed__`,

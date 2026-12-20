@@ -12,6 +12,7 @@
 static void predefine(struct pp *pp, const char *definition, int is_standard);
 static void command_line_macro(struct pp *pp, const char *option);
 static void undef(struct pp *pp, struct token directive);
+static void force_include(struct pp *pp, const char *name);
 static void predefine_date_time(struct pp *pp);
 static void predefine_target(struct pp *pp, const struct target *target);
 
@@ -22,6 +23,7 @@ static void predefine_target(struct pp *pp, const struct target *target);
  * freestanding one for a kernel. So are __DATE__ and __TIME__, fixed for the
  * run, and the macros that describe the target. __LINE__ and __FILE__ are not
  * in the table: see builtin_value. The -D and -U options come last, in order.
+ * Then the files of -include options are read, in order, before src.
  */
 void pp_init(struct pp *pp, const char *filename, const char *src, const struct options *options)
 {
@@ -48,6 +50,10 @@ void pp_init(struct pp *pp, const char *filename, const char *src, const struct 
     predefine_target(pp, options->target);
     for (i = 0; options->macros[i] != NULL; i++)
         command_line_macro(pp, options->macros[i]);
+    for (i = 0; options->forced[i] != NULL; i++)
+        ;
+    while (i > 0)       /* the last is entered first, so that the first is read first */
+        force_include(pp, options->forced[--i]);
 }
 
 /*
@@ -1431,6 +1437,26 @@ static char *read_in(const char *dir, size_t dirlen, const char *name, size_t le
 }
 
 /*
+ * Go on reading src, the text of the file at path, found in the -I directory
+ * numbered dir (or -1), until its end, then the file being read, from where it
+ * stopped.
+ */
+static void enter_file(struct pp *pp, char *path, char *src, int dir)
+{
+    struct include *inc;
+
+    pp->includes = grow(pp->includes, (pp->nincludes + 1) * sizeof(*pp->includes));
+    inc = &pp->includes[pp->nincludes++];
+    inc->sc = pp->sc;
+    inc->path = pp->path;
+    inc->dir = pp->dir;
+    inc->nifs = pp->nifs;
+    scanner_init(&pp->sc, path, src);
+    pp->path = path;
+    pp->dir = dir;
+}
+
+/*
  * control-line:
  *     '#' 'include' header-name new-line
  *
@@ -1456,7 +1482,6 @@ static char *read_in(const char *dir, size_t dirlen, const char *name, size_t le
 static void include(struct pp *pp, struct token directive, int next)
 {
     struct token name;
-    struct include *inc;
     const char *from = pp->path, *slash = strrchr(from, '/');
     char *path, *src;
     int i, dir = -1;
@@ -1483,15 +1508,34 @@ static void include(struct pp *pp, struct token directive, int next)
     }
     if (src == NULL)
         pp_error(pp, name, "can't open %.*s: %s", name.len, name.start, strerror(errno));
-    pp->includes = grow(pp->includes, (pp->nincludes + 1) * sizeof(*pp->includes));
-    inc = &pp->includes[pp->nincludes++];
-    inc->sc = pp->sc;
-    inc->path = pp->path;
-    inc->dir = pp->dir;
-    inc->nifs = pp->nifs;
-    scanner_init(&pp->sc, path, src);
-    pp->path = path;
-    pp->dir = dir;
+    enter_file(pp, path, src, dir);
+}
+
+/*
+ * Read the file of a -include option, name, as if an #include "name" stood
+ * before the first line of the file being read, as GCC does: it is looked for
+ * from the directory chk runs in, then in the -I directories.
+ */
+static void force_include(struct pp *pp, const char *name)
+{
+    struct token where;
+    char *path, *src;
+    int i, dir = -1;
+
+    errno = ENOENT;
+    src = read_in("", 0, name, strlen(name), &path);
+    for (i = 0; src == NULL && pp->options->include_dirs[i] != NULL; i++) {
+        src = read_in(pp->options->include_dirs[i], strlen(pp->options->include_dirs[i]), name, strlen(name), &path);
+        dir = i;
+    }
+    if (src == NULL) {
+        memset(&where, 0, sizeof(where));
+        where.file = "<command line>";
+        where.line = 1;
+        where.col = 1;
+        pp_error(pp, where, "can't open \"%s\" of -include: %s", name, strerror(errno));
+    }
+    enter_file(pp, path, src, dir);
 }
 
 /*
