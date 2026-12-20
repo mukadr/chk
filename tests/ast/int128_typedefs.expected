@@ -1,0 +1,17 @@
+unit
+  var unsigned __int128 u
+    number 0 : int
+  var __int128 i
+    unary - : int
+      number 1 : int
+  static_assert
+    types_compatible : int
+      type unsigned __int128
+      type unsigned __int128
+    string "the same type"
+  typedef unsigned __int128 u128
+  var unsigned __int128 v
+    binary << : unsigned __int128
+      cast unsigned __int128 : unsigned __int128
+        number 1 : int
+      number 100 : int

@@ -738,6 +738,8 @@ Steps, in order:
    An empty brace list (233), `= {}`, fills an object with zeros in GNU C, as in C23: a
    scalar, an aggregate, a compound literal, and a variable length array too, which takes no
    other initializer. An array of unknown size gets no element, as in GCC.
+   The typedef names `__int128_t` and `__uint128_t` (245) are predeclared in GNU C where the
+   target has `__int128`, as GCC has them.
    Binary constants (241), `0b101`, are scanned only in GNU C, after `0b` or `0B` and a digit,
    which must be 0 or 1; in C the `b...` is an invalid suffix. Like hex and octal ones, one too
    large for `int` may be unsigned, and `#if` reads them too.

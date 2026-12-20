@@ -309,6 +309,9 @@ static struct token builtin_name(const char *start)
  *   which it makes va_start, va_end and va_copy into. Each is a func node with
  *   no parameter list: va_start takes the name of a parameter, which no
  *   declared function can, so the arguments are the semantic phase's to check.
+ *
+ * In GNU C, where the target has __int128, so are the typedef names
+ * __int128_t and __uint128_t, as GCC has them: the kernel's u128 is one.
  */
 static void predeclare(struct parser *p)
 {
@@ -321,6 +324,10 @@ static void predeclare(struct parser *p)
         func = new_leaf(NODE_FUNC, builtin_name(functions[i]));
         func->type = type_basic(TY_VOID);
         declare(p, func);
+    }
+    if (p->pp.options->gnu && has_int128(p->pp.options->target)) {
+        add_symbol(p, builtin_name("__int128_t"), 1, type_basic(TY_INT128), NULL);
+        add_symbol(p, builtin_name("__uint128_t"), 1, type_basic(TY_UINT128), NULL);
     }
 }
 
