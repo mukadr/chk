@@ -19,7 +19,8 @@
  *     designation
  *             lhs: the designators, in order; rhs: the initializer (C99)
  *     designator
- *             tok: the member's name, for .x; or lhs: the index, for [i]
+ *             tok: the member's name, for .x; or lhs: the index, for [i]; rhs: the
+ *             range's high end, for GNU C's [a ... b], whose low end lhs is
  *     func    type: the return type; tok: the name, storage, is_inline; lhs: parameters;
  *             rhs: block, or NULL for a declaration. Any declarator of function type.
  *     param   type, tok: the name, or len 0 if unnamed; storage, is_inline

@@ -2802,6 +2802,8 @@ static void check_expression(struct sema *s, struct node *n)
     case NODE_DESIGNATOR:
         if (n->lhs != NULL)     /* [i]; .x names a member, not an ordinary name */
             check_expression(s, n->lhs);
+        if (n->rhs != NULL)     /* GNU C: [a ... b] */
+            check_expression(s, n->rhs);
         break;
     case NODE_DESIGNATION:
         check_expressions(s, n->lhs);
@@ -3452,17 +3454,56 @@ static struct node *member_holding(struct node *fields, struct token name)
 }
 
 /*
+ * The index e of a designator, made the index of the place top: an integer
+ * constant, not negative, not past the end of its array. 0 if its value
+ * waits for the layout of types. See designate.
+ */
+static int designated_index(struct sema *s, struct place *top, struct node *e)
+{
+    struct u64 v;
+    char text[24], size[24];
+
+    if (e->etype == NULL)
+        return 0;
+    if (!is_integer(converted(e->etype)))
+        error_at(e->tok, "an index designator must be an integer");
+    switch (evaluate(s, e, &v)) {
+    case NOT_CONSTANT:
+        error_at(e->tok, "an index designator must be a constant");
+        break;
+    case CONSTANT_LATER:
+        return 0;
+    case CONSTANT:
+        break;
+    }
+    if (is_negative_value(s, v, converted(e->etype))) {
+        u64_format(v, 1, text);
+        error_at(e->tok, "an index designator can't be negative, as %s is", text);
+    }
+    top->index = v;
+    if (is_past_end(top)) {
+        u64_format(v, 0, text);
+        u64_format(top->t->size->value, 0, size);
+        error_at(e->tok, "the index %s is past the end of an array of %s", text, size);
+    }
+    return 1;
+}
+
+/*
  * The designator d, in the place at the top of ps (C99 6.7.8p6-7): .x names a
  * member of a struct or union, found in an anonymous one by going into it; [i]
  * an element of an array, by an integer constant expression, not negative and
  * less than its size if that is known. Returns 0 if the index's value waits for
  * the layout of types, as one with sizeof does: the list can't be followed.
+ * GNU C's range [a ... b] names the elements from a to b, both such indexes,
+ * a no greater than b: each gets the value, and the place is b, after which
+ * the list goes on.
  */
 static int designate(struct sema *s, struct places *ps, struct node *d)
 {
     struct place *top = &ps->list[ps->len - 1];
     struct node *field;
-    struct u64 v;
+    struct u64 low;
     char text[24], size[24];
 
     if (d->lhs == NULL) {
@@ -3483,28 +3524,17 @@ static int designate(struct sema *s, struct places *ps, struct node *d)
     }
     if (top->t->kind != TY_ARRAY)
         error_at(d->lhs->tok, "an index designator needs an array");
-    if (d->lhs->etype == NULL)
+    if (!designated_index(s, top, d->lhs))
         return 0;
-    if (!is_integer(converted(d->lhs->etype)))
-        error_at(d->lhs->tok, "an index designator must be an integer");
-    switch (evaluate(s, d->lhs, &v)) {
-    case NOT_CONSTANT:
-        error_at(d->lhs->tok, "an index designator must be a constant");
-        break;
-    case CONSTANT_LATER:
+    if (d->rhs == NULL)
+        return 1;
+    low = top->index;
+    if (!designated_index(s, top, d->rhs))
         return 0;
-    case CONSTANT:
-        break;
-    }
-    if (is_negative_value(s, v, converted(d->lhs->etype))) {
-        u64_format(v, 1, text);
-        error_at(d->lhs->tok, "an index designator can't be negative, as %s is", text);
-    }
-    top->index = v;
-    if (is_past_end(top)) {
-        u64_format(v, 0, text);
-        u64_format(top->t->size->value, 0, size);
-        error_at(d->lhs->tok, "the index %s is past the end of an array of %s", text, size);
+    if (u64_cmp(top->index, low) < 0) {     /* neither is negative */
+        u64_format(low, 0, text);
+        u64_format(top->index, 0, size);
+        error_at(d->lhs->tok, "the designator range [%s ... %s] is empty", text, size);
     }
     return 1;
 }

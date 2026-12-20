@@ -2567,6 +2567,8 @@ static struct node *parse_designated_initializer(struct parser *p)
         } else {
             expect(p, TOK_LBRACKET);
             d->lhs = parse_conditional_expression(p);
+            if (p->pp.options->gnu && accept(p, TOK_ELLIPSIS))
+                d->rhs = parse_conditional_expression(p);   /* GNU C: [a ... b], a range of elements */
             expect(p, TOK_RBRACKET);
         }
         *tail = d;

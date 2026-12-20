@@ -809,6 +809,10 @@ Steps, in order:
    own, as the kernel's `_THIS_IP_` does in each statement expression; a `goto` or an
    `asm goto` label in it goes there. A block declares a name once, and defines its label
    once.
+   A designator range (240), `[a ... b]`, keeps its high end in the designator's `rhs`. Both
+   ends are index designators, the low end no greater than the high one, and each element
+   between them gets the value; the list goes on after the high end, which counts toward the
+   size of an array of unknown size.
 8. **The builtins**, as keywords and as known functions.
 9. **The preprocessor's GNU parts**, and `#include MACRO`. A character that is no other token,
    such as `@` (215), is a preprocessing token of its own (C99 6.4), as in the kernel's macros

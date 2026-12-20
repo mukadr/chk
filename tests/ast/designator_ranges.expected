@@ -1,0 +1,61 @@
+unit
+  var int a[5]
+    init : int [5]
+      designation
+        designator
+          number 0 : int
+          number 3 : int
+        number 1 : int
+      number 2 : int
+  var int b[8]
+    init : int [8]
+      designation
+        designator
+          number 2 : int
+          number 5 : int
+        number 7 : int
+  var int c[2]
+    init : int [2]
+      designation
+        designator
+          number 1 : int
+          number 1 : int
+        number 9 : int
+  struct P
+    field int x
+    field int y
+  var struct P@6:8 ps[3]
+    init : struct P@6:8 [3]
+      designation
+        designator
+          number 0 : int
+          number 2 : int
+        designator x
+        number 1 : int
+      designation
+        designator
+          number 0 : int
+          number 2 : int
+        designator y
+        number 2 : int
+  var char d[256]
+    init : char [256]
+      designation
+        designator
+          number 0 : int
+          number 255 : int
+        number 0 : int
+      designation
+        designator
+          char 'a' : int
+          char 'z' : int
+        number 1 : int
+  static_assert
+    binary == : int
+      unary sizeof : unsigned long
+        ident a -> var 3:5 : int [5]
+      binary * : unsigned long
+        number 5 : int
+        unary sizeof : unsigned long
+          type int
+    string "five"
