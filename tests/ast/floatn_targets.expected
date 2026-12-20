@@ -1,0 +1,20 @@
+unit
+  var _Float64x d
+  var _Float128 e
+  var long double h
+  var int ld
+    generic -> generic_assoc 4:26 : int
+      binary + : long double
+        ident h -> var 3:39 : long double
+        ident d -> var 3:11 : _Float64x
+      generic_assoc
+        type long double
+        number 1 : int
+  var int wider
+    generic -> generic_assoc 5:29 : int
+      binary + : _Float128
+        ident h -> var 3:39 : long double
+        ident e -> var 3:24 : _Float128
+      generic_assoc
+        type _Float128
+        number 1 : int

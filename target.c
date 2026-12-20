@@ -148,11 +148,17 @@ int basic_size(const struct target *target, enum type_kind kind)
     case TY_UINT128:
         return 16;
     case TY_FLOAT:
+    case TY_FLOAT32:
         return target->floats.size;
     case TY_DOUBLE:
+    case TY_FLOAT64:
+    case TY_FLOAT32X:
         return target->doubles.size;
     case TY_LDOUBLE:
+    case TY_FLOAT64X:
         return target->long_doubles.size;
+    case TY_FLOAT128:
+        return 16;
     case TY_CFLOAT:
         return 2 * target->floats.size;
     case TY_CDOUBLE:

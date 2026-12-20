@@ -444,7 +444,7 @@ static int is_tag_start(struct parser *p)
 /* Does the current token start a type: a type specifier, a qualifier, a struct or a typedef name? */
 static int is_type_start(struct parser *p)
 {
-    return is_type_specifier(p) || qualifier_flag(p->tok.kind) != 0 || is_tag_start(p) ||
+    return is_type_specifier(p) || p->tok.kind == TOK_FLOATN || qualifier_flag(p->tok.kind) != 0 || is_tag_start(p) ||
         typedef_type(p) != NULL || p->tok.kind == TOK_ATTRIBUTE || p->tok.kind == TOK_TYPEOF ||
         p->tok.kind == TOK_TYPEOF_UNQUAL || p->tok.kind == TOK_AUTO_TYPE;
 }
@@ -514,6 +514,30 @@ static int is_declaration_start(struct parser *p)
     if (typedef_type(p) != NULL && peek(p).kind == TOK_COLON)
         return 0;
     return p->tok.kind == TOK_STATIC_ASSERT || is_storage_or_inline(p->tok.kind) || is_type_start(p);
+}
+
+/*
+ * The type that t, a _FloatN keyword, names: in GNU C, _Float32, _Float64 and
+ * _Float128 are IEEE's formats of 32, 64 and 128 bits, and _Float32x and
+ * _Float64x wider ones, as GCC has them, each a type of its own: see
+ * arithmetic_type in sema.c. chk takes no _Complex with them yet.
+ */
+static enum type_kind floatn_kind(struct token t)
+{
+    static const struct {
+        const char *name;
+        enum type_kind kind;
+    } kinds[] = {
+        { "_Float32", TY_FLOAT32 }, { "_Float64", TY_FLOAT64 }, { "_Float128", TY_FLOAT128 },
+        { "_Float32x", TY_FLOAT32X }, { "_Float64x", TY_FLOAT64X }
+    };
+    size_t i;
+
+    for (i = 0; i < ARRAY_SIZE(kinds); i++) {
+        if (strncmp(kinds[i].name, t.start, t.len) == 0 && kinds[i].name[t.len] == '\0')
+            return kinds[i].kind;
+    }
+    return TY_FLOAT128;     /* not reached: the scanner knows only those */
 }
 
 /* The type a set of specifiers names, or NULL if C doesn't allow that set. */
@@ -833,6 +857,11 @@ static struct type *parse_type_specifiers(struct parser *p, struct node **def, s
             if (type != NULL || spec != 0)
                 error(p, "invalid combination of type specifiers");
             type = parse_tag_specifier(p, def);
+        } else if (p->tok.kind == TOK_FLOATN) {     /* GNU C: a whole type alone, as a typedef name is */
+            if (type != NULL || spec != 0)
+                error(p, "invalid combination of type specifiers");
+            type = type_basic(floatn_kind(p->tok));
+            advance(p);
         } else if (is_type_specifier(p)) {
             if (type != NULL && spec == 0)     /* the type came from a typedef name or a tag */
                 error(p, "invalid combination of type specifiers");

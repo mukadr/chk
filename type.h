@@ -29,6 +29,11 @@ enum type_kind {
     TY_FLOAT,
     TY_DOUBLE,
     TY_LDOUBLE,
+    TY_FLOAT32,     /* GNU C's _Float32, float's format, but a type of its own: see arithmetic_type in sema.c */
+    TY_FLOAT64,     /* _Float64, double's format */
+    TY_FLOAT32X,    /* _Float32x, double's format too */
+    TY_FLOAT64X,    /* _Float64x, long double's format */
+    TY_FLOAT128,    /* _Float128, IEEE's quadruple precision */
     TY_CFLOAT,      /* float _Complex (C99) */
     TY_CDOUBLE,     /* double _Complex */
     TY_CLDOUBLE,    /* long double _Complex */

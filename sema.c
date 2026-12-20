@@ -887,7 +887,7 @@ static int is_arithmetic(const struct type *t)
 /* Is t a real type (C99 6.2.5): an integer or a real floating type, not a complex one? */
 static int is_real(const struct type *t)
 {
-    return is_integer(t) || (t->kind >= TY_FLOAT && t->kind <= TY_LDOUBLE);
+    return is_integer(t) || (t->kind >= TY_FLOAT && t->kind <= TY_FLOAT128);
 }
 
 /*
@@ -987,10 +987,42 @@ static struct type *operand_type(const struct sema *s, const struct node *n)
 }
 
 /*
+ * Where the real floating kind k stands among the others, for the usual
+ * arithmetic conversions: by its format's precision first, and then, for two
+ * of one format, GNU C's _FloatN above a standard type, and that above a
+ * _FloatNx, as GCC and C23 have it. So float + _Float32 is a _Float32, but
+ * double + _Float32x a double. An integer's kind stands below them all.
+ */
+static int floating_order(const struct sema *s, enum type_kind k)
+{
+    switch (k) {
+    case TY_FLOAT:
+        return 4 * s->target->float_format->mant_dig + 1;
+    case TY_FLOAT32:
+        return 4 * s->target->float_format->mant_dig + 2;
+    case TY_DOUBLE:
+        return 4 * s->target->double_format->mant_dig + 1;
+    case TY_FLOAT64:
+        return 4 * s->target->double_format->mant_dig + 2;
+    case TY_FLOAT32X:
+        return 4 * s->target->double_format->mant_dig;
+    case TY_LDOUBLE:
+        return 4 * s->target->long_double_format->mant_dig + 1;
+    case TY_FLOAT64X:
+        return 4 * s->target->long_double_format->mant_dig;
+    case TY_FLOAT128:
+        return 4 * 113 + 2;
+    default:
+        return 0;
+    }
+}
+
+/*
  * The usual arithmetic conversions (C99 6.3.1.8): the type that the arithmetic
  * types a and b, already converted, are both converted to by an operator such
  * as + or *, and that it gives. If either is floating, it is the wider of
- * float, double and long double, and complex if either is. Integers are
+ * float, double and long double, and complex if either is; GNU C's _FloatN
+ * types stand among them as floating_order has it. Integers are
  * promoted first; then the one of lower rank is converted to the other's type,
  * except that where the signed one has the higher rank and an unsigned one of
  * its rank may not fit, both become that unsigned type. So the target counts:
@@ -1006,8 +1038,16 @@ static struct type *arithmetic_type(struct sema *s, struct type *a, struct type 
         x = a->kind >= TY_CFLOAT ? a->kind - TY_CFLOAT + TY_FLOAT : a->kind;     /* the real kinds' */
         y = b->kind >= TY_CFLOAT ? b->kind - TY_CFLOAT + TY_FLOAT : b->kind;
         complex = a->kind >= TY_CFLOAT || b->kind >= TY_CFLOAT;
-        real = x > y ? x : y;   /* an integer's kind is below TY_FLOAT */
-        return type_basic(complex ? real - TY_FLOAT + TY_CFLOAT : real);
+        real = floating_order(s, x) > floating_order(s, y) ? x : y;
+        if (!complex)
+            return type_basic(real);
+        if (real == TY_FLOAT32)     /* chk has no complex _FloatN yet: the standard one nearest it */
+            real = TY_FLOAT;
+        else if (real == TY_FLOAT64 || real == TY_FLOAT32X)
+            real = TY_DOUBLE;
+        else if (real == TY_FLOAT64X || real == TY_FLOAT128)
+            real = TY_LDOUBLE;
+        return type_basic(real - TY_FLOAT + TY_CFLOAT);
     }
     x = promoted(a)->kind;
     y = promoted(b)->kind;

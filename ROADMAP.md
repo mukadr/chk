@@ -740,6 +740,13 @@ Steps, in order:
    other initializer. An array of unknown size gets no element, as in GCC.
    The typedef names `__int128_t` and `__uint128_t` (245) are predeclared in GNU C where the
    target has `__int128`, as GCC has them.
+   The types `_Float32`, `_Float64`, `_Float32x`, `_Float64x` and `_Float128` (248), which
+   glibc's headers use once chk claims to be GCC 7 or later, are GNU C's: one token whose
+   spelling names the kind, a whole type alone, each a type of its own with its format's size.
+   The usual arithmetic conversions order them by their format's precision, then a `_FloatN`
+   above a standard type above a `_FloatNx`, as GCC and C23 do. Not yet: `_Complex` with them
+   (a complex operand with one gives the standard complex type nearest it), their constants'
+   suffixes such as `f128`, and GCC's `__FLT32_MAX__` and the like.
    Binary constants (241), `0b101`, are scanned only in GNU C, after `0b` or `0B` and a digit,
    which must be 0 or 1; in C the `b...` is an invalid suffix. Like hex and octal ones, one too
    large for `int` may be unsigned, and `#if` reads them too.

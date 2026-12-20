@@ -165,6 +165,16 @@ const char *type_name(const struct type *t)
         return "double";
     case TY_LDOUBLE:
         return "long double";
+    case TY_FLOAT32:
+        return "_Float32";
+    case TY_FLOAT64:
+        return "_Float64";
+    case TY_FLOAT32X:
+        return "_Float32x";
+    case TY_FLOAT64X:
+        return "_Float64x";
+    case TY_FLOAT128:
+        return "_Float128";
     case TY_CFLOAT:
         return "float _Complex";
     case TY_CDOUBLE:

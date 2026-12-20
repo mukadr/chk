@@ -1,0 +1,89 @@
+unit
+  var _Float32 a
+  var _Float64 b
+  var _Float32x c
+  var _Float64x d
+  var _Float128 e
+  var float f
+  var double g
+  var long double h
+  var int i
+  static_assert
+    unary ! : int
+      types_compatible : int
+        type _Float32
+        type float
+    string "a type of its own"
+  static_assert
+    unary ! : int
+      types_compatible : int
+        type _Float64
+        type _Float32x
+    string "of the same format too"
+  var int same
+    generic -> generic_assoc 7:28 : int
+      binary + : _Float32
+        ident f -> var 4:7 : float
+        ident a -> var 3:10 : _Float32
+      generic_assoc
+        type _Float32
+        number 1 : int
+  var int nx
+    generic -> generic_assoc 8:26 : int
+      binary + : double
+        ident g -> var 4:17 : double
+        ident c -> var 3:35 : _Float32x
+      generic_assoc
+        type double
+        number 1 : int
+  var int n
+    generic -> generic_assoc 9:25 : int
+      binary + : _Float64
+        ident b -> var 3:22 : _Float64
+        ident c -> var 3:35 : _Float32x
+      generic_assoc
+        type _Float64
+        number 1 : int
+  var int wider
+    generic -> generic_assoc 10:29 : int
+      binary + : _Float128
+        ident h -> var 4:32 : long double
+        ident e -> var 3:61 : _Float128
+      generic_assoc
+        type _Float128
+        number 1 : int
+  var int ld
+    generic -> generic_assoc 11:26 : int
+      binary + : long double
+        ident h -> var 4:32 : long double
+        ident d -> var 3:48 : _Float64x
+      generic_assoc
+        type long double
+        number 1 : int
+  var int mixed
+    generic -> generic_assoc 12:29 : int
+      binary + : double
+        ident a -> var 3:10 : _Float32
+        ident g -> var 4:17 : double
+      generic_assoc
+        type double
+        number 1 : int
+  var int integer
+    generic -> generic_assoc 13:31 : int
+      binary + : _Float32
+        ident a -> var 3:10 : _Float32
+        ident i -> var 4:39 : int
+      generic_assoc
+        type _Float32
+        number 1 : int
+  func int less
+    param void
+    block
+      return
+        binary < : int
+          ident a -> var 3:10 : _Float32
+          ident f -> var 4:7 : float
+  func extern _Float128 strtof128
+    param const char *restrict s
+    param char **restrict end
+  var const _Float64 *p

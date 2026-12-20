@@ -677,6 +677,11 @@ static enum token_kind keyword_or_ident(const char *start, size_t len)
  * C23's, and GNU C's. Sorted, as strcmp orders them.
  */
 static const struct keyword gnu_keywords[] = {
+    { "_Float128", TOK_FLOATN },
+    { "_Float32", TOK_FLOATN },
+    { "_Float32x", TOK_FLOATN },
+    { "_Float64", TOK_FLOATN },
+    { "_Float64x", TOK_FLOATN },
     { "__alignof", TOK_ALIGNOF },
     { "__alignof__", TOK_ALIGNOF },
     { "__asm", TOK_ASM },
@@ -1037,6 +1042,8 @@ const char *token_name(enum token_kind kind)
         return "'__builtin_offsetof'";
     case TOK_INT128:
         return "'__int128'";
+    case TOK_FLOATN:
+        return "'_FloatN'";
     case TOK_LABEL:
         return "'__label__'";
     case TOK_SEG_FS:
