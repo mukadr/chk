@@ -2747,7 +2747,9 @@ static struct type *choose_type(struct sema *s, struct node *n)
  * evaluated, in n's type t: the arithmetic and bitwise operators compute in
  * it, the operands converted to it, and its signed values must not overflow;
  * a shift computes in the promoted left operand's, by a count that must be
- * below its width and not negative.
+ * below its width and not negative. In GNU C a left shift of a signed value
+ * moves its bits, as GCC's manual has it, so 1 << 31 is INT_MIN and -1 << 1
+ * is -2: the kernel's flags are made so.
  */
 static struct u64 binary_value(struct sema *s, const struct node *n, struct u64 a, struct u64 b)
 {
@@ -2767,7 +2769,7 @@ static struct u64 binary_value(struct sema *s, const struct node *n, struct u64 
                 return u64_not(u64_shr(u64_not(a), count));
             return u64_shr(a, count);
         }
-        if (!is_signed_type(s, t))
+        if (!is_signed_type(s, t) || s->gnu)
             return converted_value(s, u64_shl(a, count), t);
         if (is_negative_value(s, a, t) && reports_value_error(s))
             error_at(n->tok, "a left shift of a negative value");

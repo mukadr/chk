@@ -937,6 +937,9 @@ Steps, in order:
     same type is more than a compatible one: `int []` and `int [3]`, `int ()` and `int (int)`,
     and an enum and its integer type are not. `tests/err/redeclared_typedef.c`, which held C99's
     rule, now holds this one.
+    A left shift of a signed value moves its bits in GNU C (265), as GCC's manual defines it:
+    `1 << 31` is the least `int`, as the kernel's flags have it, and `-1 << 1` is `-2`. A count
+    that is negative or not below the width is still no constant.
 
 Each is several steps; the survey's first errors pick the order within them. Some steps fix what the
 survey shows chk did wrong all along: pp-numbers (202), which the scanner read as constants, so

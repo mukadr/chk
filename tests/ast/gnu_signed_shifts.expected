@@ -1,0 +1,23 @@
+unit
+  enum
+    enumerator TOP = -2147483648
+      binary << : int
+        number 1 : int
+        number 31 : int
+    enumerator WRAP = -1073741824
+      binary << : int
+        number 3 : int
+        number 30 : int
+    enumerator GONE = 0
+      binary << : int
+        number 2 : int
+        number 31 : int
+    enumerator NEG = -2
+      binary << : int
+        unary - : int
+          number 1 : int
+        number 1 : int
+  var long l
+    binary << : long
+      number 1L : long
+      number 63 : int
