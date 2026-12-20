@@ -709,7 +709,10 @@ Steps, in order:
    GCC's is, and must be a name or `scope::name`; the answer is GCC 16's, from a table of the
    attributes it knows on x86, each value checked against it (1, or C23's 202311 for a standard
    attribute, plain; `gnu::` and `__gnu__::` are the scopes it knows). It came first, as the
-   kernel's `compiler_types.h` asks it before any declaration.
+   kernel's `compiler_types.h` asks it before any declaration. `__has_builtin` (206) works the same
+   way, and is 1 for the GCC built-ins chk knows, in `builtins.c`: those the kernel uses or asks
+   about, 43 so far. It says what chk knows, not GCC: a header that asks it before using a
+   built-in then doesn't use one chk would reject. The table grows as the builtins step does.
 10. **The semantic phase under GNU C** (milestone 2): the relaxed rules, the builtins' types,
     struct layout and attributes, the GNU expressions' types.
 

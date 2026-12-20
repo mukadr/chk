@@ -7,6 +7,7 @@
 #include <string.h>
 #include <time.h>
 #include "alloc.h"
+#include "builtins.h"
 #include "chk.h"
 #include "pp.h"
 
@@ -174,15 +175,21 @@ static struct macro *find_macro(struct pp *pp, struct token t)
     return NULL;
 }
 
+/* Is t one of GNU C's operators that test what GCC has, such as __has_attribute? */
+static int is_has_operator(struct pp *pp, struct token t)
+{
+    return pp->options->gnu && (is_word(t, "__has_attribute") || is_word(t, "__has_builtin"));
+}
+
 /*
  * Is t the name of a macro that C predefines, and chk works out where it is
  * used, rather than keeping it in pp->macros? See builtin_value. In GNU C,
- * GCC's __has_attribute is one too, which works like a function-like macro:
- * see has_attribute.
+ * GCC's __has_attribute and __has_builtin are too, which work like
+ * function-like macros: see has_operator.
  */
 static int is_builtin(struct pp *pp, struct token t)
 {
-    return is_word(t, "__LINE__") || is_word(t, "__FILE__") || (pp->options->gnu && is_word(t, "__has_attribute"));
+    return is_word(t, "__LINE__") || is_word(t, "__FILE__") || is_has_operator(pp, t);
 }
 
 /*
@@ -402,7 +409,7 @@ static void check_redefinable(struct pp *pp, struct token directive, struct toke
         pp_error(pp, name, "can't #%.*s 'defined': it is an operator", directive.len, directive.start);
     if (is_builtin(pp, name) || (m != NULL && m->is_predefined))
         pp_error(pp, name, "can't #%.*s '%.*s': %s predefines it", directive.len, directive.start, name.len,
-            name.start, is_word(name, "__has_attribute") ? "GNU C" : "C");
+            name.start, is_has_operator(pp, name) ? "GNU C" : "C");
 }
 
 /*
@@ -2164,14 +2171,16 @@ static long attribute_value(const struct token *scope, struct token name)
 /*
  * '__has_attribute' '(' identifier ')'
  * '__has_attribute' '(' identifier ':' ':' identifier ')'
+ * '__has_builtin' '(' identifier ')'
  *
- * GCC's test for an attribute, in GNU C, at name: a number, which says if GCC
- * 16 knows it, and is 0 if not (see gnu_attributes). It works anywhere, as a
- * function-like macro does, and so in #if. Its operand is macro-expanded
- * first, as GCC's is, and must then be a name, with a scope if C23's :: is
- * before it; chk has no :: token, so it is two colons.
+ * GCC's tests, in GNU C, at name: a number, which says if GCC 16 knows the
+ * attribute (see gnu_attributes), or if chk knows the built-in, function or
+ * keyword (see builtins.c); 0 if not. They work anywhere, as a function-like
+ * macro does, and so in #if. The operand is macro-expanded first, as GCC's is,
+ * and must then be a name; an attribute may have a scope, with C23's :: before
+ * it, which chk reads as two colons, having no :: token.
  */
-static struct token has_attribute(struct pp *pp, struct token name)
+static struct token has_operator(struct pp *pp, struct token name)
 {
     struct token t, *raw = NULL, *toks;
     int nraw = 0, ntoks, depth = 0;
@@ -2179,24 +2188,29 @@ static struct token has_attribute(struct pp *pp, struct token name)
     char *text;
 
     if (unexpanded_token(pp).kind != TOK_LPAREN)
-        pp_error(pp, name, "expected '(' after '__has_attribute'");
+        pp_error(pp, name, "expected '(' after '%.*s'", name.len, name.start);
     for (;;) {
         t = unexpanded_token(pp);
         if (t.kind == TOK_EOF)
-            pp_error(pp, name, "unterminated '__has_attribute'");
+            pp_error(pp, name, "unterminated '%.*s'", name.len, name.start);
         if (t.kind == TOK_RPAREN && depth == 0)
             break;
         depth += (t.kind == TOK_LPAREN) - (t.kind == TOK_RPAREN);
         append(&raw, &nraw, t);
     }
     expand_argument(pp, raw, nraw, &toks, &ntoks);
-    if (ntoks == 1 && is_identifier(toks[0]))
+    if (is_word(name, "__has_builtin")) {
+        if (ntoks != 1 || !is_identifier(toks[0]))
+            pp_error(pp, name, "'__has_builtin' needs the name of a built-in, such as __builtin_expect");
+        value = is_gnu_builtin(toks[0].start, toks[0].len);
+    } else if (ntoks == 1 && is_identifier(toks[0])) {
         value = attribute_value(NULL, toks[0]);
-    else if (ntoks == 4 && is_identifier(toks[0]) && toks[1].kind == TOK_COLON && toks[2].kind == TOK_COLON &&
-        is_identifier(toks[3]))
+    } else if (ntoks == 4 && is_identifier(toks[0]) && toks[1].kind == TOK_COLON && toks[2].kind == TOK_COLON &&
+        is_identifier(toks[3])) {
         value = attribute_value(&toks[0], toks[3]);
-    else
+    } else {
         pp_error(pp, name, "'__has_attribute' needs the name of an attribute, such as packed or gnu::packed");
+    }
     text = alloc(3 * sizeof(long) + 1);
     sprintf(text, "%ld", value);
     name.kind = TOK_NUMBER;
@@ -2272,8 +2286,8 @@ struct token pp_next_token(struct pp *pp)
             continue;
         }
         m = find_macro(pp, t);
-        if (m == NULL && is_builtin(pp, t) && is_word(t, "__has_attribute"))
-            return has_attribute(pp, t);
+        if (m == NULL && is_has_operator(pp, t))
+            return has_operator(pp, t);
         if (m == NULL)
             return is_builtin(pp, t) ? builtin_value(t) : t;
         if (is_expanding(pp, m)) {
