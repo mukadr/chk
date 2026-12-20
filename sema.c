@@ -105,6 +105,7 @@ static void check_declaration(struct sema *s, struct node *n);
 static void check_param(struct sema *s, struct node *param);
 static struct type *statement_expression_type(struct sema *s, struct node *n);
 static struct type *converted(struct type *t);
+static int is_variably_modified(struct sema *s, const struct type *t);
 
 /*
  * Has the name n declares linkage, so that declarations of it in different
@@ -1704,6 +1705,52 @@ static struct type *sizeof_type(struct sema *s, struct node *n)
 }
 
 /*
+ * The type of the generic selection n (C11 6.5.1.1): that of the expression
+ * of the association it selects, which it links in decl. That is the one
+ * whose type is compatible with the controlling expression's, converted as
+ * a value is, so const int selects int and char [4] char *; or else the
+ * default. Each association's expression is checked, selected or not, and
+ * its type is a complete object type, none compatible with another's.
+ */
+static struct type *generic_type(struct sema *s, struct node *n)
+{
+    struct node *a, *b, *chosen = NULL, *dflt = NULL;
+    struct type *t;
+
+    check_expression(s, n->lhs);
+    t = converted(n->lhs->etype);
+    for (a = n->rhs; a != NULL; a = a->next) {
+        if (a->lhs == NULL) {
+            if (dflt != NULL)
+                error_at(a->tok, "'_Generic' has a second default, after the one on line %d", dflt->tok.line);
+            dflt = a;
+        } else {
+            check_expression(s, a->lhs);
+            if (a->lhs->type->kind == TY_FUNC)
+                error_at(a->tok, "a '_Generic' association can't have a function type");
+            if (is_incomplete(s, a->lhs->type))
+                error_at(a->tok, "a '_Generic' association can't have an incomplete type");
+            if (is_variably_modified(s, a->lhs->type))
+                error_at(a->tok, "a '_Generic' association can't have a variably modified type");
+            for (b = n->rhs; b != a; b = b->next) {
+                if (b->lhs != NULL && compatible(b->lhs->type, a->lhs->type))
+                    error_at(a->tok, "'_Generic' has an association of a type compatible with the one on line %d",
+                        b->tok.line);
+            }
+            if (compatible(a->lhs->type, t))
+                chosen = a;
+        }
+        check_expression(s, a->rhs);
+    }
+    if (chosen == NULL)
+        chosen = dflt;
+    if (chosen == NULL)
+        error_at(n->tok, "'_Generic' has no association of its controlling expression's type, nor a default");
+    n->decl = chosen;
+    return chosen->rhs->etype;
+}
+
+/*
  * The type of _Alignof n (C11 6.5.3.4), whose operand is a type node: size_t,
  * the target's. Not of a function, nor of an incomplete type, which has no
  * alignment yet; an array's is its elements', so int [n] has one. In GNU C
@@ -1824,6 +1871,8 @@ static int is_lvalue(const struct node *n)
     case NODE_ARROW:
     case NODE_COMPOUND:
         return 1;
+    case NODE_GENERIC:      /* C11: as what it selects is */
+        return n->decl != NULL && is_lvalue(n->decl->rhs);
     case NODE_UNARY:
         return n->tok.kind == TOK_STAR && (n->etype == NULL || n->etype->kind != TY_FUNC);
     case NODE_DOT:
@@ -2526,6 +2575,8 @@ static enum constness evaluate(struct sema *s, const struct node *n, struct u64 
         return CONSTANT;
     case NODE_OFFSETOF:
         return CONSTANT_LATER;
+    case NODE_GENERIC:              /* C11: a constant if what it selects is */
+        return n->decl != NULL ? evaluate(s, n->decl->rhs, v) : NOT_CONSTANT;
     case NODE_TYPES_COMPATIBLE:     /* qualifiers at the top, and on an array's elements, don't count */
         *v = u64_from(compatible(without_quals(n->lhs->type), without_quals(n->rhs->type)));
         return CONSTANT;
@@ -2728,6 +2779,9 @@ static void check_expression(struct sema *s, struct node *n)
         else if (n->kind == NODE_OFFSETOF)
             n->etype = offsetof_type(s, n);
         break;
+    case NODE_GENERIC:
+        n->etype = generic_type(s, n);
+        break;
     case NODE_TYPES_COMPATIBLE:     /* 1 or 0: an int, and an integer constant */
         check_expression(s, n->lhs);
         check_expression(s, n->rhs);
@@ -2864,6 +2918,8 @@ static int is_null_pointer_constant(struct sema *s, const struct node *n)
     struct u64 v;
     enum constness c;
 
+    while (n->kind == NODE_GENERIC && n->decl != NULL)  /* C11: as what it selects is */
+        n = n->decl->rhs;
     if (n->etype == NULL)
         return 0;
     if (n->kind == NODE_CAST && n->etype->kind == TY_PTR && n->etype->base->kind == TY_VOID &&
@@ -3091,6 +3147,8 @@ static int is_static_place(struct sema *s, const struct node *n)
         return 1;
     case NODE_COMPOUND:
         return s->file_scope;
+    case NODE_GENERIC:
+        return n->decl != NULL && is_static_place(s, n->decl->rhs);
     case NODE_DOT:
         return is_static_place(s, n->lhs);
     case NODE_ARROW:
@@ -3134,6 +3192,8 @@ static enum init_constness init_constant_kind(struct sema *s, const struct node 
     case NODE_OFFSETOF:
     case NODE_TYPES_COMPATIBLE:
         return ARITHMETIC_CONSTANT;
+    case NODE_GENERIC:
+        return n->decl != NULL ? init_constant(s, n->decl->rhs) : NO_CONSTANT;
     case NODE_IDENT:
         if (n->decl->kind == NODE_ENUMERATOR)
             return ARITHMETIC_CONSTANT;

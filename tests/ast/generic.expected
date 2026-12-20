@@ -1,0 +1,98 @@
+unit
+  var int i
+  var const int ci
+  var char a[4]
+  func void f
+    param void
+  var int x
+    generic -> generic_assoc 6:21 : int
+      ident i -> var 2:5 : int
+      generic_assoc
+        type int
+        number 1 : int
+      generic_assoc
+        type long
+        number 2 : int
+  var int y
+    generic -> generic_assoc 7:22 : int
+      ident ci -> var 3:11 : const int
+      generic_assoc
+        type int
+        number 1 : int
+      generic_assoc
+        type const int
+        number 2 : int
+  var int z
+    generic -> generic_assoc 8:21 : int
+      ident a -> var 4:6 : char [4]
+      generic_assoc
+        type char *
+        number 1 : int
+      generic_assoc default
+        number 2 : int
+  var int w
+    generic -> generic_assoc 9:21 : int
+      ident f -> func 5:6 : void (void)
+      generic_assoc
+        type void (*)(void)
+        number 1 : int
+      generic_assoc default
+        number 2 : int
+  var int v
+    generic -> generic_assoc 10:23 : int
+      number 1.0 : double
+      generic_assoc
+        type double
+        number 1 : int
+      generic_assoc
+        type float
+        number 2 : int
+      generic_assoc default
+        number 3 : int
+  var char c[_Generic(i, int: 4, default: 1)]
+  var void *q
+    generic -> generic_assoc 12:23 : int
+      ident i -> var 2:5 : int
+      generic_assoc
+        type int
+        number 0 : int
+  var int *p
+    unary & : int *
+      generic -> generic_assoc 13:23 : int
+        ident i -> var 2:5 : int
+        generic_assoc
+          type int
+          ident i -> var 2:5 : int
+  func void g
+    param void
+    block
+      expr
+        assign = : int
+          generic -> generic_assoc 16:17 : int
+            ident i -> var 2:5 : int
+            generic_assoc
+              type int
+              ident i -> var 2:5 : int
+          number 3 : int
+      expr
+        assign = : char
+          index : char
+            generic -> generic_assoc 17:17 : char [4]
+              ident a -> var 4:6 : char [4]
+              generic_assoc
+                type char *
+                ident a -> var 4:6 : char [4]
+              generic_assoc default
+                string "s" : char [2]
+            number 0 : int
+          char 'x' : int
+      expr
+        cast void : void
+          binary == : int
+            ident f -> func 5:6 : void (void)
+            generic -> generic_assoc 18:30 : void *
+              ident i -> var 2:5 : int
+              generic_assoc
+                type int
+                cast void * : void *
+                  number 0 : int

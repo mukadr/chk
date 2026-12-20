@@ -706,6 +706,13 @@ Steps, in order:
    `sizeof` takes, an expression as well, of its type, but not a bit-field. A name alone is
    its object's or function's own alignment, as GCC has it, so one of incomplete type has
    one: `__alignof__ s`, with `extern struct S s`, though not `__alignof__ *p`.
+   `_Generic` (232) is a `generic` node, with `generic_assoc` nodes for its associations. The
+   semantic phase checks every association's expression, selected or not, and that each type
+   is a complete object type, not variably modified, none compatible with another's, with one
+   default at most. It selects the one whose type is compatible with the controlling
+   expression's, converted as a value is, so `const int` selects `int` and an array a pointer,
+   or else the default, and links it in `decl`; the node is then what that expression is: its
+   type, unconverted, and an lvalue, a constant or a null pointer constant if it is one.
    `__builtin_types_compatible_p(a, b)` (228) is a keyword of GNU C taking two type names: an
    `int` constant, 1 if they are compatible, qualifiers at the top and on an array's elements
    aside, else 0.

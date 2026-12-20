@@ -95,6 +95,11 @@
  *     offsetof
  *             type: the struct or union; lhs: designators, the first for the member's
  *             name, as in a designation (GCC's __builtin_offsetof)
+ *     generic tok: the keyword; lhs: the controlling expression; rhs: its
+ *             generic_assoc nodes; decl: the one it selects, once checked (C11)
+ *     generic_assoc
+ *             tok: where it starts; lhs: its type node, or NULL for default;
+ *             rhs: its expression
  *     types_compatible
  *             tok: the keyword; lhs, rhs: the two type nodes (GNU C's
  *             __builtin_types_compatible_p)
@@ -133,6 +138,8 @@ enum node_kind {
     NODE_FIELD,
     NODE_FOR,
     NODE_FUNC,
+    NODE_GENERIC,
+    NODE_GENERIC_ASSOC,
     NODE_GOTO,
     NODE_IDENT,
     NODE_IF,

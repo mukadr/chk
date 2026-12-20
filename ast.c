@@ -119,6 +119,10 @@ static const char *node_name(enum node_kind kind)
         return "offsetof";
     case NODE_TYPES_COMPATIBLE:
         return "types_compatible";
+    case NODE_GENERIC:
+        return "generic";
+    case NODE_GENERIC_ASSOC:
+        return "generic_assoc";
     case NODE_PARAM:
         return "param";
     case NODE_POSTFIX:
@@ -257,6 +261,20 @@ static void print_expr(const struct node *n)
         printf(", %.*s", n->lhs->tok.len, n->lhs->tok.start);
         for (arg = n->lhs->next; arg != NULL; arg = arg->next)
             print_expr(arg);
+        printf(")");
+        break;
+    case NODE_GENERIC:
+        printf("_Generic(");
+        print_no_comma(n->lhs);
+        for (arg = n->rhs; arg != NULL; arg = arg->next) {
+            printf(", ");
+            if (arg->lhs != NULL)
+                print_type_name(arg->lhs->type);
+            else
+                printf("default");
+            printf(": ");
+            print_no_comma(arg->rhs);
+        }
         printf(")");
         break;
     case NODE_TYPES_COMPATIBLE:
@@ -539,7 +557,8 @@ static int keeps_keyword(const struct node *n)
         n->kind == NODE_CALL || n->kind == NODE_INDEX || n->kind == NODE_CAST || n->kind == NODE_COMPOUND ||
         n->kind == NODE_VA_ARG || n->kind == NODE_OFFSETOF || n->kind == NODE_COND || n->kind == NODE_RETURN ||
         n->kind == NODE_INIT || n->kind == NODE_STATIC_ASSERT || n->kind == NODE_ASM ||
-        n->kind == NODE_RANGE || n->kind == NODE_STMT_EXPR || n->kind == NODE_TYPES_COMPATIBLE;
+        n->kind == NODE_RANGE || n->kind == NODE_STMT_EXPR || n->kind == NODE_TYPES_COMPATIBLE ||
+        n->kind == NODE_GENERIC || n->kind == NODE_GENERIC_ASSOC;
 }
 
 /*
@@ -565,6 +584,8 @@ static void dump_node(const struct node *n, int depth)
         printf(" inline");
     if (n->asm_quals & ASM_GOTO)
         printf(" goto");
+    if (n->kind == NODE_GENERIC_ASSOC && n->lhs == NULL)
+        printf(" default");
     if ((n->kind == NODE_ASM_OUTPUT || n->kind == NODE_ASM_INPUT) && n->tok.len > 0) {
         printf(" [%.*s]", n->tok.len, n->tok.start);
         name.len = 0;

@@ -588,6 +588,7 @@ static struct type *parse_tag_specifier(struct parser *p, struct node **def);
 static struct type *parse_typeof_specifier(struct parser *p, struct node **def);
 static struct node *parse_type_name(struct parser *p);
 static struct node *parse_builtin_type_name(struct parser *p);
+static struct node *parse_generic_selection(struct parser *p);
 static struct node *parse_string(struct parser *p);
 static struct node *parse_compound_statement(struct parser *p);
 
@@ -1486,6 +1487,8 @@ static struct node *parse_primary_expression(struct parser *p)
         expect(p, TOK_RPAREN);
         return n;
     }
+    if (accept(p, TOK_GENERIC))
+        return parse_generic_selection(p);
     if (accept(p, TOK_TYPES_COMPATIBLE)) {
         n = new_node(NODE_TYPES_COMPATIBLE);
         n->tok = p->prev;       /* for errors */
@@ -2133,6 +2136,45 @@ static struct node **parse_asm_operands(struct parser *p, struct node **tail, en
  * takes no qualifiers, as GCC's doesn't. The meaning of the constraints is
  * the target's, which chk leaves to the compiler.
  */
+/*
+ * generic-selection:
+ *     '_Generic' '(' assignment-expression ',' generic-association (',' generic-association)* ')'
+ *
+ * generic-association:
+ *     type-name ':' assignment-expression
+ *     'default' ':' assignment-expression
+ *
+ * C11's _Generic, whose keyword is consumed: it selects the association whose
+ * type the controlling expression's has, or the default, which the semantic
+ * phase finds.
+ */
+static struct node *parse_generic_selection(struct parser *p)
+{
+    struct node *n, *assoc, **tail;
+
+    n = new_node(NODE_GENERIC);
+    n->tok = p->prev;
+    expect(p, TOK_LPAREN);
+    n->lhs = parse_assignment_expression(p);
+    expect(p, TOK_COMMA);
+    tail = &n->rhs;
+    do {
+        assoc = new_node(NODE_GENERIC_ASSOC);
+        assoc->tok = p->tok;
+        if (!accept(p, TOK_DEFAULT)) {
+            if (!is_type_start(p))
+                expected(p, "type or 'default'");
+            assoc->lhs = parse_type_name(p);
+        }
+        expect(p, TOK_COLON);
+        assoc->rhs = parse_assignment_expression(p);
+        *tail = assoc;
+        tail = &assoc->next;
+    } while (accept(p, TOK_COMMA));
+    expect(p, TOK_RPAREN);
+    return n;
+}
+
 /* Parse the labels of an asm goto, each a node at *tail, as asm-labels says (see parse_asm). */
 static void parse_asm_labels(struct parser *p, struct node **tail)
 {

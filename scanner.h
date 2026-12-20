@@ -15,6 +15,7 @@ enum token_kind {
     TOK_COMPLEX,    /* _Complex (C99) */
     TOK_STATIC_ASSERT,  /* _Static_assert (C11) */
     TOK_ALIGNOF,        /* _Alignof (C11) */
+    TOK_GENERIC,        /* _Generic (C11) */
     TOK_BUILTIN_OFFSETOF,   /* __builtin_offsetof, GCC's, for offsetof */
     TOK_BUILTIN_VA_ARG,     /* __builtin_va_arg, GCC's, for va_arg */
     TOK_TYPES_COMPATIBLE,   /* __builtin_types_compatible_p, GNU C's */

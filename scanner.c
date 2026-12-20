@@ -16,6 +16,7 @@ static const struct keyword keywords[] = {
     { "_Alignof", TOK_ALIGNOF },
     { "_Bool", TOK_BOOL },
     { "_Complex", TOK_COMPLEX },
+    { "_Generic", TOK_GENERIC },
     { "_Static_assert", TOK_STATIC_ASSERT },
     { "__builtin_offsetof", TOK_BUILTIN_OFFSETOF },
     { "__builtin_va_arg", TOK_BUILTIN_VA_ARG },
@@ -995,6 +996,8 @@ const char *token_name(enum token_kind kind)
         return "'_Static_assert'";
     case TOK_ALIGNOF:
         return "'_Alignof'";
+    case TOK_GENERIC:
+        return "'_Generic'";
     case TOK_BUILTIN_OFFSETOF:
         return "'__builtin_offsetof'";
     case TOK_INT128:
