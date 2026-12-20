@@ -2,6 +2,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include "ast.h"
+#include "options.h"
 #include "parser.h"
 #include "pp.h"
 #include "sema.h"
@@ -13,13 +14,13 @@
  * whitespace between them. The spacing of the file is not kept, nor its blank
  * lines, comments and directives.
  */
-static void print_tokens(const char *path, const char *src, const char **include_dirs, const struct target *target)
+static void print_tokens(const char *path, const char *src, const struct options *options)
 {
     struct pp pp;
     struct token t;
     int first = 1;
 
-    pp_init(&pp, path, src, include_dirs, target);
+    pp_init(&pp, path, src, options);
     for (t = pp_next_token(&pp); t.kind != TOK_EOF; t = pp_next_token(&pp)) {
         if (t.bol && !first)
             printf("\n");
@@ -51,7 +52,7 @@ int main(int argc, char **argv)
     const char *path = NULL;
     const char **include_dirs;
     const char *target_name = NULL;
-    const struct target *target;
+    struct options options;
     int ndirs = 0;
     int dump = 0;
     int tokens = 0;
@@ -86,15 +87,16 @@ int main(int argc, char **argv)
     if (path == NULL)
         return usage();
     include_dirs[ndirs] = NULL;
+    options.include_dirs = include_dirs;
     if (target_name != NULL) {
-        target = find_target(target_name);
-        if (target == NULL) {
+        options.target = find_target(target_name);
+        if (options.target == NULL) {
             fprintf(stderr, "chk: unknown target '%s'\n", target_name);
             return 1;
         }
     } else {
-        target = default_target();
-        if (target == NULL) {
+        options.target = default_target();
+        if (options.target == NULL) {
             fprintf(stderr, "chk: no target for this machine: give one with --target\n");
             return 1;
         }
@@ -106,14 +108,14 @@ int main(int argc, char **argv)
         return 1;
     }
     if (tokens) {
-        print_tokens(path, src, include_dirs, target);
+        print_tokens(path, src, &options);
         free(src);
         free(include_dirs);
         return 0;
     }
-    unit = parse(path, src, include_dirs, target);
+    unit = parse(path, src, &options);
     if (!parse_only)
-        check(unit, target);
+        check(unit, options.target);
     if (dump)
         dump_ast(unit);
     free(src);

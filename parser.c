@@ -2259,12 +2259,12 @@ static struct node *parse_translation_unit(struct parser *p)
     return unit;
 }
 
-struct node *parse(const char *filename, const char *src, const char **include_dirs, const struct target *target)
+struct node *parse(const char *filename, const char *src, const struct options *options)
 {
     struct parser p;
     int i;
 
-    pp_init(&p.pp, filename, src, include_dirs, target);
+    pp_init(&p.pp, filename, src, options);
     p.has_ahead = 0;
     p.symbols = NULL;
     p.depth = 0;

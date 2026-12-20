@@ -21,15 +21,14 @@ static void predefine_target(struct pp *pp, const struct target *target);
  * run, and the macros that describe the target. __LINE__ and __FILE__ are not
  * in the table: see builtin_value.
  */
-void pp_init(struct pp *pp, const char *filename, const char *src, const char **include_dirs,
-    const struct target *target)
+void pp_init(struct pp *pp, const char *filename, const char *src, const struct options *options)
 {
     int i;
 
     scanner_init(&pp->sc, filename, src);
     pp->path = filename;
     pp->dir = -1;
-    pp->include_dirs = include_dirs;
+    pp->options = options;
     pp->includes = NULL;
     pp->nincludes = 0;
     for (i = 0; i < MACRO_BUCKETS; i++)
@@ -44,7 +43,7 @@ void pp_init(struct pp *pp, const char *filename, const char *src, const char **
     predefine(pp, "__STDC_HOSTED__ 1", 1);
     predefine(pp, "__STDC_VERSION__ 199901L", 1);
     predefine_date_time(pp);
-    predefine_target(pp, target);
+    predefine_target(pp, options->target);
 }
 
 /*
@@ -1440,8 +1439,9 @@ static void include(struct pp *pp, struct token directive, int next)
     errno = ENOENT;     /* if there is nowhere to look */
     if (name.kind == TOK_STRING && !next)
         src = read_in(from, slash != NULL ? (size_t)(slash - from + 1) : 0, name.start + 1, name.len - 2, &path);
-    for (i = next ? pp->dir + 1 : 0; src == NULL && pp->include_dirs[i] != NULL; i++) {
-        src = read_in(pp->include_dirs[i], strlen(pp->include_dirs[i]), name.start + 1, name.len - 2, &path);
+    for (i = next ? pp->dir + 1 : 0; src == NULL && pp->options->include_dirs[i] != NULL; i++) {
+        src = read_in(pp->options->include_dirs[i], strlen(pp->options->include_dirs[i]), name.start + 1, name.len - 2,
+            &path);
         dir = i;
     }
     if (src == NULL)

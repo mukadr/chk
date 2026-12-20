@@ -1,6 +1,7 @@
 #ifndef PP_H
 #define PP_H
 
+#include "options.h"
 #include "scanner.h"
 #include "target.h"
 
@@ -53,7 +54,7 @@ struct pp {
     struct scanner sc;      /* the file being read */
     const char *path;       /* its path, as opened: #line may give sc another name, but not this */
     int dir;                /* the index in include_dirs of the directory it was found in, or -1 */
-    const char **include_dirs;      /* the directories of -I options, in order, then a NULL */
+    const struct options *options;  /* the command line's: its include_dirs are the -I directories */
     struct include *includes;       /* the files that led to it with #include, innermost last */
     int nincludes;
     struct macro *macros[MACRO_BUCKETS];    /* the macros defined so far, by the hash of their names */
@@ -67,8 +68,7 @@ struct pp {
 };
 
 char *read_file(const char *path);
-void pp_init(struct pp *pp, const char *filename, const char *src, const char **include_dirs,
-    const struct target *target);
+void pp_init(struct pp *pp, const char *filename, const char *src, const struct options *options);
 struct token pp_next_token(struct pp *pp);
 
 #endif
