@@ -1,0 +1,74 @@
+unit
+  func unsigned int __ilog2_u32
+    param unsigned int
+  var int g
+  var int arr[3]
+  struct S
+    field int a
+  enum
+    enumerator NUMBER = 1
+      call : int
+        ident __builtin_constant_p -> func built-in : int ()
+        binary + : int
+          number 3 : int
+          number 4 : int
+    enumerator FLOATING = 1
+      call : int
+        ident __builtin_constant_p -> func built-in : int ()
+        number 1.5 : double
+    enumerator STRING = 1
+      call : int
+        ident __builtin_constant_p -> func built-in : int ()
+        string "abc" : char [4]
+    enumerator SIZE = 1
+      call : int
+        ident __builtin_constant_p -> func built-in : int ()
+        unary sizeof : unsigned long
+          type struct S@6:8
+    enumerator TAKEN = 1
+      call : int
+        ident __builtin_constant_p -> func built-in : int ()
+        cond : int
+          number 0 : int
+          ident g -> var 4:5 : int
+          number 2 : int
+    enumerator VARIABLE = 0
+      call : int
+        ident __builtin_constant_p -> func built-in : int ()
+        ident g -> var 4:5 : int
+    enumerator ADDRESS = 0
+      call : int
+        ident __builtin_constant_p -> func built-in : int ()
+        unary & : int *
+          ident g -> var 4:5 : int
+    enumerator ARRAY = 0
+      call : int
+        ident __builtin_constant_p -> func built-in : int ()
+        ident arr -> var 5:5 : int [3]
+    enumerator DIVISION = 0
+      call : int
+        ident __builtin_constant_p -> func built-in : int ()
+        binary / : int
+          number 1 : int
+          number 0 : int
+    enumerator COMMA = 0
+      call : int
+        ident __builtin_constant_p -> func built-in : int ()
+        binary , : int
+          number 0 : int
+          number 3 : int
+    enumerator NESTED = 1
+      call : int
+        ident __builtin_constant_p -> func built-in : int ()
+        call : int
+          ident __builtin_constant_p -> func built-in : int ()
+          ident g -> var 4:5 : int
+  struct locks
+    field int m[1 << ((__builtin_constant_p(32)) ? 5 : (__ilog2_u32(32)))]
+  var static int scaled
+    cond : int
+      call : int
+        ident __builtin_constant_p -> func built-in : int ()
+        ident g -> var 4:5 : int
+      number 0 : int
+      number 1 : int

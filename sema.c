@@ -911,6 +911,21 @@ static int is_void_pointer_pair(const struct sema *s, const struct type *a, cons
 }
 
 /*
+ * Is n a call of GCC's built-in function name, one chk declares in GNU C (see
+ * builtins.c), not a function of the program's own?
+ */
+static int is_builtin_call(const struct node *n, const char *name)
+{
+    const struct node *f;
+
+    if (n->kind != NODE_CALL || n->lhs->kind != NODE_IDENT)
+        return 0;
+    f = n->lhs->decl;
+    return f != NULL && f->kind == NODE_FUNC && f->tok.line == 0 &&
+        strncmp(f->tok.start, name, (size_t)f->tok.len) == 0 && name[f->tok.len] == '\0';
+}
+
+/*
  * What the selection n selects, once checked: the expression of a _Generic's
  * association, or the operand GNU C's __builtin_choose_expr chooses. NULL if
  * it selects nothing, or nothing known yet: see choose_type.
@@ -2515,6 +2530,21 @@ static struct u64 char_value(const struct sema *s, struct token t)
 
 static enum constness evaluate(struct sema *s, const struct node *n, struct u64 *v);
 
+/*
+ * What kind of constant an initializer is (C99 6.6p7-9): an arithmetic
+ * constant, which may hold floating constants and casts between arithmetic
+ * types, a null pointer constant among them; or an address constant, the
+ * address of an object of static storage duration or of a function, give or
+ * take an integer constant, or an integer constant cast to a pointer.
+ */
+enum init_constness {
+    NO_CONSTANT,
+    ARITHMETIC_CONSTANT,
+    ADDRESS_CONSTANT
+};
+
+static enum init_constness init_constant(struct sema *s, const struct node *n);
+
 /* The attribute name t without the __ it may be written between, as __packed__ is packed. */
 static struct token bare_attribute(struct token t)
 {
@@ -2892,7 +2922,9 @@ static enum constness evaluate(struct sema *s, const struct node *n, struct u64 
         if (ca == NOT_CONSTANT)
             return NOT_CONSTANT;
         if (ca == CONSTANT) {
-            if (evaluate_unevaluated(s, truth ? n->els : middle(n)) == NOT_CONSTANT)
+            /* GNU C: on __builtin_constant_p, as GCC has it, the arm not taken may be anything */
+            if (!is_builtin_call(n->lhs, "__builtin_constant_p") &&
+                evaluate_unevaluated(s, truth ? n->els : middle(n)) == NOT_CONSTANT)
                 return NOT_CONSTANT;
             cb = evaluate(s, truth ? middle(n) : n->els, &a);
             if (cb == CONSTANT)
@@ -2902,6 +2934,12 @@ static enum constness evaluate(struct sema *s, const struct node *n, struct u64 
         if (evaluate(s, middle(n), &a) == NOT_CONSTANT || evaluate(s, n->els, &b) == NOT_CONSTANT)
             return NOT_CONSTANT;
         return CONSTANT_LATER;
+    case NODE_CALL:     /* GNU C: one of the built-ins GCC folds */
+        if (is_builtin_call(n, "__builtin_constant_p") && n->rhs != NULL) {
+            *v = u64_from(n->rhs->kind == NODE_STRING || init_constant(s, n->rhs) == ARITHMETIC_CONSTANT);
+            return CONSTANT;
+        }
+        return NOT_CONSTANT;
     default:
         return NOT_CONSTANT;
     }
@@ -3407,20 +3445,6 @@ static void initializer_error(const struct node *var, struct token where, const 
     error_at(where, "the initialization of a compound literal %s", what);
 }
 
-/*
- * What kind of constant an initializer is (C99 6.6p7-9): an arithmetic
- * constant, which may hold floating constants and casts between arithmetic
- * types, a null pointer constant among them; or an address constant, the
- * address of an object of static storage duration or of a function, give or
- * take an integer constant, or an integer constant cast to a pointer.
- */
-enum init_constness {
-    NO_CONSTANT,
-    ARITHMETIC_CONSTANT,
-    ADDRESS_CONSTANT
-};
-
-static enum init_constness init_constant(struct sema *s, const struct node *n);
 
 /* Whether evaluating the integer expression n meets a value C doesn't allow, as 1 / 0 or an overflow. */
 static int fails_in_value(struct sema *s, const struct node *n)
@@ -3593,7 +3617,9 @@ static enum init_constness init_constant_kind(struct sema *s, const struct node 
         if (a == NO_CONSTANT || b == NO_CONSTANT)
             return NO_CONSTANT;
         return a == ARITHMETIC_CONSTANT && b == ARITHMETIC_CONSTANT ? ARITHMETIC_CONSTANT : ADDRESS_CONSTANT;
-    default:            /* assignments, ++ and --, calls, va_arg */
+    case NODE_CALL:     /* GNU C: __builtin_constant_p is folded, as GCC has it */
+        return is_builtin_call(n, "__builtin_constant_p") ? ARITHMETIC_CONSTANT : NO_CONSTANT;
+    default:            /* assignments, ++ and --, other calls, va_arg */
         return NO_CONSTANT;
     }
 }

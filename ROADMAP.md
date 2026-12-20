@@ -925,6 +925,10 @@ Steps, in order:
     `sizeof` does: the attribute may come through a typedef, which chk doesn't keep, and one asked
     with arguments, as `aligned(16)`, GCC compares in its own way for each attribute. The
     kernel's `__must_be_cstr` asserts with it that an array is no `nonstring` one.
+    `__builtin_constant_p(x)` is folded as GCC folds it (263a): 1 if `x` is an arithmetic
+    constant or a string, 0 for anything else, an address or a variable among them; so it is an
+    integer constant itself. A `?:` on it may have anything in the arm it doesn't take, as GCC's
+    manual has it, which the kernel's `ilog2` needs: a call there sizes a struct's array.
 
 Each is several steps; the survey's first errors pick the order within them. Some steps fix what the
 survey shows chk did wrong all along: pp-numbers (202), which the scanner read as constants, so
