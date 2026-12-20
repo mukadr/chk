@@ -39,10 +39,12 @@ unit
         number 4294967294u : unsigned int
     enumerator F1 = 10
       number 10L : long
+  struct P
+    field int x
   enum G
     enumerator G0
       unary sizeof : unsigned long
-        type int
+        type struct P@8:8
     enumerator G1
     enumerator G2 = 3
       number 3 : int

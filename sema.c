@@ -1750,6 +1750,34 @@ static int is_completed_array(const struct node *d)
 }
 
 /*
+ * The size of the type t, in *size, if it needs no struct's layout: a basic
+ * type's or a pointer's, which the target gives, or an array's of those, of
+ * a constant size; in GNU C, void's or a function's, 1 (see has_gnu_size).
+ * 0 if it isn't known yet: a struct, a union or an enum, whose integer type
+ * this doesn't look up yet, or an array of variable length.
+ */
+static int known_size(const struct sema *s, const struct type *t, struct u64 *size)
+{
+    struct u64 n;
+    int overflow;
+
+    if (t == NULL)
+        return 0;
+    if (has_gnu_size(s, t)) {
+        *size = u64_from(1);
+        return 1;
+    }
+    if ((t->kind > TY_VOID && t->kind < TY_PTR) || t->kind == TY_PTR) {
+        *size = u64_from((unsigned long)basic_size(s->target, t->kind));
+        return 1;
+    }
+    if (t->kind != TY_ARRAY || t->size == NULL || !t->size->value_known || !known_size(s, t->base, &n))
+        return 0;
+    *size = u64_mul(t->size->value, n, &overflow);
+    return !overflow;
+}
+
+/*
  * The type of sizeof (C99 6.5.3.4): a size_t, which the target names. Its
  * operand, a type-name or an expression, which is not converted, so that an
  * array's size is the whole array's, must have a type of known size: not a
@@ -2627,6 +2655,7 @@ static enum constness evaluate(struct sema *s, const struct node *n, struct u64 
     struct u64 a, b;
     enum constness ca, cb;
     int truth;
+    const struct type *t;
 
     /* GNU C's __int128 is wider than the 64 bits chk computes in: its values wait */
     if (n->etype != NULL && (n->etype->kind == TY_INT128 || n->etype->kind == TY_UINT128))
@@ -2664,8 +2693,13 @@ static enum constness evaluate(struct sema *s, const struct node *n, struct u64 
             *v = converted_value(s, a, n->etype);
         return ca;
     case NODE_UNARY:
+        t = n->lhs->kind == NODE_TYPE ? n->lhs->type : n->lhs->etype;
+        if (n->tok.kind == TOK_SIZEOF && t != NULL && is_variably_modified(s, t))
+            return NOT_CONSTANT;        /* the size of a variable length array is known only as it runs */
+        if (n->tok.kind == TOK_SIZEOF && known_size(s, t, v))
+            return CONSTANT;
         if (n->tok.kind == TOK_SIZEOF || n->tok.kind == TOK_ALIGNOF)
-            return CONSTANT_LATER;      /* the sizes and alignments of types wait for their layout */
+            return CONSTANT_LATER;      /* the sizes of structs, and alignments, wait for their layout */
         if (n->etype == NULL || !is_integer(n->etype))
             return NOT_CONSTANT;
         ca = evaluate(s, n->lhs, &a);

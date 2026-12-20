@@ -6,7 +6,7 @@ unit
       var int x
       block
         enum
-          enumerator T
+          enumerator T = 4
             unary sizeof : unsigned long
               type int
         expr

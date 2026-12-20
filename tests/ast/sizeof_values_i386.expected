@@ -1,0 +1,14 @@
+unit
+  enum
+    enumerator LONG = 4
+      unary sizeof : unsigned int
+        type long
+    enumerator PTR = 4
+      unary sizeof : unsigned int
+        type char *
+    enumerator LD = 12
+      unary sizeof : unsigned int
+        type long double
+    enumerator ARR = 12
+      unary sizeof : unsigned int
+        type long [3]

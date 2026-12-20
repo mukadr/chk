@@ -10,12 +10,14 @@ unit
         number 1 : int
     enumerator N1 = 0
   var enum N@3:6 n
+  struct P
+    field int x
   enum L
     enumerator L0
       unary sizeof : unsigned long
-        type int
+        type struct P@4:8
     enumerator L1
-  var enum L@4:6 l
+  var enum L@5:6 l
   func int f
     param void
     block
@@ -29,7 +31,7 @@ unit
           number 0 : int
       expr
         binary + : unsigned int
-          ident l -> var 4:34 : enum L@4:6
+          ident l -> var 5:39 : enum L@5:6
           number 0 : int
       expr
         unary - : unsigned int

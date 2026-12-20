@@ -5,5 +5,6 @@ enum C { C0 = -2, C1, C2 };                 /* -2, -1, 0 */
 enum D { D0 = (char) 200, D1 = 'a' };       /* -56 where char is signed; 97 */
 enum E { E0 = 2147483647, E1 = -2147483647 - 1 };   /* the largest int and the least */
 enum F { F0 = 4294967295u - 4294967294u, F1 = 10L };    /* of any integer type, if an int has the value */
-enum G { G0 = sizeof (int), G1, G2 = 3, G3 };   /* G0 and G1 wait for the layout of types */
+struct P { int x; };
+enum G { G0 = sizeof (struct P), G1, G2 = 3, G3 };  /* G0 and G1 wait for the layout of structs */
 enum H { H0 = A2 * 10 };                    /* an enumerator of another enum is a constant too */

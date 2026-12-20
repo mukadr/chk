@@ -1,0 +1,8 @@
+unit
+  enum
+    enumerator V = 1
+      unary sizeof : unsigned long
+        type void
+    enumerator F = 1
+      unary sizeof : unsigned long
+        type int (void)

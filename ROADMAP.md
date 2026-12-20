@@ -887,6 +887,12 @@ Steps, in order:
     `__alignof__` take them; a struct before its body still has no size.
     An array may have the size 0 in GNU C (252), anywhere an array may stand, as the kernel's
     `int a[0]` does; a negative size is still an error.
+    `sizeof` has a value now (254) where the type needs no struct's layout: a basic type's or a
+    pointer's size, the target's, or an array's of those, of a constant length; in GNU C,
+    `void`'s and a function's, 1. So `_Static_assert (sizeof (int) == 4)` is checked, and the
+    kernel's `__is_constexpr`, which compares `sizeof (int)` with `sizeof (void)`, has a value. A
+    struct's, a union's or an enum's size still waits, and so does an array's of them; a variable
+    length array's is no constant, as C99 6.6 has it.
 
 Each is several steps; the survey's first errors pick the order within them. Some steps fix what the
 survey shows chk did wrong all along: pp-numbers (202), which the scanner read as constants, so

@@ -1,0 +1,46 @@
+unit
+  struct S
+    field int x
+  enum
+    enumerator INT = 4
+      unary sizeof : unsigned long
+        type int
+    enumerator LONG = 8
+      unary sizeof : unsigned long
+        type long
+    enumerator PTR = 8
+      unary sizeof : unsigned long
+        type char *
+    enumerator ARR = 30
+      unary sizeof : unsigned long
+        type short [3][5]
+    enumerator PARR = 8
+      unary sizeof : unsigned long
+        type int (*)[100]
+    enumerator STR = 4
+      unary sizeof : unsigned long
+        string "abc" : char [4]
+    enumerator LD = 16
+      unary sizeof : unsigned long
+        type long double
+    enumerator ST
+      unary sizeof : unsigned long
+        type struct S@2:8
+    enumerator STA
+      unary sizeof : unsigned long
+        type struct S@2:8 [2]
+    enumerator LEN
+      unary sizeof : unsigned long
+        type char [sizeof (struct S@2:8)]
+  var int buf[((sizeof (long)) == 8) ? 1 : (-1)]
+  static_assert
+    binary && : int
+      binary == : int
+        unary sizeof : unsigned long
+          type int
+        number 4 : int
+      binary == : int
+        unary sizeof : unsigned long
+          type void *
+        number 8 : int
+    string "x86_64"
