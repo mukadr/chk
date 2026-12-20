@@ -400,6 +400,10 @@ static int qualifier_flag(enum token_kind kind)
         return Q_VOLATILE;
     case TOK_RESTRICT:
         return Q_RESTRICT;
+    case TOK_SEG_GS:            /* GNU C: x86's named address spaces, which qualify a type as const does */
+        return Q_SEG_GS;
+    case TOK_SEG_FS:
+        return Q_SEG_FS;
     default:
         return 0;
     }

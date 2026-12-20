@@ -44,12 +44,14 @@ enum type_kind {
 enum {
     Q_CONST = 1,
     Q_VOLATILE = 2,
-    Q_RESTRICT = 4
+    Q_RESTRICT = 4,
+    Q_SEG_GS = 8,           /* GNU C on x86: an object in the address space of the gs segment */
+    Q_SEG_FS = 16           /* and of the fs segment */
 };
 
 struct type {
     enum type_kind kind;
-    int quals;              /* any of Q_CONST, Q_VOLATILE and Q_RESTRICT, or 0 if none */
+    int quals;              /* any of Q_CONST, Q_VOLATILE, Q_RESTRICT, Q_SEG_GS and Q_SEG_FS, or 0 */
     struct type *base;      /* TY_PTR: the type pointed to; TY_ARRAY: the element type;
                                TY_FUNC: the return type */
     struct node *size;      /* TY_ARRAY: the size expression, or NULL for [] and [*] */

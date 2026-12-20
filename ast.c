@@ -344,8 +344,16 @@ static int print_quals(int quals)
         printf("%svolatile", sep);
         sep = " ";
     }
-    if (quals & Q_RESTRICT)
+    if (quals & Q_RESTRICT) {
         printf("%srestrict", sep);
+        sep = " ";
+    }
+    if (quals & Q_SEG_GS) {
+        printf("%s__seg_gs", sep);
+        sep = " ";
+    }
+    if (quals & Q_SEG_FS)
+        printf("%s__seg_fs", sep);
     return quals != 0;
 }
 

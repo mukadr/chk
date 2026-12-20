@@ -715,6 +715,10 @@ Steps, in order:
    `__inline__` and the like, `__restrict__` and `__complex__`, are keywords in GNU C only: the
    parser asks `gnu_keyword` about each name as it takes it. In C they stay names, as only
    `__restrict` and `__extension__` are needed by the system headers. The token keeps its text.
+   `__seg_gs` and `__seg_fs` (229), x86's named address spaces, are qualifiers like `const`.
+   An automatic object can't be in one, nor can a pointer be assigned to one of another address
+   space, generic ones included, either way, as GCC has it. They are keywords on every target
+   for now, though GCC knows them on x86 only, where it also defines `__SEG_GS` and `__SEG_FS`.
    A struct or union with no members (213), `struct S {}`, is GNU C's, and its size is 0: the
    kernel's come from a configuration that leaves out every member. `has_body` tells it from
    `struct S;`, which has no body; an enum has none that is empty, in GNU C either.

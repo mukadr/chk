@@ -773,6 +773,14 @@ static void check_type(struct sema *s, struct type *t)
  * and on a function declared in a block, only extern. And inline, which only
  * a function has, and not main.
  */
+/* The type of t's elements, through every array, or t itself: where an array's qualifiers are. */
+static const struct type *innermost(const struct type *t)
+{
+    while (t->kind == TY_ARRAY)
+        t = t->base;
+    return t;
+}
+
 static void check_storage(const struct sema *s, const struct node *n)
 {
     char text[96];
@@ -783,6 +791,11 @@ static void check_storage(const struct sema *s, const struct node *n)
         type_error(n, "is declared inline, which only a function can be");
     if (n->is_inline && s->file_scope && n->tok.len == 4 && memcmp(n->tok.start, "main", 4) == 0)
         error_at(n->tok, "'main' can't be declared inline");
+    /* GNU C: an object of automatic storage lives on the stack, in no segment of its own */
+    if (!s->file_scope && n->kind == NODE_VAR && k != TOK_STATIC && k != TOK_EXTERN &&
+        (innermost(n->type)->quals & (Q_SEG_GS | Q_SEG_FS)))
+        error_at(n->tok, "'%.*s' is an automatic object, which can't be in an address space of its own",
+            n->tok.len, n->tok.start);
     if (n->storage.len == 0)
         return;
     if (n->kind == NODE_PARAM && k != TOK_REGISTER) {
@@ -1320,6 +1333,9 @@ static const char *assignment_mismatch(struct sema *s, struct type *to, struct n
         return "drops the 'volatile' of what the pointer points to";
     if (dropped & Q_RESTRICT)
         return "drops the 'restrict' of what the pointer points to";
+    /* GNU C: x86's address spaces don't enclose each other, nor the generic one, either way */
+    if ((t->base->quals ^ to->base->quals) & (Q_SEG_GS | Q_SEG_FS))
+        return "mixes pointers to different address spaces";
     return NULL;
 }
 

@@ -657,6 +657,8 @@ static const struct keyword gnu_keywords[] = {
     { "__inline", TOK_INLINE },
     { "__inline__", TOK_INLINE },
     { "__restrict__", TOK_RESTRICT },
+    { "__seg_fs", TOK_SEG_FS },
+    { "__seg_gs", TOK_SEG_GS },
     { "__signed", TOK_SIGNED },
     { "__signed__", TOK_SIGNED },
     { "__typeof", TOK_TYPEOF },
@@ -994,6 +996,10 @@ const char *token_name(enum token_kind kind)
         return "'_Alignof'";
     case TOK_BUILTIN_OFFSETOF:
         return "'__builtin_offsetof'";
+    case TOK_SEG_FS:
+        return "'__seg_fs'";
+    case TOK_SEG_GS:
+        return "'__seg_gs'";
     case TOK_TYPES_COMPATIBLE:
         return "'__builtin_types_compatible_p'";
     case TOK_BUILTIN_VA_ARG:
