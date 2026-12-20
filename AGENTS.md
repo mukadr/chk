@@ -42,6 +42,7 @@ Every change is small enough to read in one sitting.
 2. **Every step adds a corpus test.** Add at least one `tests/ok/*.c` or `tests/ast/*.c`, and a `tests/err/*.c` when there is a natural error to show. An `ast` test is also accepted input, so it needs no `ok` twin; prefer it when the tree shows something worth checking, such as precedence.
 3. **Build and test before showing anything:** `make && make test`. The build must have no warnings and every earlier test must still pass.
    `make selfcheck` must pass too: chk checks its own source files, with the system headers.
+   So must `make msan` where Clang is installed: it runs the corpus and chk's own source files through chk built with MemorySanitizer, which reports a read of memory that was never set, such as a struct field nothing initialized. Such a read can pass every other test by chance.
 4. **Make sure a new test can actually fail.** When a test guards a subtle case, check that it fails without the fix. For example, the `int in;` test was checked against a scanner without the keyword-length check.
 5. **Show the full diff and explain it.** The explanation covers what changed, the grammar rule it implements, and what is worth noticing (precedence, associativity, why a check is needed).
 6. **Wait for review.** Commit only after the change is approved. Never batch several steps into one commit.

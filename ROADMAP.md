@@ -1062,8 +1062,9 @@ Steps:
 - **174b:** initializers that aren't a brace list, of a scalar, struct or union.
 - **174c:** calls: the number of arguments, each checked, and no `void` argument.
 - **174d:** the semantic phase's state zeroed whole, a fix found along the way.
-- **174e:** `return`.
-- **174f:** conditions of scalar type.
+- **174e:** `make msan`, a tooling step: the corpus under Clang's MemorySanitizer.
+- **174f:** `return`.
+- **174g:** conditions of scalar type.
 
 ### Semantic phase
 
@@ -1202,7 +1203,9 @@ A prototype takes as many arguments as it has parameters, `(void)` none, or at l
 `...`; an argument past them, or to a function declared with `()`, isn't checked, but can't be
 `void`. A `__builtin_va_list` converts to another, as `vfprintf` needs. `check()` zeroes its whole
 state at the start (174d): fields that steps 172a to 172f added, such as `unevaluated`, were never
-set, so a value error could go unreported by chance, as MemorySanitizer showed.
+set, so a value error could go unreported by chance, as MemorySanitizer showed. `make msan` (174e)
+runs the corpus and chk's own source files through chk built with Clang's MemorySanitizer, so a read
+of memory never set fails at the step that makes it.
 `check()` runs after `parse()`, so `--dump-ast` and plain `chk` report its errors alike.
 
 A pass over the tree after parsing, with a symbol table (the parser's name table, grown up), a tag
@@ -1263,8 +1266,8 @@ Nothing is evaluated today; every one of these is kept as written.
 
 **Types**
 
-- a `return` value against the function's type (174e), and a condition (`if`, `while`, `for`) of
-  scalar type (174f)
+- a `return` value against the function's type (174f), and a condition (`if`, `while`, `for`) of
+  scalar type (174g)
 
 ### Safe C checks (later)
 

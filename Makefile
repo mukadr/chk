@@ -2,6 +2,10 @@ CC = cc
 CFLAGS = -std=c89 -Wall -Wextra -pedantic -g -O2
 
 OBJS = main.o alloc.o scanner.o pp.o parser.o ast.o type.o target.o sema.o u64.o
+HDRS = alloc.h ast.h chk.h parser.h pp.h scanner.h sema.h target.h type.h u64.h
+
+# Clang, for make msan: MemorySanitizer is Clang's.
+MSAN_CC = clang
 
 chk: $(OBJS)
 	$(CC) $(CFLAGS) -o $@ $(OBJS)
@@ -24,7 +28,15 @@ test: chk
 selfcheck: chk
 	CC="$(CC)" sh tests/selfcheck.sh $(OBJS:.o=.c)
 
-clean:
-	rm -f chk $(OBJS)
+# chk built with Clang's MemorySanitizer, which reports a read of memory that was never set.
+chk-msan: $(OBJS:.o=.c) $(HDRS)
+	$(MSAN_CC) -std=c89 -g -O1 -fsanitize=memory -fsanitize-memory-track-origins -o $@ $(OBJS:.o=.c)
 
-.PHONY: test selfcheck clean
+# The corpus and chk's own source files, run through chk-msan.
+msan: chk-msan
+	CC="$(CC)" sh tests/msan.sh $(OBJS:.o=.c)
+
+clean:
+	rm -f chk chk-msan $(OBJS)
+
+.PHONY: test selfcheck msan clean
