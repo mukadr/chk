@@ -690,6 +690,7 @@ static const struct keyword gnu_keywords[] = {
     { "__attribute__", TOK_ATTRIBUTE },
     { "__auto_type", TOK_AUTO_TYPE },
     { "__builtin_choose_expr", TOK_CHOOSE_EXPR },
+    { "__builtin_has_attribute", TOK_HAS_ATTRIBUTE },
     { "__builtin_types_compatible_p", TOK_TYPES_COMPATIBLE },
     { "__complex", TOK_COMPLEX },
     { "__complex__", TOK_COMPLEX },
@@ -1055,6 +1056,8 @@ const char *token_name(enum token_kind kind)
         return "'__builtin_types_compatible_p'";
     case TOK_CHOOSE_EXPR:
         return "'__builtin_choose_expr'";
+    case TOK_HAS_ATTRIBUTE:
+        return "'__builtin_has_attribute'";
     case TOK_BUILTIN_VA_ARG:
         return "'__builtin_va_arg'";
     case TOK_EXTENSION:

@@ -1,0 +1,65 @@
+unit
+  var char buf[4]
+    attribute nonstring
+  var int w
+    attribute unused
+  var int w
+  struct S
+    field char id[4]
+      attribute __nonstring__
+  var struct S@6:8 s
+  var struct S@6:8 *sp
+  struct P
+    attribute packed
+    field int a
+  var int v
+    attribute aligned
+      number 16
+  func void init
+    attribute constructor
+    param void
+  enum
+    enumerator BUF = 1
+      has_attribute __builtin_has_attribute : int
+        ident buf -> var 3:6 : char [4]
+        attribute nonstring
+    enumerator BUF2 = 1
+      has_attribute __builtin_has_attribute : int
+        ident buf -> var 3:6 : char [4]
+        attribute __nonstring__
+    enumerator W = 1
+      has_attribute __builtin_has_attribute : int
+        ident w -> var 5:5 : int
+        attribute unused
+    enumerator MEMBER = 1
+      has_attribute __builtin_has_attribute : int
+        dot id -> field 6:17 : char [4]
+          ident s -> var 6:57 : struct S@6:8
+        attribute nonstring
+    enumerator ARROW = 1
+      has_attribute __builtin_has_attribute : int
+        arrow id -> field 6:17 : char [4]
+          ident sp -> var 6:61 : struct S@6:8 *
+        attribute nonstring
+    enumerator TAG = 1
+      has_attribute __builtin_has_attribute : int
+        type struct P@7:32
+        attribute packed
+    enumerator NOT
+      has_attribute __builtin_has_attribute : int
+        ident w -> var 5:5 : int
+        attribute nonstring
+    enumerator CONST
+      has_attribute __builtin_has_attribute : int
+        ident init -> func 9:6 : void (void)
+        attribute const
+    enumerator ARGS
+      has_attribute __builtin_has_attribute : int
+        ident v -> var 8:5 : int
+        attribute aligned
+          number 16
+  static_assert
+    has_attribute __builtin_has_attribute : int
+      ident buf -> var 3:6 : char [4]
+      attribute nonstring
+    string "a string that needn't end in 0"

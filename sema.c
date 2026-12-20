@@ -2515,6 +2515,52 @@ static struct u64 char_value(const struct sema *s, struct token t)
 
 static enum constness evaluate(struct sema *s, const struct node *n, struct u64 *v);
 
+/* The attribute name t without the __ it may be written between, as __packed__ is packed. */
+static struct token bare_attribute(struct token t)
+{
+    if (t.len > 4 && strncmp(t.start, "__", 2) == 0 && strncmp(t.start + t.len - 2, "__", 2) == 0) {
+        t.start += 2;
+        t.len -= 4;
+    }
+    return t;
+}
+
+/* Does the list of attribute nodes attrs have one with the name of the attribute node a? */
+static int has_attribute_in(const struct node *attrs, const struct node *a)
+{
+    struct token name = bare_attribute(a->tok), t;
+
+    for (; attrs != NULL; attrs = attrs->next) {
+        t = bare_attribute(attrs->tok);
+        if (t.len == name.len && strncmp(t.start, name.start, (size_t)name.len) == 0)
+            return 1;
+    }
+    return 0;
+}
+
+/*
+ * Has what GNU C's __builtin_has_attribute n asks about the attribute it
+ * names, as far as chk can tell? What a name declares, in any declaration of
+ * it so far, or a member; else the struct, union or enum the type, or the
+ * expression's, is.
+ */
+static int is_attribute_known(const struct node *n)
+{
+    const struct node *what = n->lhs, *d;
+    const struct type *t = what->kind == NODE_TYPE ? what->type : what->etype;
+
+    if (what->kind == NODE_IDENT) {
+        for (d = what->decl; d != NULL; d = d->redeclares) {
+            if (has_attribute_in(d->attrs, n->rhs))
+                return 1;
+        }
+    }
+    if ((what->kind == NODE_DOT || what->kind == NODE_ARROW) && what->decl != NULL &&
+        has_attribute_in(what->decl->attrs, n->rhs))
+        return 1;
+    return t != NULL && is_tagged(t) && t->decl != NULL && has_attribute_in(t->decl->attrs, n->rhs);
+}
+
 /*
  * The type of GNU C's __builtin_choose_expr n: that of the operand its first,
  * an integer constant expression, chooses, the second if it isn't 0, else the
@@ -2737,6 +2783,18 @@ static enum constness evaluate(struct sema *s, const struct node *n, struct u64 
         return n->decl != NULL ? evaluate(s, n->decl->rhs, v) : NOT_CONSTANT;
     case NODE_CHOOSE_EXPR:          /* GNU C: so is this, once known */
         return selection(n) != NULL ? evaluate(s, selection(n), v) : CONSTANT_LATER;
+    case NODE_HAS_ATTRIBUTE:
+        /*
+         * GNU C: 1 where chk finds the attribute. Else it may still come
+         * through a typedef, which chk doesn't keep, and arguments, as in
+         * aligned(16), are compared as GCC has it for each attribute, which
+         * chk doesn't do yet: the value waits, as a sizeof's of a struct does.
+         */
+        if (n->rhs->lhs == NULL && is_attribute_known(n)) {
+            *v = u64_from(1);
+            return CONSTANT;
+        }
+        return CONSTANT_LATER;
     case NODE_TYPES_COMPATIBLE:     /* qualifiers at the top, and on an array's elements, don't count */
         *v = u64_from(compatible(without_quals(n->lhs->type), without_quals(n->rhs->type)));
         return CONSTANT;
@@ -2949,6 +3007,13 @@ static void check_expression(struct sema *s, struct node *n)
         break;
     case NODE_CHOOSE_EXPR:
         n->etype = choose_type(s, n);
+        break;
+    case NODE_HAS_ATTRIBUTE:        /* 1, or not known yet: an int, and an integer constant */
+        if (n->lhs->kind == NODE_TYPE)
+            check_type(s, n->lhs->type);
+        else
+            check_expression(s, n->lhs);
+        n->etype = type_basic(TY_INT);
         break;
     case NODE_TYPES_COMPATIBLE:     /* 1 or 0: an int, and an integer constant */
         check_expression(s, n->lhs);
@@ -3444,6 +3509,7 @@ static enum init_constness init_constant_kind(struct sema *s, const struct node 
     case NODE_CHAR:
     case NODE_OFFSETOF:
     case NODE_TYPES_COMPATIBLE:
+    case NODE_HAS_ATTRIBUTE:
         return ARITHMETIC_CONSTANT;
     case NODE_LABEL_ADDR:   /* GNU C: a label's address, known once the function is */
         return ADDRESS_CONSTANT;

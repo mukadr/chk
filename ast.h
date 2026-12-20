@@ -116,6 +116,9 @@
  *     choose_expr
  *             tok: the keyword; lhs: the condition; rhs, els: the two expressions;
  *             decl: the one it chooses, once checked (GNU C's __builtin_choose_expr)
+ *     has_attribute
+ *             tok: the keyword; lhs: a type node, or an expression; rhs: the attribute node
+ *             asked about (GNU C's __builtin_has_attribute)
  */
 
 enum node_kind {
@@ -156,6 +159,7 @@ enum node_kind {
     NODE_GENERIC,
     NODE_GENERIC_ASSOC,
     NODE_GOTO,
+    NODE_HAS_ATTRIBUTE,
     NODE_IDENT,
     NODE_IF,
     NODE_INDEX,

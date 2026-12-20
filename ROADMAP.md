@@ -919,6 +919,12 @@ Steps, in order:
     `long long`, and each of its enumerators has that type; the dump shows it. An enum whose
     values all fit an `int` is as in C. chk computes in 64 bits, so where GCC 16 goes on to
     `__int128`, as for `-1` and `0xffffffffffffffffUL` in one enum, chk reports an error.
+    `__builtin_has_attribute(x, attr)` (262) is GNU C's: 1 where chk finds the attribute, written
+    plain or between `__`, on a declaration of the name `x`, on the member `x` names, or on the
+    struct, union or enum that the type `x`, or its type, is. Else its value waits, as a struct's
+    `sizeof` does: the attribute may come through a typedef, which chk doesn't keep, and one asked
+    with arguments, as `aligned(16)`, GCC compares in its own way for each attribute. The
+    kernel's `__must_be_cstr` asserts with it that an array is no `nonstring` one.
 
 Each is several steps; the survey's first errors pick the order within them. Some steps fix what the
 survey shows chk did wrong all along: pp-numbers (202), which the scanner read as constants, so

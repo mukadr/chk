@@ -715,26 +715,50 @@ static int is_attribute_word(struct parser *p)
 }
 
 /*
+ * attribute:
+ *     word ('(' (assignment-expression (',' assignment-expression)*)? ')')?
+ *
+ * One of GNU C's attributes, as GCC reads it: a word, a name or a keyword
+ * such as const, which may take arguments. Returns its attribute node, whose
+ * lhs lists the arguments. What each attribute means, and which arguments it
+ * takes, is for the semantic phase: the arguments are read as expressions, so
+ * format(printf, 1, 2) has the name printf, and mode(DI) the name DI, which no
+ * declaration needs to declare.
+ */
+static struct node *parse_attribute(struct parser *p)
+{
+    struct node *n, *arg, **arg_tail;
+
+    if (!is_attribute_word(p))
+        expected(p, "the name of an attribute");
+    n = new_leaf(NODE_ATTRIBUTE, p->tok);
+    advance(p);
+    if (accept(p, TOK_LPAREN) && !accept(p, TOK_RPAREN)) {
+        arg_tail = &n->lhs;
+        do {
+            arg = parse_assignment_expression(p);
+            *arg_tail = arg;
+            arg_tail = &arg->next;
+        } while (accept(p, TOK_COMMA));
+        expect(p, TOK_RPAREN);
+    }
+    return n;
+}
+
+/*
  * attributes:
  *     attribute-specifier+
  *
  * attribute-specifier:
  *     '__attribute__' '(' '(' attribute? (',' attribute?)* ')' ')'
  *
- * attribute:
- *     word ('(' (assignment-expression (',' assignment-expression)*)? ')')?
- *
- * GNU C's attributes, as GCC reads them: each is a word, a name or a keyword
- * such as const, which may take arguments; an empty one is allowed and makes
- * nothing. The current token is the first __attribute__. Returns a list of
- * attribute nodes, in source order, or NULL if every one was empty. What each
- * attribute means, and which arguments it takes, is for the semantic phase:
- * the arguments are read as expressions, so format(printf, 1, 2) has the name
- * printf, and mode(DI) the name DI, which no declaration needs to declare.
+ * GNU C's attributes: an empty one is allowed and makes nothing. The current
+ * token is the first __attribute__. Returns a list of attribute nodes, in
+ * source order, or NULL if every one was empty.
  */
 static struct node *parse_attributes(struct parser *p)
 {
-    struct node *first = NULL, **tail = &first, *arg, **arg_tail;
+    struct node *first = NULL, **tail = &first;
 
     while (accept(p, TOK_ATTRIBUTE)) {
         expect(p, TOK_LPAREN);
@@ -742,19 +766,7 @@ static struct node *parse_attributes(struct parser *p)
         do {
             if (p->tok.kind == TOK_COMMA || p->tok.kind == TOK_RPAREN)
                 continue;   /* an empty attribute */
-            if (!is_attribute_word(p))
-                expected(p, "the name of an attribute");
-            *tail = new_leaf(NODE_ATTRIBUTE, p->tok);
-            advance(p);
-            if (accept(p, TOK_LPAREN) && !accept(p, TOK_RPAREN)) {
-                arg_tail = &(*tail)->lhs;
-                do {
-                    arg = parse_assignment_expression(p);
-                    *arg_tail = arg;
-                    arg_tail = &arg->next;
-                } while (accept(p, TOK_COMMA));
-                expect(p, TOK_RPAREN);
-            }
+            *tail = parse_attribute(p);
             tail = &(*tail)->next;
         } while (accept(p, TOK_COMMA));
         expect(p, TOK_RPAREN);
@@ -1611,6 +1623,7 @@ static struct node *parse_statement_expression(struct parser *p, struct token lp
  *     '__builtin_offsetof' '(' type-name ',' member-designator ')'
  *     '__builtin_choose_expr' '(' assignment-expression ',' assignment-expression ','
  *         assignment-expression ')'
+ *     '__builtin_has_attribute' '(' (type-name | assignment-expression) ',' attribute ')'
  *
  * A compound literal is a postfix expression in C's grammar, but it starts
  * with a '(', so it is read here. A cast can't stand where a primary
@@ -1620,7 +1633,9 @@ static struct node *parse_statement_expression(struct parser *p, struct token lp
  * it can't be a call, and nor can __builtin_offsetof, which <stddef.h> makes
  * offsetof(T, m) into: where the member m starts in the struct T. GNU C's
  * __builtin_choose_expr is one of its last two operands, as its first, a
- * constant, says: which, the semantic phase works out.
+ * constant, says: which, the semantic phase works out. GNU C's
+ * __builtin_has_attribute asks whether a declaration or a type has an
+ * attribute.
  */
 static struct node *parse_primary_expression(struct parser *p)
 {
@@ -1658,6 +1673,16 @@ static struct node *parse_primary_expression(struct parser *p)
     }
     if (accept(p, TOK_GENERIC))
         return parse_generic_selection(p);
+    if (accept(p, TOK_HAS_ATTRIBUTE)) {
+        n = new_node(NODE_HAS_ATTRIBUTE);
+        n->tok = p->prev;       /* for errors */
+        expect(p, TOK_LPAREN);
+        n->lhs = is_type_start(p) ? parse_type_name(p) : parse_assignment_expression(p);
+        expect(p, TOK_COMMA);
+        n->rhs = parse_attribute(p);
+        expect(p, TOK_RPAREN);
+        return n;
+    }
     if (accept(p, TOK_CHOOSE_EXPR)) {
         n = new_node(NODE_CHOOSE_EXPR);
         n->tok = p->prev;       /* for errors */
