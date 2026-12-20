@@ -962,7 +962,8 @@ static enum token_kind assigned_operator(enum token_kind op)
  * assignment (C99 6.5.16.1)? Two numbers convert, and two compatible structs
  * or unions; a pointer takes a null pointer constant, or a pointer to a
  * compatible type, or one with void *, if what it points to has every
- * qualifier of what from points to; and a _Bool takes a pointer. NULL if it
+ * qualifier of what from points to; and a _Bool takes a pointer. So does a
+ * __builtin_va_list take another, as GCC has it. NULL if it
  * can, or what is wrong, for an error that begins with the conversion's part
  * in the program, such as "the assignment". See ROADMAP.md, "Assignment
  * conversion design".
@@ -980,6 +981,8 @@ static const char *assignment_mismatch(struct sema *s, struct type *to, struct n
     if (is_arithmetic(to) && is_arithmetic(t))
         return NULL;
     if ((to->kind == TY_STRUCT || to->kind == TY_UNION) && compatible(to, t))
+        return NULL;
+    if (to->kind == TY_VA_LIST && t->kind == TY_VA_LIST)    /* GCC's, which it passes to vprintf */
         return NULL;
     if (to->kind == TY_BOOL && t->kind == TY_PTR)
         return NULL;
@@ -1206,6 +1209,56 @@ static struct type *call_type(struct sema *s, struct node *n)
             ret->tag.len, ret->tag.start);
     }
     return unqualified(ret);
+}
+
+/* An error about argument index of the call n, which says why: mismatch. */
+static void argument_error(const struct node *n, struct token where, int index, const char *mismatch)
+{
+    if (n->lhs->kind == NODE_IDENT)
+        error_at(where, "argument %d of '%.*s' %s", index, n->lhs->tok.len, n->lhs->tok.start, mismatch);
+    error_at(where, "argument %d of the function called %s", index, mismatch);
+}
+
+/*
+ * The arguments of the call n to a function whose parameters are params
+ * (C99 6.5.2.2): with a prototype, as many as there are parameters, (void)
+ * being none, or at least as many with ..., each converted as if by
+ * assignment to its parameter's type, adjusted and unqualified. One past the
+ * parameters, or to a function declared with (), may be anything but void.
+ */
+static void check_arguments(struct sema *s, struct node *n, struct node *params)
+{
+    struct node *arg, *param;
+    const char *mismatch;
+    int index = 0, count = 0, needed = 0, prototype = params != NULL;
+
+    if (prototype && params->kind == NODE_PARAM && params->type->kind == TY_VOID && params->next == NULL)
+        params = NULL;      /* (void): a prototype with no parameters */
+    for (arg = n->rhs; arg != NULL; arg = arg->next)
+        count++;
+    for (param = params; param != NULL && param->kind == NODE_PARAM; param = param->next)
+        needed++;
+    if (prototype && (count < needed || (count > needed && param == NULL))) {
+        if (n->lhs->kind == NODE_IDENT) {
+            error_at(n->tok, "'%.*s' takes %s%d argument%s, not %d", n->lhs->tok.len, n->lhs->tok.start,
+                param != NULL ? "at least " : "", needed, needed == 1 ? "" : "s", count);
+        }
+        error_at(n->tok, "the function called takes %s%d argument%s, not %d", param != NULL ? "at least " : "",
+            needed, needed == 1 ? "" : "s", count);
+    }
+    for (arg = n->rhs, param = params; arg != NULL; arg = arg->next) {
+        index++;
+        if (param != NULL && param->kind == NODE_PARAM) {
+            mismatch = assignment_mismatch(s, unqualified(adjusted(param->type)), arg);
+            param = param->next;
+        } else if (arg->etype != NULL && arg->etype->kind == TY_VOID) {
+            mismatch = "uses the value of a void expression, which has none";
+        } else {
+            mismatch = NULL;
+        }
+        if (mismatch != NULL)
+            argument_error(n, arg->tok, index, mismatch);
+    }
 }
 
 /*
@@ -2223,6 +2276,8 @@ static void check_expression(struct sema *s, struct node *n)
         check_expression(s, n->lhs);
         check_expressions(s, n->rhs);
         n->etype = call_type(s, n);
+        if (n->etype != NULL)
+            check_arguments(s, n, converted(n->lhs->etype)->base->params);
         break;
     case NODE_INDEX:
         check_expression(s, n->lhs);

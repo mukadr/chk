@@ -1195,7 +1195,11 @@ one with a `void *` where what the left one points to has every qualifier of wha
 does, and a pointer to a `_Bool`. An error names the conversion's part, `the assignment`, and the
 mismatch, as chk only spells basic types in a message. So is a scalar's, struct's or union's
 initializer that isn't a brace list (174b): `the initialization of 'p'`; the variable's own
-qualifiers don't count.
+qualifiers don't count. So is each argument of a call with a prototype (174c), to its parameter's
+type, adjusted and unqualified: `argument 2 of 'f'`, or `of the function called` through a pointer.
+A prototype takes as many arguments as it has parameters, `(void)` none, or at least as many with
+`...`; an argument past them, or to a function declared with `()`, isn't checked, but can't be
+`void`. A `__builtin_va_list` converts to another, as `vfprintf` needs.
 `check()` runs after `parse()`, so `--dump-ast` and plain `chk` report its errors alike.
 
 A pass over the tree after parsing, with a symbol table (the parser's name table, grown up), a tag
@@ -1256,8 +1260,6 @@ Nothing is evaluated today; every one of these is kept as written.
 
 **Types**
 
-- calls: the number and types of the arguments against a prototype (174c, "Assignment
-  conversion design")
 - a `return` value against the function's type (174d), and a condition (`if`, `while`, `for`) of
   scalar type (174e)
 
