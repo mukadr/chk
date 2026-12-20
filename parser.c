@@ -1902,8 +1902,9 @@ static struct node *parse_tag_declaration(struct parser *p, struct type *base, s
  *
  * typedef is a storage class, so it may stand anywhere among the specifiers:
  * typedef int T, int typedef T and const typedef int T are the same. A typedef
- * takes no initializer and no body, and needs a name: typedef struct S; is an
- * error.
+ * takes no initializer and no body. With no name, typedef struct S; declares
+ * the tag alone, as struct S; does, which C99 allows: parse_tag_declaration
+ * reads it first, and the typedef is of no use, as GCC warns.
  *
  * Returns a list of typedef nodes, one per declarator, after def, the node of
  * a struct defined in the specifiers. As with vars, each declarator has its own
@@ -2035,8 +2036,9 @@ static struct node *parse_init_declarator(struct parser *p, struct type *base, s
  *     type-specifiers init-declarator (',' init-declarator)* ';'
  *     type-specifiers ';'
  *
- * The specifiers include the storage class. A typedef is read by
- * parse_typedef_declarators, before the declaration of a lone tag is looked for.
+ * The specifiers include the storage class. A lone tag is looked for first,
+ * typedef or not, as typedef struct S; declares only S; then a typedef is read
+ * by parse_typedef_declarators.
  *
  * Returns a list of var or typedef nodes, one per declarator, chained
  * through next. A declaration with no declarator must declare a tag, and makes
@@ -2054,11 +2056,11 @@ static struct node *parse_declaration(struct parser *p)
     int is_inline;
 
     base = parse_type_specifiers(p, &def, &storage, &is_inline);
-    if (is_typedef(storage))
-        return parse_typedef_declarators(p, base, def, is_inline);
     first = parse_tag_declaration(p, base, def);
     if (first != NULL)
         return first;
+    if (is_typedef(storage))
+        return parse_typedef_declarators(p, base, def, is_inline);
     first = last = parse_init_declarator(p, base, storage, is_inline);
     while (accept(p, TOK_COMMA))
         last = last->next = parse_init_declarator(p, base, storage, is_inline);
@@ -2212,11 +2214,11 @@ static struct node *parse_external_declaration(struct parser *p)
 
     skip_extension(p);
     base = parse_type_specifiers(p, &def, &storage, &is_inline);
-    if (is_typedef(storage))
-        return parse_typedef_declarators(p, base, def, is_inline);
     first = parse_tag_declaration(p, base, def);
     if (first != NULL)
         return first;
+    if (is_typedef(storage))
+        return parse_typedef_declarators(p, base, def, is_inline);
     first = parse_init_declarator(p, base, storage, is_inline);
     if (first->kind == NODE_FUNC && p->tok.kind != TOK_COMMA && p->tok.kind != TOK_SEMI) {
         outer = begin_scope(p);
