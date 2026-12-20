@@ -159,6 +159,7 @@ struct node {
                            value_known */
     int static_storage; /* var: 1 once the semantic phase has seen that it lives as long as the program,
                            declared at file scope, static or extern (C99 6.2.4) */
+    int file_scope;     /* var, func: 1 once the semantic phase has seen it declared at file scope */
 };
 
 struct node *new_node(enum node_kind kind);

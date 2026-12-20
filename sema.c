@@ -29,6 +29,16 @@ struct linked {
     struct linked *next;    /* the next in the same bucket */
 };
 
+/*
+ * What an inline definition of external linkage can't have (C99 6.7.4p3), in
+ * the body of the function: whether it is one is known at the file's end, as a
+ * later declaration with no inline makes it an external definition.
+ */
+struct inline_use {
+    struct node *function;  /* the definition whose body has it */
+    struct node *at;        /* a modifiable static object it defines, or a name of internal linkage */
+};
+
 /* A case label of a switch, and its value in the type of the controlling expression. */
 struct case_value {
     struct u64 value;
@@ -62,6 +72,8 @@ struct sema {
     struct node **members;          /* the named members of the struct being checked: see check_members */
     size_t nmembers;
     struct linked *linked[LINKED_BUCKETS];  /* the names with linkage so far, by the hash of the name */
+    struct inline_use *inline_uses; /* in the bodies of inline functions, to tell at the file's end */
+    size_t ninline_uses;
 };
 
 /* Report an error at token t and stop. */
@@ -269,6 +281,49 @@ static int is_internal(struct node *n)
     if ((n->storage.kind == TOK_EXTERN || n->kind == NODE_FUNC) && n->outer != NULL)
         return is_internal(n->outer);     /* a block's extern int x;, after static int x; */
     return 0;
+}
+
+/*
+ * Note at, in the body of the function being checked, if that is inline: only
+ * its body can be an inline definition. See struct inline_use.
+ */
+static void note_inline_use(struct sema *s, struct node *at)
+{
+    if (s->function == NULL || !s->function->is_inline)
+        return;
+    if (may_be_full(s->ninline_uses))
+        s->inline_uses = grow(s->inline_uses,
+            (s->ninline_uses > 0 ? 2 * s->ninline_uses : 1) * sizeof(*s->inline_uses));
+    s->inline_uses[s->ninline_uses].function = s->function;
+    s->inline_uses[s->ninline_uses].at = at;
+    s->ninline_uses++;
+}
+
+/*
+ * Is the definition f an inline definition of external linkage (C99 6.7.4p7)?
+ * Every declaration of its name at file scope, in unit, is inline, and none is
+ * extern; and it isn't static. Else it is an external definition, or of
+ * internal linkage, and its body may have what an inline one can't.
+ */
+static int is_inline_definition(const struct node *unit, struct node *f)
+{
+    struct node *n;
+
+    for (n = unit->lhs; n != NULL; n = n->next) {
+        if (n->kind != NODE_FUNC || n->tok.len != f->tok.len || memcmp(n->tok.start, f->tok.start, f->tok.len) != 0)
+            continue;
+        if (!n->is_inline || n->storage.kind == TOK_EXTERN || is_internal(n))
+            return 0;
+    }
+    return 1;
+}
+
+/* Is a static object of type t modifiable, not const, its elements' type for an array (C99 6.7.4p3)? */
+static int is_modifiable_object(const struct type *t)
+{
+    while (t->kind == TY_ARRAY)
+        t = t->base;
+    return !(t->quals & Q_CONST);
 }
 
 /*
@@ -2482,6 +2537,10 @@ static void check_expression(struct sema *s, struct node *n)
         if (n->decl == NULL)
             error_at(n->tok, "'%.*s' undeclared", n->tok.len, n->tok.start);
         n->etype = name_type(n->decl);
+        /* a name of internal linkage: declared at file scope or extern, not a block's static object */
+        if ((n->decl->kind == NODE_FUNC || (n->decl->kind == NODE_VAR &&
+            (n->decl->file_scope || n->decl->storage.kind == TOK_EXTERN))) && is_internal(n->decl))
+            note_inline_use(s, n);
         break;
     case NODE_NUMBER:
         if (n->tok.kind == TOK_NUMBER)
@@ -3361,6 +3420,9 @@ static void check_declaration(struct sema *s, struct node *n)
     switch (n->kind) {
     case NODE_VAR:
         n->static_storage = s->file_scope || n->storage.kind == TOK_STATIC || n->storage.kind == TOK_EXTERN;
+        n->file_scope = s->file_scope;
+        if (!s->file_scope && n->storage.kind == TOK_STATIC && is_modifiable_object(n->type))
+            note_inline_use(s, n);
         check_storage(s, n);
         check_shape(s, n);
         check_complete(s, n);   /* before check_type, for a message that names n */
@@ -3373,6 +3435,7 @@ static void check_declaration(struct sema *s, struct node *n)
         }
         break;
     case NODE_FUNC:
+        n->file_scope = s->file_scope;
         check_storage(s, n);
         check_shape(s, n);
         check_type(s, n->type);
@@ -3696,6 +3759,7 @@ void check(struct node *unit, const struct target *target)
     struct sema s;
     struct node *n;
     struct type *t;
+    struct inline_use *u;
     size_t i;
 
     memset(&s, 0, sizeof(s));   /* every count 0 and every list empty, as alloc() leaves memory */
@@ -3714,6 +3778,18 @@ void check(struct node *unit, const struct target *target)
             link_gotos(&s);
         }
     }
+    for (i = 0; i < s.ninline_uses; i++) {
+        u = &s.inline_uses[i];
+        if (!is_inline_definition(unit, u->function))
+            continue;
+        if (u->at->kind == NODE_VAR) {
+            error_at(u->at->tok, "'%.*s' is a modifiable static object, which the inline definition of '%.*s', "
+                "of external linkage, can't define", u->at->tok.len, u->at->tok.start, u->function->tok.len,
+                u->function->tok.start);
+        }
+        error_at(u->at->tok, "'%.*s' has internal linkage, which the inline definition of '%.*s', of external "
+            "linkage, can't refer to", u->at->tok.len, u->at->tok.start, u->function->tok.len, u->function->tok.start);
+    }
     /* C99 6.9.2: a tentative definition takes its type as the file leaves it */
     for (i = 0; i < s.ntentative; i++) {
         t = s.tentative[i]->type;
@@ -3729,4 +3805,5 @@ void check(struct node *unit, const struct target *target)
     free(s.complete);
     free(s.tentative);
     free(s.members);
+    free(s.inline_uses);
 }

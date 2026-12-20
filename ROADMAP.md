@@ -1341,7 +1341,13 @@ to `int` or `unsigned int` by its type's sign; wider, of a type GCC allows, it k
 Clang has it, where GCC gives it a type of its own, `unsigned long:40`. So `s.u3 < -1`, with
 `unsigned u3 : 3`, compares signed. The promotions see it so in the usual arithmetic conversions,
 unary `+`, `-` and `~`, a shift's left operand, `?:` and a switch; the field keeps its declared
-type, and a comma and an assignment don't promote.
+type, and a comma and an assignment don't promote. An inline definition of external linkage (190a,
+C99 6.7.4p3) defines no modifiable object of static storage duration, `static int n;` in its body
+but not `static const int n`, and refers to no name of internal linkage, `sizeof g` included.
+Whether a definition is one is known only at the file's end (6.7.4p7): every declaration of its name
+at file scope is `inline` and none is `extern`, so `inline int f(void) { ... } int f(void);` makes
+it an external definition, free of both rules. So what such a body holds is noted as it is checked,
+and judged after the last declaration.
 `check()` runs after `parse()`, so `--dump-ast` and plain `chk` report its errors alike.
 
 A pass over the tree after parsing, with a symbol table (the parser's name table, grown up), a tag
@@ -1352,10 +1358,8 @@ today.
 
 **Declarations**
 
-- the rest of `inline` (C99 6.7.4): an inline definition of external linkage defines no
-  modifiable object of static storage duration and refers to no name of internal linkage (p3);
-  and a function declared inline with external linkage is defined in the file (p6), which GCC
-  makes an error, `inline int f(void);` alone
+- a function declared inline with external linkage is defined in the file (C99 6.7.4p6), which
+  GCC makes an error, `inline int f(void);` alone
 
 ### Safe C checks (later)
 
