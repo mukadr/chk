@@ -155,6 +155,8 @@ struct node {
                            its integer type int, not unsigned int */
     struct u64 value;   /* enumerator: its value, an int; array size, bit-field width: its value; if
                            value_known */
+    int static_storage; /* var: 1 once the semantic phase has seen that it lives as long as the program,
+                           declared at file scope, static or extern (C99 6.2.4) */
 };
 
 struct node *new_node(enum node_kind kind);

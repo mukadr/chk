@@ -5,9 +5,10 @@ int f(void), y = 3;         /* a function, then an initialized variable */
 char *s = "text", c = 'c';
 long big = 1L << 20;
 int (*fp)(void) = f;        /* a pointer to a function is an object */
-int t = (1, 2);             /* the comma operator needs parentheses here */
 
 int main(void)
 {
-    return x + y;
+    int t = (1, 2);         /* the comma operator needs parentheses here; at file scope it is no constant */
+
+    return x + y + t;
 }

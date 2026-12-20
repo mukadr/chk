@@ -20,14 +20,16 @@ unit
       number 20 : int
   var int (*fp)(void)
     ident f -> func 4:5 : int (void)
-  var int t
-    binary , : int
-      number 1 : int
-      number 2 : int
   func int main
     param void
     block
+      var int t
+        binary , : int
+          number 1 : int
+          number 2 : int
       return
         binary + : int
-          ident x -> var 2:5 : int
-          ident y -> var 4:14 : int
+          binary + : int
+            ident x -> var 2:5 : int
+            ident y -> var 4:14 : int
+          ident t -> var 11:9 : int

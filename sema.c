@@ -48,6 +48,7 @@ struct sema {
     int unevaluated;    /* above 0 in an operand of a constant that is not evaluated, as in 0 && x */
     int quiet;          /* above 0 while a value is evaluated only to learn whether it is a constant */
     int failed;         /* 1 once a value C doesn't allow has been met quietly: see evaluate_quietly */
+    int constant_init;  /* 1 while the initializer of an object of static storage duration is checked */
     struct node **labels;           /* the labels of the function so far, in a list that grow keeps */
     size_t nlabels;
     struct node **gotos;            /* its gotos so far, linked to their labels once it has been read */
@@ -2209,6 +2210,8 @@ static enum constness evaluate(struct sema *s, const struct node *n, struct u64 
  */
 static void check_expression(struct sema *s, struct node *n)
 {
+    int outer;
+
     switch (n->kind) {
     case NODE_IDENT:
         /* C99 6.5.1: a name is an expression only if it is declared; C89 took an undeclared f() as a function */
@@ -2271,7 +2274,10 @@ static void check_expression(struct sema *s, struct node *n)
         else if (n->kind == NODE_COMPOUND)
             n->etype = compound_type(s, n);
         if (n->kind == NODE_COMPOUND) {
+            outer = s->constant_init;
+            s->constant_init = s->file_scope;   /* at file scope, it lives as long as the program */
             n->type = fill_braced(s, n->type, n->lhs, NULL);    /* (int []) { 1, 2 } is an int [2] */
+            s->constant_init = outer;
             n->etype = compound_type(s, n);
         }
         else if (n->kind == NODE_VA_ARG)
@@ -2551,6 +2557,192 @@ static void initializer_error(const struct node *var, struct token where, const 
     error_at(where, "the initialization of a compound literal %s", what);
 }
 
+/*
+ * What kind of constant an initializer is (C99 6.6p7-9): an arithmetic
+ * constant, which may hold floating constants and casts between arithmetic
+ * types, a null pointer constant among them; or an address constant, the
+ * address of an object of static storage duration or of a function, give or
+ * take an integer constant, or an integer constant cast to a pointer.
+ */
+enum init_constness {
+    NO_CONSTANT,
+    ARITHMETIC_CONSTANT,
+    ADDRESS_CONSTANT
+};
+
+static enum init_constness init_constant(struct sema *s, const struct node *n);
+
+/* Whether evaluating the integer expression n meets a value C doesn't allow, as 1 / 0 or an overflow. */
+static int fails_in_value(struct sema *s, const struct node *n)
+{
+    struct u64 v;
+    int failed = s->failed, fails;
+
+    s->failed = 0;
+    s->quiet++;
+    evaluate(s, n, &v);
+    s->quiet--;
+    fails = s->failed;
+    s->failed = failed;
+    return fails;
+}
+
+/*
+ * Whether the lvalue n designates an object of static storage duration or a
+ * function, without the value of any object being read: a variable declared
+ * at file scope, static or extern; a string; a compound literal at file
+ * scope; a member of one; an element by an integer constant; *p, p->m of an
+ * address constant p.
+ */
+static int is_static_place(struct sema *s, const struct node *n)
+{
+    switch (n->kind) {
+    case NODE_IDENT:
+        return n->decl->kind == NODE_FUNC || (n->decl->kind == NODE_VAR && n->decl->static_storage);
+    case NODE_STRING:
+        return 1;
+    case NODE_COMPOUND:
+        return s->file_scope;
+    case NODE_DOT:
+        return is_static_place(s, n->lhs);
+    case NODE_ARROW:
+        return init_constant(s, n->lhs) == ADDRESS_CONSTANT;
+    case NODE_INDEX:
+        return (init_constant(s, n->lhs) == ADDRESS_CONSTANT && init_constant(s, n->rhs) == ARITHMETIC_CONSTANT) ||
+            (init_constant(s, n->lhs) == ARITHMETIC_CONSTANT && init_constant(s, n->rhs) == ADDRESS_CONSTANT);
+    case NODE_UNARY:
+        return n->tok.kind == TOK_STAR && init_constant(s, n->lhs) == ADDRESS_CONSTANT;
+    default:
+        return 0;
+    }
+}
+
+/* An lvalue n: an address if it is an array or a function, which becomes its address; else its value is read. */
+static enum init_constness place_constant(struct sema *s, const struct node *n)
+{
+    if ((n->etype->kind == TY_ARRAY || n->etype->kind == TY_FUNC) && is_static_place(s, n))
+        return ADDRESS_CONSTANT;
+    return NO_CONSTANT;
+}
+
+/* Both operands arithmetic constants. */
+static enum init_constness both_arithmetic(struct sema *s, const struct node *a, const struct node *b)
+{
+    if (init_constant(s, a) == ARITHMETIC_CONSTANT && init_constant(s, b) == ARITHMETIC_CONSTANT)
+        return ARITHMETIC_CONSTANT;
+    return NO_CONSTANT;
+}
+
+/* The kind of constant n is, ignoring what isn't evaluated: the other arm of ?: with a constant condition. */
+static enum init_constness init_constant_kind(struct sema *s, const struct node *n)
+{
+    enum init_constness a, b;
+    struct u64 v;
+    struct type *t;
+
+    switch (n->kind) {
+    case NODE_NUMBER:
+    case NODE_CHAR:
+    case NODE_OFFSETOF:
+        return ARITHMETIC_CONSTANT;
+    case NODE_IDENT:
+        if (n->decl->kind == NODE_ENUMERATOR)
+            return ARITHMETIC_CONSTANT;
+        return place_constant(s, n);
+    case NODE_STRING:
+    case NODE_COMPOUND:
+    case NODE_DOT:
+    case NODE_ARROW:
+    case NODE_INDEX:
+        return place_constant(s, n);
+    case NODE_UNARY:
+        switch (n->tok.kind) {
+        case TOK_AMP:
+            return is_static_place(s, n->lhs) ? ADDRESS_CONSTANT : NO_CONSTANT;
+        case TOK_STAR:
+            return place_constant(s, n);
+        case TOK_SIZEOF:
+            t = n->lhs->kind == NODE_TYPE ? n->lhs->type : n->lhs->etype;
+            return t != NULL && is_variably_modified(s, t) ? NO_CONSTANT : ARITHMETIC_CONSTANT;
+        case TOK_PLUS:
+        case TOK_MINUS:
+        case TOK_TILDE:
+        case TOK_BANG:
+            return init_constant(s, n->lhs) == ARITHMETIC_CONSTANT ? ARITHMETIC_CONSTANT : NO_CONSTANT;
+        default:        /* ++, -- */
+            return NO_CONSTANT;
+        }
+    case NODE_CAST:
+        a = init_constant(s, n->lhs);
+        if (is_arithmetic(n->type))
+            return a == ARITHMETIC_CONSTANT ? ARITHMETIC_CONSTANT : NO_CONSTANT;
+        if (n->type->kind == TY_PTR &&
+            (a == ADDRESS_CONSTANT || (a == ARITHMETIC_CONSTANT && is_integer(converted(n->lhs->etype)))))
+            return ADDRESS_CONSTANT;
+        return NO_CONSTANT;
+    case NODE_BINARY:
+        switch (n->tok.kind) {
+        case TOK_ANDAND:
+        case TOK_OROR:
+            if (init_constant(s, n->lhs) != ARITHMETIC_CONSTANT)
+                return NO_CONSTANT;
+            if (evaluate_quietly(s, n->lhs, &v) == CONSTANT && u64_is_zero(v) == (n->tok.kind == TOK_ANDAND))
+                return ARITHMETIC_CONSTANT;     /* the right operand isn't evaluated */
+            return init_constant(s, n->rhs) == ARITHMETIC_CONSTANT ? ARITHMETIC_CONSTANT : NO_CONSTANT;
+        case TOK_PLUS:
+        case TOK_MINUS:
+            a = init_constant(s, n->lhs);
+            b = init_constant(s, n->rhs);
+            if (a == ARITHMETIC_CONSTANT && b == ARITHMETIC_CONSTANT)
+                return ARITHMETIC_CONSTANT;
+            if ((a == ADDRESS_CONSTANT && b == ARITHMETIC_CONSTANT && is_integer(converted(n->rhs->etype))) ||
+                (n->tok.kind == TOK_PLUS && b == ADDRESS_CONSTANT && a == ARITHMETIC_CONSTANT))
+                return ADDRESS_CONSTANT;
+            return NO_CONSTANT;
+        case TOK_COMMA:
+            return NO_CONSTANT;
+        default:
+            return both_arithmetic(s, n->lhs, n->rhs);
+        }
+    case NODE_COND:
+        if (init_constant(s, n->lhs) != ARITHMETIC_CONSTANT)
+            return NO_CONSTANT;
+        if (evaluate_quietly(s, n->lhs, &v) == CONSTANT)
+            return init_constant(s, u64_is_zero(v) ? n->els : n->rhs);
+        a = init_constant(s, n->rhs);
+        b = init_constant(s, n->els);
+        if (a == NO_CONSTANT || b == NO_CONSTANT)
+            return NO_CONSTANT;
+        return a == ARITHMETIC_CONSTANT && b == ARITHMETIC_CONSTANT ? ARITHMETIC_CONSTANT : ADDRESS_CONSTANT;
+    default:            /* assignments, ++ and --, calls, va_arg */
+        return NO_CONSTANT;
+    }
+}
+
+/*
+ * The kind of constant the expression n is. An integer one is evaluated too:
+ * a value C doesn't allow, such as 1 / 0, makes it none, as GCC has it. An
+ * expression whose type isn't known yet is taken for a constant.
+ */
+static enum init_constness init_constant(struct sema *s, const struct node *n)
+{
+    enum init_constness c;
+
+    if (n->etype == NULL)
+        return ARITHMETIC_CONSTANT;
+    c = init_constant_kind(s, n);
+    if (c == ARITHMETIC_CONSTANT && is_integer(converted(n->etype)) && fails_in_value(s, n))
+        return NO_CONSTANT;
+    return c;
+}
+
+/* The item n of an initializer: a constant if it initializes an object of static storage duration (C99 6.7.8p4). */
+static void check_constant(struct sema *s, const struct node *n, const struct node *var)
+{
+    if (s->constant_init && init_constant(s, n) == NO_CONSTANT)
+        initializer_error(var, n->tok, "is not a constant, which an object of static storage duration needs");
+}
+
 static int is_aggregate(const struct type *t)
 {
     return t->kind == TY_ARRAY || t->kind == TY_STRUCT || t->kind == TY_UNION;
@@ -2601,6 +2793,7 @@ static void fill_scalar(struct sema *s, struct type *t, struct node *n, const st
 
     if (mismatch != NULL)
         initializer_error(var, n->tok, mismatch);
+    check_constant(s, n, var);
 }
 
 /*
@@ -2781,7 +2974,7 @@ static int fill_next(struct sema *s, struct places *ps, struct node *n, const st
             check_string(t, n, var);
         } else if ((t->kind == TY_STRUCT || t->kind == TY_UNION) && n->etype != NULL &&
             compatible(unqualified(t), unqualified(n->etype))) {
-            ;
+            check_constant(s, n, var);
         } else if (is_aggregate(t)) {
             push_place(ps, first_place(s, t));
             continue;
@@ -2867,6 +3060,7 @@ static void check_initializer(struct sema *s, struct node *n)
 
     for (d = n->redeclares; d != NULL && t->kind == TY_ARRAY && t->size == NULL; d = d->redeclares)
         t = composite(t, d->type);  /* int a[3]; int a[] = { ... }; is filled as an int [3] */
+    s->constant_init = n->static_storage;
     if (n->lhs->kind == NODE_INIT) {
         t = fill_braced(s, t, n->lhs, n);
     } else if (t->kind == TY_ARRAY) {
@@ -2879,7 +3073,9 @@ static void check_initializer(struct sema *s, struct node *n)
         mismatch = assignment_mismatch(s, unqualified(t), n->lhs);
         if (mismatch != NULL)
             initializer_error(n, n->tok, mismatch);
+        check_constant(s, n->lhs, n);
     }
+    s->constant_init = 0;
     if (n->type->kind == TY_ARRAY && n->type->size == NULL)
         n->type = qualified(t, n->type->quals);     /* complete now, for sizeof and what comes after */
 }
@@ -2894,6 +3090,7 @@ static void check_declaration(struct sema *s, struct node *n)
 
     switch (n->kind) {
     case NODE_VAR:
+        n->static_storage = s->file_scope || n->storage.kind == TOK_STATIC || n->storage.kind == TOK_EXTERN;
         check_complete(s, n);   /* before check_type, for a message that names n */
         check_type(s, n->type); /* before check_redeclaration, which compares its array sizes */
         check_variable_size(s, n);

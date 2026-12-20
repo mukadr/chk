@@ -1281,7 +1281,15 @@ An array of unknown size (175d) takes its size from its initializer, one more th
 its list fills, or its string's length with the `'\0'`: the variable's type, a compound literal's
 and the `init` node's become arrays of that size, a made-up number node as a string's has, so the
 dump prints the size counted. A size from an earlier declaration comes first: `int a[2]; int a[] = {
-1, 2, 3 };` has too many items.
+1, 2, 3 };` has too many items. An object of static storage duration (175e), declared at file scope,
+`static` or `extern`, and a compound literal at file scope take constants, as C99 6.6p7-9 lists
+them: arithmetic constants, which may hold floating constants and casts between arithmetic types,
+and address constants, of an object of static storage duration or a function, give or take an
+integer constant, or an integer cast to a pointer. A value C doesn't allow, as `1 / 0` or an
+overflow, makes an integer expression no constant, as GCC has it, and an operand that isn't
+evaluated may be anything, `1 ? 2 : g` (C99 6.6p3). GCC accepts more, as C99 6.6p10 lets it, and chk
+doesn't: `(long) &g`, `!&g`, `&g == &g`, `"abc"[1]`, `&a[2] - &a[0]`. A var node's `static_storage`
+says how long it lives.
 `check()` runs after `parse()`, so `--dump-ast` and plain `chk` report its errors alike.
 
 A pass over the tree after parsing, with a symbol table (the parser's name table, grown up), a tag
@@ -1333,7 +1341,7 @@ Nothing is evaluated today; every one of these is kept as written.
 
 **Initializers** ("Initializer checking design")
 
-- constant initializers (175e), and variable length arrays (175f)
+- variable length arrays, which take no initializer, and compound literals of one (175f)
 
 ### Safe C checks (later)
 

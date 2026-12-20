@@ -9,9 +9,10 @@ unit
     string : int [11]
       string "narrow"
       string L"wide"
-  var int L
-    number 1 : int
+  enum
+    enumerator L = 1
+      number 1 : int
   var int l
     binary + : int
-      ident L -> var 6:5 : int
+      ident L -> enumerator 6:8 : int
       char 'x' : int
