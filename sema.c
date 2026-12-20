@@ -103,6 +103,7 @@ static void check_statement(struct sema *s, struct node *n);
 static void check_expression(struct sema *s, struct node *n);
 static void check_declaration(struct sema *s, struct node *n);
 static void check_param(struct sema *s, struct node *param);
+static struct type *statement_expression_type(struct sema *s, struct node *n);
 
 /*
  * Has the name n declares linkage, so that declarations of it in different
@@ -2608,6 +2609,9 @@ static void check_expression(struct sema *s, struct node *n)
     case NODE_STRING:
         n->etype = string_type(s, n);
         break;
+    case NODE_STMT_EXPR:
+        n->etype = statement_expression_type(s, n);
+        break;
     case NODE_UNARY:
         check_expression(s, n->lhs);
         if (n->tok.kind == TOK_INC || n->tok.kind == TOK_DEC || n->tok.kind == TOK_AMP)
@@ -3528,6 +3532,25 @@ static void check_asm(struct sema *s, struct node *n)
         if (t->quals & Q_CONST)
             error_at(e->tok, "an output operand of 'asm' can't be const");
     }
+}
+
+/*
+ * The type of the statement expression n (GNU C), once its block is checked:
+ * that of its last statement's value, converted as a value is, if it is an
+ * expression statement, or void. GCC takes one only in a function's body.
+ */
+static struct type *statement_expression_type(struct sema *s, struct node *n)
+{
+    struct node *last;
+
+    if (s->function == NULL)
+        error_at(n->tok, "a statement expression can only be inside a function");
+    check_statement(s, n->lhs);
+    for (last = n->lhs->lhs; last != NULL && last->next != NULL; last = last->next)
+        ;
+    if (last == NULL || last->kind != NODE_EXPR)
+        return type_basic(TY_VOID);
+    return converted(last->lhs->etype);
 }
 
 /*

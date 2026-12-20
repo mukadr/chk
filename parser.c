@@ -562,6 +562,7 @@ static struct type *parse_tag_specifier(struct parser *p, struct node **def);
 static struct type *parse_typeof_specifier(struct parser *p, struct node **def);
 static struct node *parse_type_name(struct parser *p);
 static struct node *parse_string(struct parser *p);
+static struct node *parse_compound_statement(struct parser *p);
 
 static struct node *parse_assignment_expression(struct parser *p);
 
@@ -1371,6 +1372,24 @@ static struct node *parse_member_designator(struct parser *p)
 }
 
 /*
+ * statement-expression:
+ *     '(' compound-statement ')'
+ *
+ * GNU C's ({ int t = x; t * t; }): its value is that of its last statement,
+ * if that is an expression statement. Only a function's body may hold one,
+ * which the semantic phase checks. lparen is its '(', already read.
+ */
+static struct node *parse_statement_expression(struct parser *p, struct token lparen)
+{
+    struct node *n;
+
+    n = new_leaf(NODE_STMT_EXPR, lparen);
+    n->lhs = parse_compound_statement(p);
+    expect(p, TOK_RPAREN);
+    return n;
+}
+
+/*
  * primary-expression:
  *     identifier
  *     number
@@ -1378,6 +1397,7 @@ static struct node *parse_member_designator(struct parser *p)
  *     character-constant
  *     string
  *     '(' expression ')'
+ *     statement-expression
  *     compound-literal
  *     '__builtin_va_arg' '(' assignment-expression ',' type-name ')'
  *     '__builtin_offsetof' '(' type-name ',' member-designator ')'
@@ -1440,6 +1460,8 @@ static struct node *parse_primary_expression(struct parser *p)
     }
     if (accept(p, TOK_LPAREN)) {
         lparen = p->prev;
+        if (p->tok.kind == TOK_LBRACE && p->pp.options->gnu)
+            return parse_statement_expression(p, lparen);
         if (is_type_start(p)) {
             n = parse_type_name(p);
             expect(p, TOK_RPAREN);
@@ -1593,6 +1615,8 @@ static struct node *parse_sizeof_operand(struct parser *p)
         return parse_unary_expression(p);
     }
     lparen = p->prev;
+    if (p->tok.kind == TOK_LBRACE && p->pp.options->gnu)
+        return parse_postfix_operators(p, parse_statement_expression(p, lparen));
     if (is_type_start(p)) {
         n = parse_type_name(p);
         expect(p, TOK_RPAREN);
@@ -1624,6 +1648,8 @@ static struct node *parse_cast_expression(struct parser *p)
     if (!accept(p, TOK_LPAREN))
         return parse_unary_expression(p);
     lparen = p->prev;
+    if (p->tok.kind == TOK_LBRACE && p->pp.options->gnu)
+        return parse_postfix_operators(p, parse_statement_expression(p, lparen));
     if (is_type_start(p)) {
         n = parse_type_name(p);
         expect(p, TOK_RPAREN);
@@ -1905,7 +1931,6 @@ static struct node *parse_expression(struct parser *p)
     return n;
 }
 
-static struct node *parse_compound_statement(struct parser *p);
 static struct node *parse_declaration(struct parser *p);
 
 /*

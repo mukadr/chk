@@ -125,6 +125,8 @@ static const char *node_name(enum node_kind kind)
         return "return";
     case NODE_STATIC_ASSERT:
         return "static_assert";
+    case NODE_STMT_EXPR:
+        return "stmt_expr";
     case NODE_STRING:
         return "string";
     case NODE_STRUCT:
@@ -516,7 +518,7 @@ static int keeps_keyword(const struct node *n)
         n->kind == NODE_CALL || n->kind == NODE_INDEX || n->kind == NODE_CAST || n->kind == NODE_COMPOUND ||
         n->kind == NODE_VA_ARG || n->kind == NODE_OFFSETOF || n->kind == NODE_COND || n->kind == NODE_RETURN ||
         n->kind == NODE_INIT || n->kind == NODE_STATIC_ASSERT || n->kind == NODE_ASM ||
-        n->kind == NODE_RANGE;
+        n->kind == NODE_RANGE || n->kind == NODE_STMT_EXPR;
 }
 
 /*

@@ -1,0 +1,98 @@
+unit
+  func int g
+    param int x
+    param long y
+    block
+      var long m
+        stmt_expr : long
+          block
+            var int _a
+              ident x -> param 4:11 : int
+            var long _b
+              ident y -> param 4:19 : long
+            expr
+              cond : long
+                binary > : int
+                  ident _a -> var 6:14 : int
+                  ident _b -> var 6:14 : long
+                ident _a -> var 6:14 : int
+                ident _b -> var 6:14 : long
+      var const int c[2]
+        init : const int [2]
+          number 1 : int
+          number 2 : int
+      expr
+        stmt_expr : int
+          block
+            expr
+              postfix ++ : int
+                ident x -> param 4:11 : int
+      while
+        ident x -> param 4:11 : int
+        expr
+          stmt_expr : int
+            block
+              if
+                binary > : int
+                  ident x -> param 4:11 : int
+                  number 9 : int
+                break
+              expr
+                postfix -- : int
+                  ident x -> param 4:11 : int
+      expr
+        assign = : int
+          ident x -> param 4:11 : int
+          binary + : int
+            index : const int
+              stmt_expr : const int *
+                block
+                  expr
+                    ident c -> var 7:15 : const int [2]
+              number 1 : int
+            cast int : int
+              unary sizeof : unsigned long
+                stmt_expr : int
+                  block
+                    expr
+                      ident x -> param 4:11 : int
+      expr
+        unary ++ : int
+          index : int
+            stmt_expr : int *
+              block
+                expr
+                  unary & : int *
+                    ident x -> param 4:11 : int
+            number 0 : int
+      return
+        binary + : int
+          binary + : int
+            stmt_expr : int
+              block
+                var int t
+                  binary * : int
+                    ident x -> param 4:11 : int
+                    number 2 : int
+                expr
+                  binary + : int
+                    ident t -> var 13:19 : int
+                    number 1 : int
+            cast int : int
+              ident m -> var 6:10 : long
+          unary * : const int
+            stmt_expr : const int *
+              block
+                expr
+                  ident c -> var 7:15 : const int [2]
+  func void h
+    param void
+    block
+      expr
+        stmt_expr : void
+          block
+            if
+              number 1 : int
+              expr
+                call : void
+                  ident h -> func 15:6 : void (void)

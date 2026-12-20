@@ -61,6 +61,9 @@
  *     case    tok: the keyword, for errors; lhs: the value, or a range; rhs: the statement the
  *             label is on
  *     range   tok: its '...'; lhs: the low end; rhs: the high end (GNU C's case 'a' ... 'z')
+ *     stmt_expr
+ *             tok: its '(', for errors; lhs: the block, whose last statement, an expression
+ *             one, gives its value (GNU C's ({ ... }))
  *     default tok: the keyword, for errors; lhs: the statement the label is on
  *     do      lhs: the body; rhs: the condition (source order)
  *     for     lhs: init, condition, step, each an expr or empty node, and init may be a
@@ -137,6 +140,7 @@ enum node_kind {
     NODE_RANGE,
     NODE_RETURN,
     NODE_STATIC_ASSERT,
+    NODE_STMT_EXPR,
     NODE_STRING,
     NODE_STRUCT,
     NODE_SWITCH,
