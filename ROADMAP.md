@@ -749,6 +749,11 @@ Steps, in order:
    that pointer's type, in its `attrs`, and the dump prints them after its `*`. Then come those
    of a tag and of a body, of an enumerator, in a type name's declarator, and on a statement or
    a label.
+   In a block (234), attributes may start a declaration, which takes them among its
+   specifiers, or a null statement, which keeps them: the kernel's `fallthrough;` is
+   `__attribute__((fallthrough));`, and stands where only a statement may go too. No other
+   statement takes them: GCC takes none in a block, and after a case label only some, as the
+   attribute decides.
 6. **`asm`**, in every form. `asm`, `__asm` and `__asm__` are a keyword in GNU C only, as in
    GCC; in C, `asm` is a name. An asm statement (218a) has a template, a string, and in
    extended asm its outputs, inputs and what else it changes, after a `:` each: an `asm` node,

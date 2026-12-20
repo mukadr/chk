@@ -1,0 +1,35 @@
+unit
+  func int g
+    param int
+  func int f
+    param int x
+    block
+      switch
+        ident x -> param 4:11 : int
+        block
+          case
+            number 1 : int
+            expr
+              postfix ++ : int
+                ident x -> param 4:11 : int
+          empty
+            attribute fallthrough
+          case
+            number 2 : int
+            empty
+              attribute fallthrough
+          case
+            number 3 : int
+            break
+      var int y
+        attribute unused
+      var static int z
+        attribute unused
+      var static int *w
+        attribute unused
+      if
+        ident x -> param 4:11 : int
+        empty
+          attribute fallthrough
+      return
+        ident x -> param 4:11 : int

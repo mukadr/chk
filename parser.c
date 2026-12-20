@@ -53,6 +53,8 @@ struct parser {
     struct symbol *symbols;     /* every symbol in scope, newest first */
     int depth;                  /* the scopes open around the current token: 0 at file scope */
     struct symbol *buckets[SYMBOL_BUCKETS];     /* the same symbols, by the hash of their names */
+    struct node *leading_attrs; /* GNU C: attributes that started a block item, for the declaration
+                                   they turned out to start: see parse_block_item */
 };
 
 static void error_at(struct parser *p, struct token t, const char *fmt, ...);
@@ -589,6 +591,9 @@ static struct type *parse_typeof_specifier(struct parser *p, struct node **def);
 static struct node *parse_type_name(struct parser *p);
 static struct node *parse_builtin_type_name(struct parser *p);
 static struct node *parse_generic_selection(struct parser *p);
+static struct node *parse_attributed_statement(struct parser *p, struct node *attrs);
+static struct node *parse_block_item(struct parser *p);
+static struct node *parse_statement(struct parser *p);
 static struct node *parse_string(struct parser *p);
 static struct node *parse_compound_statement(struct parser *p);
 
@@ -759,7 +764,10 @@ static struct type *parse_type_specifiers(struct parser *p, struct node **def, s
     struct type *type = NULL;
     struct node **attr_tail = attrs;
 
-    *attrs = NULL;
+    *attrs = p->leading_attrs;  /* read already, by parse_block_item */
+    p->leading_attrs = NULL;
+    while (*attr_tail != NULL)
+        attr_tail = &(*attr_tail)->next;
     if (def != NULL)
         *def = NULL;
     if (storage != NULL) {
@@ -2232,6 +2240,52 @@ static struct node *parse_asm(struct parser *p, int at_file_scope)
 }
 
 /*
+ * attributed-statement:
+ *     attribute-specifier+ ';'
+ *
+ * GNU C: a null statement with attributes, whose attribute-specifiers, attrs,
+ * are read already. They say something about the place, as the kernel's
+ * fallthrough; does, __attribute__((fallthrough));. chk takes no other
+ * statement after attributes: GCC takes none in a block, and after a case
+ * label, only some, as the attribute decides.
+ */
+static struct node *parse_attributed_statement(struct parser *p, struct node *attrs)
+{
+    struct node *n;
+
+    if (p->tok.kind != TOK_SEMI)
+        expected(p, "';' or a declaration after attributes");
+    advance(p);
+    n = new_node(NODE_EMPTY);
+    n->attrs = attrs;
+    return n;
+}
+
+/*
+ * block-item:
+ *     declaration
+ *     statement
+ *     attribute-specifier+ declaration       (GNU C)
+ *     attributed-statement                   (GNU C)
+ *
+ * Attributes may start either. Once they are read, the next token tells: a
+ * declaration takes them among its specifiers, as if it had read them
+ * itself; anything else is a null statement's.
+ */
+static struct node *parse_block_item(struct parser *p)
+{
+    struct node *attrs;
+
+    if (p->tok.kind != TOK_ATTRIBUTE || !p->pp.options->gnu)
+        return is_declaration_start(p) ? parse_declaration(p) : parse_statement(p);
+    attrs = parse_attributes(p);
+    if (!is_declaration_start(p))
+        return parse_attributed_statement(p, attrs);
+    p->leading_attrs = attrs;
+    return parse_declaration(p);
+}
+
+/*
  * statement:
  *     compound-statement
  *     ';'
@@ -2263,6 +2317,8 @@ static struct node *parse_statement(struct parser *p)
     struct node *n, *range;
     struct symbol *outer;   /* the symbols visible before a for header */
 
+    if (p->tok.kind == TOK_ATTRIBUTE && p->pp.options->gnu)
+        return parse_attributed_statement(p, parse_attributes(p));
     if (is_declaration_start(p))
         error(p, "expected a statement, found a declaration");
     switch (p->tok.kind) {
@@ -2703,10 +2759,7 @@ static struct node *parse_compound_statement(struct parser *p)
     expect(p, TOK_LBRACE);
     while (p->tok.kind != TOK_RBRACE && p->tok.kind != TOK_EOF) {
         skip_extension(p);
-        if (is_declaration_start(p))
-            *tail = parse_declaration(p);
-        else
-            *tail = parse_statement(p);
+        *tail = parse_block_item(p);
         while (*tail != NULL)   /* a declaration may bring several nodes */
             tail = &(*tail)->next;
     }
@@ -2909,6 +2962,7 @@ struct node *parse(const char *filename, const char *src, const struct options *
     p.has_ahead = 0;
     p.symbols = NULL;
     p.depth = 0;
+    p.leading_attrs = NULL;
     for (i = 0; i < SYMBOL_BUCKETS; i++)
         p.buckets[i] = NULL;
     predeclare(&p);
