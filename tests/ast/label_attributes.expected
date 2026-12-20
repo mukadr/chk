@@ -1,0 +1,18 @@
+unit
+  func void f
+    param void
+  func void g
+    param int c
+    block
+      if
+        ident c -> param 4:12 : int
+        goto out -> label 10:1
+      label failed
+        attribute unused
+        expr
+          call : void
+            ident f -> func 3:6 : void (void)
+      label out
+        attribute hot
+        attribute cold
+        empty

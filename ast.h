@@ -57,7 +57,7 @@
  *     break, continue
  *             tok: the keyword, for errors
  *     goto    tok: the label's name
- *     label   tok: the name; lhs: the statement the label is on
+ *     label   tok: the name; lhs: the statement the label is on; attrs: GNU C's, after the ':'
  *     if      lhs: the condition; rhs: the then branch; els: the else branch, or NULL
  *     while   lhs: the condition; rhs: the body
  *     switch  lhs: the expression; rhs: the body

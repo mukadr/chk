@@ -2356,12 +2356,14 @@ static struct node *parse_block_item(struct parser *p)
  *     'continue' ';'
  *     'goto' identifier ';'
  *     'return' expression? ';'
- *     identifier ':' statement
+ *     identifier ':' attribute-specifier* statement
  *     expression ';'
  *
  * A name can start a label or an expression: out: ... or out = 1;. Only the
  * token after the name tells them apart, so this is where peek() is needed.
  * A typedef name can be a label too: is_declaration_start leaves it to us.
+ * In GNU C, attributes after a label's ':' are the label's, as the kernel's
+ * failed: __maybe_unused has them; '__attribute__' is a keyword only there.
  *
  * A declaration is not a statement, even in C99, where it may stand in a block
  * among statements. Where a statement is required, after a label or as the body
@@ -2486,6 +2488,8 @@ static struct node *parse_statement(struct parser *p)
             n = new_node(NODE_LABEL);
             n->tok = p->prev;
             expect(p, TOK_COLON);
+            if (p->tok.kind == TOK_ATTRIBUTE)   /* GNU C: the label's, as the kernel's out: __maybe_unused */
+                n->attrs = parse_attributes(p);
             n->lhs = parse_statement(p);
             break;
         }

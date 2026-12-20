@@ -771,6 +771,8 @@ Steps, in order:
    Attributes before a later declarator of an object or a typedef (244), as in the kernel's
    `int a, __maybe_unused b`, are its own, before those after it; GCC takes none before a later
    member's.
+   Attributes after a label's `:` (246), as the kernel's `failed: __maybe_unused` has them, are
+   the label's, kept in its node's `attrs`; its statement follows them.
 6. **`asm`**, in every form. `asm`, `__asm` and `__asm__` are a keyword in GNU C only, as in
    GCC; in C, `asm` is a name. An asm statement (218a) has a template, a string, and in
    extended asm its outputs, inputs and what else it changes, after a `:` each: an `asm` node,
