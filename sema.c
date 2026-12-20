@@ -64,6 +64,9 @@ struct sema {
     size_t nlabels;
     struct node **gotos;            /* its gotos so far, linked to their labels once it has been read */
     size_t ngotos;
+    struct node **local_labels;     /* GNU C: the label_decl nodes in scope, innermost last */
+    size_t nlocal_labels;
+    size_t block_labels;            /* where those of the innermost block start in local_labels */
     struct node **bodies;           /* the bodies of tagged structs, unions and enums so far, in the file */
     size_t nbodies;
     struct node **complete;         /* the tags whose bodies have ended so far: see is_complete */
@@ -106,6 +109,7 @@ static void check_param(struct sema *s, struct node *param);
 static struct type *statement_expression_type(struct sema *s, struct node *n);
 static struct type *converted(struct type *t);
 static int is_variably_modified(struct sema *s, const struct type *t);
+static void note_goto(struct sema *s, struct node *g);
 
 /*
  * Has the name n declares linkage, so that declarations of it in different
@@ -3669,7 +3673,7 @@ static void check_asm(struct sema *s, struct node *n)
                     memcmp(e->tok.start, op->tok.start, op->tok.len) == 0)
                     error_at(op->tok, "'asm goto' lists the label '%.*s' twice", op->tok.len, op->tok.start);
             }
-            s->gotos = add_node(s->gotos, &s->ngotos, op);
+            note_goto(s, op);
             continue;
         }
         if (op->kind == NODE_ASM_CLOBBER)
@@ -3822,6 +3826,29 @@ static void check_loop_body(struct sema *s, struct node *body)
 }
 
 /* The function's label named by token t, or NULL if it has none so far. */
+/* The innermost local label (GNU C) of the name t in scope, or NULL. */
+static struct node *find_local_label(struct sema *s, struct token t)
+{
+    size_t i;
+
+    for (i = s->nlocal_labels; i > 0; i--) {
+        if (s->local_labels[i - 1]->tok.len == t.len && memcmp(s->local_labels[i - 1]->tok.start, t.start, t.len) == 0)
+            return s->local_labels[i - 1];
+    }
+    return NULL;
+}
+
+/*
+ * A goto g, or a label asm goto may jump to, to link once the function is
+ * read. One whose name a __label__ in scope declares (GNU C) goes to that
+ * one's label: it is linked to the label_decl for now.
+ */
+static void note_goto(struct sema *s, struct node *g)
+{
+    g->decl = find_local_label(s, g->tok);
+    s->gotos = add_node(s->gotos, &s->ngotos, g);
+}
+
 static struct node *find_label(struct sema *s, struct token t)
 {
     size_t i;
@@ -3840,8 +3867,16 @@ static struct node *find_label(struct sema *s, struct token t)
  */
 static void check_label(struct sema *s, struct node *label)
 {
-    struct node *first;
+    struct node *first, *local;
 
+    local = find_local_label(s, label->tok);
+    if (local != NULL) {    /* GNU C: the label of a __label__ of a block it is in */
+        if (local->decl != NULL)
+            error_at(label->tok, "label '%.*s' is defined twice in the block that declares it: the first is "
+                "on line %d", label->tok.len, label->tok.start, local->decl->tok.line);
+        local->decl = label;
+        return;
+    }
     first = find_label(s, label->tok);
     if (first != NULL)
         error_at(label->tok, "label '%.*s' is defined twice in one function: the first is on line %d",
@@ -3861,6 +3896,13 @@ static void link_gotos(struct sema *s)
 
     for (i = 0; i < s->ngotos; i++) {
         g = s->gotos[i];
+        if (g->decl != NULL) {  /* a local label's: see note_goto */
+            if (g->decl->decl == NULL)
+                error_at(g->tok, "label '%.*s' is declared with __label__ on line %d, but not defined in its block",
+                    g->tok.len, g->tok.start, g->decl->tok.line);
+            g->decl = g->decl->decl;
+            continue;
+        }
         g->decl = find_label(s, g->tok);
         if (g->decl == NULL)
             error_at(g->tok, "label '%.*s' is not defined in this function", g->tok.len, g->tok.start);
@@ -3986,6 +4028,7 @@ static void check_for_declaration(const struct node *decl)
 static void check_statement(struct sema *s, struct node *n)
 {
     struct node *item;
+    size_t outer, outer_block, i;
     struct node *outer_default;
     const struct type *outer_type;
     struct case_value *outer_cases;
@@ -3993,8 +4036,22 @@ static void check_statement(struct sema *s, struct node *n)
 
     switch (n->kind) {
     case NODE_BLOCK:
+        outer = s->nlocal_labels;   /* GNU C: its local labels are in scope until its end */
+        outer_block = s->block_labels;
+        s->block_labels = outer;
         for (item = n->lhs; item != NULL; item = item->next)
             check_statement(s, item);
+        s->nlocal_labels = outer;
+        s->block_labels = outer_block;
+        break;
+    case NODE_LABEL_DECL:
+        for (i = s->block_labels; i < s->nlocal_labels; i++) {
+            if (s->local_labels[i]->tok.len == n->tok.len &&
+                memcmp(s->local_labels[i]->tok.start, n->tok.start, n->tok.len) == 0)
+                error_at(n->tok, "label '%.*s' is declared twice with __label__ in one block", n->tok.len,
+                    n->tok.start);
+        }
+        s->local_labels = add_node(s->local_labels, &s->nlocal_labels, n);
         break;
     case NODE_ASM:
         check_asm(s, n);
@@ -4095,7 +4152,7 @@ static void check_statement(struct sema *s, struct node *n)
         check_statement(s, n->lhs);
         break;
     case NODE_GOTO:
-        s->gotos = add_node(s->gotos, &s->ngotos, n);
+        note_goto(s, n);
         break;
     case NODE_BREAK:
         /* C99 6.8.6.3: break ends the innermost loop or switch */

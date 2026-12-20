@@ -796,6 +796,12 @@ Steps, in order:
    `a ?: b` (235), the middle operand left out, is a `cond` node with no `rhs`: the semantic
    phase takes the condition for it, as its value is, so its type is `a ? a : b`'s, and it is a
    constant as that would be.
+   `__label__` (236) declares local labels at the start of a block, `label_decl` nodes first in
+   its list, after which something must follow. A label of that name in the block, nested ones
+   included, is the declaration's own and not the function's, so another block may have its
+   own, as the kernel's `_THIS_IP_` does in each statement expression; a `goto` or an
+   `asm goto` label in it goes there. A block declares a name once, and defines its label
+   once.
 8. **The builtins**, as keywords and as known functions.
 9. **The preprocessor's GNU parts**, and `#include MACRO`. A character that is no other token,
    such as `@` (215), is a preprocessing token of its own (C99 6.4), as in the kernel's macros

@@ -119,6 +119,8 @@ static const char *node_name(enum node_kind kind)
         return "offsetof";
     case NODE_TYPES_COMPATIBLE:
         return "types_compatible";
+    case NODE_LABEL_DECL:
+        return "label_decl";
     case NODE_GENERIC:
         return "generic";
     case NODE_GENERIC_ASSOC:

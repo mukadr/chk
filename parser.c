@@ -2745,11 +2745,17 @@ static struct node *parse_declaration(struct parser *p)
 
 /*
  * compound-statement:
- *     '{' (extension (declaration | statement))* '}'
+ *     '{' label-declaration* (extension block-item)* '}'
+ *
+ * label-declaration:
+ *     '__label__' identifier (',' identifier)* ';'
  *
  * A block is a scope: the names declared in it are forgotten at its '}'.
  * Declarations and statements may come in any order (C99); C89 wanted the
- * declarations first. The block keeps them in one list, in source order.
+ * declarations first. The block keeps them in one list, in source order. In
+ * GNU C it may start with local labels, label_decl nodes first in the list,
+ * which the semantic phase gives their own labels in the block: then at
+ * least one item must follow, as GCC has it.
  */
 static struct node *parse_compound_statement(struct parser *p)
 {
@@ -2761,6 +2767,18 @@ static struct node *parse_compound_statement(struct parser *p)
     block = new_node(NODE_BLOCK);
     tail = &block->lhs;
     expect(p, TOK_LBRACE);
+    while (p->pp.options->gnu && accept(p, TOK_LABEL)) {
+        do {
+            if (p->tok.kind != TOK_IDENT)
+                expected(p, "identifier, a label '__label__' declares");
+            *tail = new_leaf(NODE_LABEL_DECL, p->tok);
+            tail = &(*tail)->next;
+            advance(p);
+        } while (accept(p, TOK_COMMA));
+        expect(p, TOK_SEMI);
+        if (p->tok.kind == TOK_RBRACE)
+            expected(p, "a declaration or a statement after the labels");
+    }
     while (p->tok.kind != TOK_RBRACE && p->tok.kind != TOK_EOF) {
         skip_extension(p);
         *tail = parse_block_item(p);

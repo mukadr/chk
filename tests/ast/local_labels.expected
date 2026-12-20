@@ -1,0 +1,71 @@
+unit
+  func void f
+    param int x
+    block
+      label_decl out -> label 9:1
+      if
+        ident x -> param 3:12 : int
+        goto out -> label 9:1
+      expr
+        postfix ++ : int
+          ident x -> param 3:12 : int
+      label out
+        block
+          label_decl a -> label 13:5
+          label_decl b -> label 14:5
+          goto b -> label 14:5
+          label a
+            label b
+              empty
+      block
+        label_decl again -> label 17:24
+        label again
+          if
+            unary -- : int
+              ident x -> param 3:12 : int
+            goto again -> label 17:24
+      block
+        label_decl again -> label 18:24
+        label again
+          if
+            unary ++ : int
+              ident x -> param 3:12 : int
+            goto again -> label 18:24
+      expr
+        assign = : int
+          ident x -> param 3:12 : int
+          binary + : int
+            stmt_expr : int
+              block
+                label_decl here -> label 19:28
+                label here
+                  expr
+                    ident x -> param 3:12 : int
+            stmt_expr : int
+              block
+                label_decl here -> label 19:61
+                label here
+                  expr
+                    number 1 : int
+  func void g
+    param int x
+    block
+      label done
+        block
+          label_decl done -> label 28:5
+          if
+            ident x -> param 21:12 : int
+            goto done -> label 28:5
+          label done
+            empty
+      goto done -> label 23:1
+  func void h
+    param void
+    block
+      label_decl out -> label 41:1
+      block
+        label_decl out -> label 38:5
+        label out
+          empty
+      label out
+        empty

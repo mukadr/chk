@@ -658,6 +658,7 @@ static const struct keyword gnu_keywords[] = {
     { "__inline", TOK_INLINE },
     { "__inline__", TOK_INLINE },
     { "__int128", TOK_INT128 },
+    { "__label__", TOK_LABEL },
     { "__restrict__", TOK_RESTRICT },
     { "__seg_fs", TOK_SEG_FS },
     { "__seg_gs", TOK_SEG_GS },
@@ -1002,6 +1003,8 @@ const char *token_name(enum token_kind kind)
         return "'__builtin_offsetof'";
     case TOK_INT128:
         return "'__int128'";
+    case TOK_LABEL:
+        return "'__label__'";
     case TOK_SEG_FS:
         return "'__seg_fs'";
     case TOK_SEG_GS:

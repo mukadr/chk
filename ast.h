@@ -96,6 +96,9 @@
  *     offsetof
  *             type: the struct or union; lhs: designators, the first for the member's
  *             name, as in a designation (GCC's __builtin_offsetof)
+ *     label_decl
+ *             tok: a name __label__ declares at the start of a block (GNU C); decl:
+ *             its label, once checked
  *     generic tok: the keyword; lhs: the controlling expression; rhs: its
  *             generic_assoc nodes; decl: the one it selects, once checked (C11)
  *     generic_assoc
@@ -147,6 +150,7 @@ enum node_kind {
     NODE_INDEX,
     NODE_INIT,
     NODE_LABEL,
+    NODE_LABEL_DECL,
     NODE_NUMBER,
     NODE_OFFSETOF,
     NODE_PARAM,
