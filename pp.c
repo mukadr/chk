@@ -310,6 +310,7 @@ static void append_char(char **buf, size_t *len, char c)
  *     identifier-list? ')'
  *     '...' ')'
  *     identifier-list ',' '...' ')'
+ *     identifier-list '...' ')'                      GNU C
  *
  * identifier-list:
  *     identifier (',' identifier)*
@@ -317,7 +318,9 @@ static void append_char(char **buf, size_t *len, char c)
  * The parameters of a function-like macro, after its '(', up to and
  * including the ')'. There may be none: #define f() 1. A '...' (C99) makes
  * the macro variadic, and is kept as a last parameter named __VA_ARGS__, so
- * the body treats it like any other.
+ * the body treats it like any other. GNU C may name it instead, with the
+ * '...' right after the last name, #define f(fmt, args...): the body then
+ * uses that name, and __VA_ARGS__ is no parameter.
  */
 static void parse_params(struct pp *pp, struct macro *m)
 {
@@ -356,6 +359,18 @@ static void parse_params(struct pp *pp, struct macro *m)
         t = next_token(&pp->sc);
         if (t.kind == TOK_RPAREN)
             return;
+        if (t.kind == TOK_ELLIPSIS && !pp->options->gnu)
+            pp_error(pp, t, "a named '...', as in '%.*s...', is GNU C", m->params[m->nparams - 1].len,
+                m->params[m->nparams - 1].start);
+        if (t.kind == TOK_ELLIPSIS) {
+            m->is_variadic = 1;
+            if (at_line_end(&pp->sc))
+                continue;   /* reported above */
+            t = next_token(&pp->sc);
+            if (t.kind != TOK_RPAREN)
+                pp_error(pp, t, "expected ')' after '...', found '%.*s'", t.len, t.start);
+            return;
+        }
         if (t.kind != TOK_COMMA)
             pp_error(pp, t, "expected ',' or ')' after a macro parameter, found '%.*s'", t.len, t.start);
     }
@@ -374,7 +389,8 @@ static int param_index(struct macro *m, struct token t)
 }
 
 /*
- * Check the body of m. __VA_ARGS__ may be in it only if m is variadic. A '##'
+ * Check the body of m. __VA_ARGS__ may be in it only if m is variadic, with
+ * a '...' that has no name of its own (see parse_params). A '##'
  * joins the tokens on its two sides, so it can't be at either end (C99
  * 6.10.3.3). In a function-like macro, each '#' must be followed by a
  * parameter, which it makes a string of (C99 6.10.3.2); in an object-like
@@ -385,7 +401,7 @@ static void check_body(struct pp *pp, struct macro *m)
     int i;
 
     for (i = 0; i < m->nbody; i++) {
-        if (!m->is_variadic)
+        if (!m->is_variadic || !is_word(m->params[m->nparams - 1], "__VA_ARGS__"))
             reject_va_args(pp, m->body[i]);
         if (m->body[i].kind == TOK_HASHHASH && (i == 0 || i + 1 == m->nbody))
             pp_error(pp, m->body[i], "'##' can't be at either end of a macro body");

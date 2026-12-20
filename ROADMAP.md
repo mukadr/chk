@@ -712,7 +712,9 @@ Steps, in order:
    kernel's `compiler_types.h` asks it before any declaration. `__has_builtin` (206) works the same
    way, and is 1 for the GCC built-ins chk knows, in `builtins.c`: those the kernel uses or asks
    about, 43 so far. It says what chk knows, not GCC: a header that asks it before using a
-   built-in then doesn't use one chk would reject. The table grows as the builtins step does.
+   built-in then doesn't use one chk would reject. The table grows as the builtins step does. A
+   named `...` (207), `#define f(fmt, args...)`, is the GNU spelling of C99's: the name takes the
+   rest of the call, and `__VA_ARGS__` is nothing in such a body, which GCC only warns about.
 10. **The semantic phase under GNU C** (milestone 2): the relaxed rules, the builtins' types,
     struct layout and attributes, the GNU expressions' types.
 
