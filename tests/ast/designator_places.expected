@@ -88,8 +88,8 @@ unit
           number 0 : int
         number 1 : int
       number 2 : int
-  var int big[]
-    init : int []
+  var int big[11]
+    init : int [11]
       designation
         designator
           number 9 : int

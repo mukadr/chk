@@ -26,8 +26,8 @@ unit
       expr
         assign = : int *
           ident p -> var 6:10 : int *
-          compound int []
-            init : int []
+          compound int [2] : int [2]
+            init : int [2]
               number 1 : int
               number 2 : int
       expr

@@ -72,8 +72,8 @@ unit
           number 1 : int
           number 2 : int
       var struct P@3:8 *pp
-        compound struct P@3:8 []
-          init : struct P@3:8 []
+        compound struct P@3:8 [2] : struct P@3:8 [2]
+          init : struct P@3:8 [2]
             number 1 : int
             number 2 : int
             number 3 : int

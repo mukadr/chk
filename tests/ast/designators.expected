@@ -60,8 +60,8 @@ unit
           number 1 : int
         number 1 : int
       number 2 : int
-  var int sized[]
-    init : int []
+  var int sized[4]
+    init : int [4]
       designation
         designator
           binary + : int

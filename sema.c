@@ -751,7 +751,7 @@ static struct type *pointer_arithmetic_type(struct sema *s, struct node *n, stru
 }
 
 static int is_null_pointer_constant(struct sema *s, const struct node *n);
-static void fill_braced(struct sema *s, struct type *t, struct node *list, const struct node *var);
+static struct type *fill_braced(struct sema *s, struct type *t, struct node *list, const struct node *var);
 
 /*
  * The type of the comparison or logical operator n (C99 6.5.8, 6.5.9, 6.5.13,
@@ -1715,6 +1715,27 @@ static size_t string_chars(struct token t, int wide)
 }
 
 /*
+ * An array of n elements of type base, whose size no source text gives: a
+ * string's, or one counted from an initializer. Its size is a number node made
+ * for it, at where, whose text the dump prints and whose value is known, as an
+ * array size's is once checked.
+ */
+static struct type *sized_array(struct type *base, struct u64 n, struct token where)
+{
+    struct node *size;
+    char *text = alloc(24);     /* 20 digits at most, for 64 bits */
+
+    u64_format(n, 0, text);
+    where.kind = TOK_NUMBER;
+    where.start = text;
+    where.len = (int)strlen(text);
+    size = new_leaf(NODE_NUMBER, where);
+    size->value_known = 1;
+    size->value = n;
+    return array_of(base, size);
+}
+
+/*
  * The type of the string literal n, one or adjacent ones (C99 6.4.5): an array
  * of char, or of wchar_t if any of them is wide, L"...", of its characters
  * and a '\0', all the literals' joined. The array's size is a number node of
@@ -1723,11 +1744,8 @@ static size_t string_chars(struct token t, int wide)
 static struct type *string_type(struct sema *s, struct node *n)
 {
     struct node *part, *parts = n->lhs != NULL ? n->lhs : n;
-    struct token size;
-    struct node *count;
     size_t chars = 1;   /* the '\0' */
     int wide = 0;
-    char *text;
 
     for (part = parts; part != NULL; part = n->lhs != NULL ? part->next : NULL) {
         if (part->tok.start[0] == 'L')
@@ -1735,16 +1753,7 @@ static struct type *string_type(struct sema *s, struct node *n)
     }
     for (part = parts; part != NULL; part = n->lhs != NULL ? part->next : NULL)
         chars += string_chars(part->tok, wide);
-    text = alloc(24);   /* an unsigned long's digits: 20 at most, for 64 bits */
-    sprintf(text, "%lu", (unsigned long)chars);
-    size = parts->tok;
-    size.kind = TOK_NUMBER;
-    size.start = text;
-    size.len = (int)strlen(text);
-    count = new_leaf(NODE_NUMBER, size);
-    count->value_known = 1;     /* as an array size has, for an array it initializes */
-    count->value = u64_from((unsigned long)chars);
-    return array_of(type_basic(wide ? s->target->wchar_type : TY_CHAR), count);
+    return sized_array(type_basic(wide ? s->target->wchar_type : TY_CHAR), u64_from((unsigned long)chars), parts->tok);
 }
 
 /*
@@ -2261,8 +2270,10 @@ static void check_expression(struct sema *s, struct node *n)
             n->etype = cast_type(n);
         else if (n->kind == NODE_COMPOUND)
             n->etype = compound_type(s, n);
-        if (n->kind == NODE_COMPOUND)
-            fill_braced(s, n->type, n->lhs, NULL);
+        if (n->kind == NODE_COMPOUND) {
+            n->type = fill_braced(s, n->type, n->lhs, NULL);    /* (int []) { 1, 2 } is an int [2] */
+            n->etype = compound_type(s, n);
+        }
         else if (n->kind == NODE_VA_ARG)
             n->etype = va_arg_type(s, n);
         else if (n->kind == NODE_OFFSETOF)
@@ -2784,15 +2795,18 @@ static int fill_next(struct sema *s, struct places *ps, struct node *n, const st
 
 /*
  * The brace list list, which initializes an object of type t, the variable
- * var or a compound literal (C99 6.7.8): its init node is given type t. A
- * scalar's braces hold one item, with no braces or designation of its own. An
- * aggregate's items fill it in order, a designation starting again from the
- * list's object at the place it names; no item may be past its end.
+ * var or a compound literal (C99 6.7.8). A scalar's braces hold one item, with
+ * no braces or designation of its own. An aggregate's items fill it in order,
+ * a designation starting again from the list's object at the place it names;
+ * no item may be past its end. Returns the type of what list initializes: t,
+ * or for an array of unknown size, one of as many elements as the list fills,
+ * one more than the highest index (C99 6.7.8p22). The init node gets it.
  */
-static void fill_braced(struct sema *s, struct type *t, struct node *list, const struct node *var)
+static struct type *fill_braced(struct sema *s, struct type *t, struct node *list, const struct node *var)
 {
     struct places ps;
     struct node *item, *d, *value;
+    struct u64 count = u64_zero(), filled;
     int ok = 1;
 
     list->etype = t;
@@ -2803,13 +2817,15 @@ static void fill_braced(struct sema *s, struct type *t, struct node *list, const
         fill_scalar(s, t, item, var);
         if (item->next != NULL)
             initializer_error(var, item->next->tok, "has more items than the object takes");
-        return;
+        return t;
     }
     if (is_string_for(t, item)) {     /* char c[] = { "abc" }: the string fills c whole */
         check_string(t, item, var);
         if (item->next != NULL)
             initializer_error(var, item->next->tok, "has more items than the object takes");
-        return;
+        if (t->size == NULL && item->etype != NULL)
+            list->etype = t = sized_array(t->base, item->etype->size->value, list->tok);
+        return t;
     }
     ps.list = NULL;
     ps.len = 0;
@@ -2827,8 +2843,15 @@ static void fill_braced(struct sema *s, struct type *t, struct node *list, const
         }
         if (ok && !fill_next(s, &ps, value, var))
             initializer_error(var, value->tok, "has more items than the object takes");
+        /* the list's own element last filled: at the index, unless that has moved past it */
+        filled = ps.len > 1 ? u64_add(ps.list[0].index, u64_from(1)) : ps.list[0].index;
+        if (u64_cmp(filled, count) > 0)
+            count = filled;
     }
     free(ps.list);
+    if (ok && t->kind == TY_ARRAY && t->size == NULL)
+        list->etype = t = sized_array(t->base, count, list->tok);
+    return t;
 }
 
 /*
@@ -2838,21 +2861,27 @@ static void fill_braced(struct sema *s, struct type *t, struct node *list, const
  */
 static void check_initializer(struct sema *s, struct node *n)
 {
+    struct type *t = n->type;
+    struct node *d;
     const char *mismatch;
 
+    for (d = n->redeclares; d != NULL && t->kind == TY_ARRAY && t->size == NULL; d = d->redeclares)
+        t = composite(t, d->type);  /* int a[3]; int a[] = { ... }; is filled as an int [3] */
     if (n->lhs->kind == NODE_INIT) {
-        fill_braced(s, n->type, n->lhs, n);
-        return;
-    }
-    if (n->type->kind == TY_ARRAY) {
-        if (!is_string_for(n->type, n->lhs))
+        t = fill_braced(s, t, n->lhs, n);
+    } else if (t->kind == TY_ARRAY) {
+        if (!is_string_for(t, n->lhs))
             initializer_error(n, n->tok, "gives an array neither a brace list nor a string");
-        check_string(n->type, n->lhs, n);
-        return;
+        check_string(t, n->lhs, n);
+        if (t->size == NULL)
+            t = sized_array(t->base, n->lhs->etype->size->value, n->tok);
+    } else {
+        mismatch = assignment_mismatch(s, unqualified(t), n->lhs);
+        if (mismatch != NULL)
+            initializer_error(n, n->tok, mismatch);
     }
-    mismatch = assignment_mismatch(s, unqualified(n->type), n->lhs);
-    if (mismatch != NULL)
-        error_at(n->tok, "the initialization of '%.*s' %s", n->tok.len, n->tok.start, mismatch);
+    if (n->type->kind == TY_ARRAY && n->type->size == NULL)
+        n->type = qualified(t, n->type->quals);     /* complete now, for sizeof and what comes after */
 }
 
 /*

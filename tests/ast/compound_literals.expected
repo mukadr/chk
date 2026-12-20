@@ -2,7 +2,7 @@ unit
   struct P
     field int x
     field int y
-  var int sizes[sizeof ((int []) { 1, 2, 3 })]
+  var int sizes[sizeof ((int [3]) { 1, 2, 3 })]
   func int sum
     param int *a
     param int n
@@ -22,9 +22,9 @@ unit
                 designator y
                 number 4 : int
       var int n
-        index
-          compound int []
-            init : int []
+        index : int
+          compound int [2] : int [2]
+            init : int [2]
               number 5 : int
               number 6 : int
           number 1 : int
@@ -57,8 +57,8 @@ unit
           ident n -> var 11:9 : int
           call : int
             ident sum -> func 5:5 : int (int *a, int n)
-            compound int []
-              init : int []
+            compound int [2] : int [2]
+              init : int [2]
                 number 1 : int
                 number 2 : int
             number 2 : int

@@ -1,0 +1,76 @@
+unit
+  struct P
+    field int x
+    field int y
+  var int plain[3]
+    init : int [3]
+      number 1 : int
+      number 2 : int
+      number 3 : int
+  var int designated[11]
+    init : int [11]
+      designation
+        designator
+          number 9 : int
+        number 1 : int
+      number 2 : int
+  var int back[6]
+    init : int [6]
+      designation
+        designator
+          number 5 : int
+        number 1 : int
+      designation
+        designator
+          number 1 : int
+        number 2 : int
+  var int flat[2][2]
+    init : int [2][2]
+      number 1 : int
+      number 2 : int
+      number 3 : int
+  var struct P@2:8 points[3]
+    init : struct P@2:8 [3]
+      number 1 : int
+      number 2 : int
+      number 3 : int
+      number 4 : int
+      number 5 : int
+  var char text[4]
+    string "abc" : char [4]
+  var char braced[3]
+    init : char [3]
+      string "ab" : char [3]
+  var int wide[4]
+    string L"xyz" : int [4]
+  var int nested[2][3]
+    init : int [2][3]
+      designation
+        designator
+          number 1 : int
+        designator
+          number 2 : int
+        number 7 : int
+  var int a[3]
+  var int a[3]
+    init : int [3]
+      number 1 : int
+  var int sizes[(sizeof plain) / (sizeof (plain[0]))]
+  func int f
+    param void
+    block
+      var int *p
+        compound int [5] : int [5]
+          init : int [5]
+            designation
+              designator
+                number 4 : int
+              number 1 : int
+      return
+        binary + : int
+          index : int
+            ident p -> var 19:10 : int *
+            number 0 : int
+          cast int : int
+            unary sizeof : unsigned long
+              ident designated -> var 5:5 : int [11]

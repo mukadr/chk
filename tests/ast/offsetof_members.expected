@@ -14,8 +14,8 @@ unit
     field struct (anonymous)@7:12
     field int w
       number 3 : int
-  var unsigned long offsets[]
-    init : unsigned long []
+  var unsigned long offsets[4]
+    init : unsigned long [4]
       offsetof struct T@3:8 : unsigned long
         designator pts -> field 5:14
         designator

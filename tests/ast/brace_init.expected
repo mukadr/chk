@@ -36,10 +36,10 @@ unit
   var int scalar
     init : int
       number 7 : int
-  var char word[]
+  var char word[4]
     string "abc" : char [4]
-  var char letters[]
-    init : char []
+  var char letters[3]
+    init : char [3]
       char 'a' : int
       char 'b' : int
       char 'c' : int
