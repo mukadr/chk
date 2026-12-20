@@ -10,6 +10,7 @@ int g(int x, long y)
         ({ if (x > 9) break; x--; });
     x = ({ c; })[1] + (int) sizeof ({ x; });     /* followed by [], and as sizeof's operand */
     ++({ &x; })[0];                     /* as ++'s operand */
+    x = ({ again: x; }) + ({ one: two: 1; });     /* a label on the last statement doesn't change its value */
     return ({ int t = x * 2; t + 1; }) + (int) m + *({ c; });
 }
 void h(void)

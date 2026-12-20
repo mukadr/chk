@@ -65,6 +65,21 @@ unit
                   unary & : int *
                     ident x -> param 4:11 : int
             number 0 : int
+      expr
+        assign = : int
+          ident x -> param 4:11 : int
+          binary + : int
+            stmt_expr : int
+              block
+                label again
+                  expr
+                    ident x -> param 4:11 : int
+            stmt_expr : int
+              block
+                label one
+                  label two
+                    expr
+                      number 1 : int
       return
         binary + : int
           binary + : int
@@ -76,7 +91,7 @@ unit
                     number 2 : int
                 expr
                   binary + : int
-                    ident t -> var 13:19 : int
+                    ident t -> var 14:19 : int
                     number 1 : int
             cast int : int
               ident m -> var 6:10 : long
@@ -95,4 +110,4 @@ unit
               number 1 : int
               expr
                 call : void
-                  ident h -> func 15:6 : void (void)
+                  ident h -> func 16:6 : void (void)

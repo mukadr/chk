@@ -3537,7 +3537,9 @@ static void check_asm(struct sema *s, struct node *n)
 /*
  * The type of the statement expression n (GNU C), once its block is checked:
  * that of its last statement's value, converted as a value is, if it is an
- * expression statement, or void. GCC takes one only in a function's body.
+ * expression statement, or void. A label on that statement doesn't change
+ * it, as GCC has it: ({ out: x; }) is x's. GCC takes one only in a
+ * function's body.
  */
 static struct type *statement_expression_type(struct sema *s, struct node *n)
 {
@@ -3548,6 +3550,8 @@ static struct type *statement_expression_type(struct sema *s, struct node *n)
     check_statement(s, n->lhs);
     for (last = n->lhs->lhs; last != NULL && last->next != NULL; last = last->next)
         ;
+    while (last != NULL && last->kind == NODE_LABEL)
+        last = last->lhs;
     if (last == NULL || last->kind != NODE_EXPR)
         return type_basic(TY_VOID);
     return converted(last->lhs->etype);

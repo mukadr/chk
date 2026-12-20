@@ -742,7 +742,8 @@ Steps, in order:
    A statement expression (223), `({ int t = x; t * t; })`, is a `stmt_expr` node around its
    block, wherever a `(` may start an expression: after a cast's, `sizeof`'s or a primary
    expression's. Its value is its last statement's, converted as a value is, if that is an
-   expression statement, and otherwise it is `void`; only a function's body may hold one.
+   expression statement, and otherwise it is `void`; a label on that statement doesn't change
+   it (225), as in GCC. Only a function's body may hold one.
    `typeof` (216a) is a whole set of specifiers, as a typedef name is, in its five spellings of
    GNU C (`typeof_unqual` is C23's alone): of a type name, it is that type, which the parser
    knows; `__typeof_unqual__` drops the qualifiers, those of an array's elements too.
