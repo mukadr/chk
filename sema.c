@@ -420,13 +420,15 @@ static void shape_error(const struct node *n, const char *what)
     type_error(n, text);
 }
 
+static int has_flexible(const struct sema *s, const struct type *t);
+
 /*
  * The types that can't exist (C99 6.7.5.2-3), in the type of the node n, a
  * declaration or a type name: a function returning an array or a function, an
  * array of functions or of void. A func node's type is what it returns. The
  * types of a function's parameters are checked with their param nodes.
  */
-static void check_shape(const struct node *n)
+static void check_shape(const struct sema *s, const struct node *n)
 {
     const struct type *t = n->type;
 
@@ -443,6 +445,8 @@ static void check_shape(const struct node *n)
             shape_error(n, "an array of functions");
         if (t->kind == TY_ARRAY && t->base->kind == TY_VOID)
             shape_error(n, "an array of void");
+        if (t->kind == TY_ARRAY && has_flexible(s, t->base))     /* C99 6.7.2.1p2 */
+            shape_error(n, "an array of a type with a flexible array member");
     }
     /*
      * C99 6.7.5.2p1, p4: static or a qualifier in brackets only in a
@@ -683,7 +687,7 @@ static void check_param(struct sema *s, struct node *param)
     check_redeclaration(s, param);
     if (param->def != NULL)
         check_declaration(s, param->def);
-    check_shape(param);
+    check_shape(s, param);
     check_type(s, param->type);
 }
 
@@ -1170,6 +1174,66 @@ static struct node *body_of(const struct sema *s, struct node *tag)
             return s->bodies[i];
     }
     return tag->tok.len == 0 ? tag : NULL;
+}
+
+/* Whether the field f is a flexible array member (C99 6.7.2.1p16): an array of unknown size, int a[]. */
+static int is_flexible(const struct node *f)
+{
+    return f->type->kind == TY_ARRAY && f->type->size == NULL && !f->type->array_star;
+}
+
+/*
+ * Whether t is a struct whose last member is a flexible array member, or a
+ * union holding such a struct at any depth: a type that can't be a member of
+ * a struct or an array's element (C99 6.7.2.1p2).
+ */
+static int has_flexible(const struct sema *s, const struct type *t)
+{
+    struct node *body, *field, *last = NULL;
+
+    if ((t->kind != TY_STRUCT && t->kind != TY_UNION) || t->decl == NULL)
+        return 0;
+    body = body_of(s, t->decl);
+    if (body == NULL)
+        return 0;
+    for (field = body->lhs; field != NULL; field = field->next) {
+        if (field->kind != NODE_FIELD)
+            continue;
+        if (t->kind == TY_UNION && has_flexible(s, field->type))
+            return 1;
+        last = field;
+    }
+    return t->kind == TY_STRUCT && last != NULL && is_flexible(last);
+}
+
+/*
+ * The flexible array members of n, a struct or union with a body (C99
+ * 6.7.2.1p2): one goes last in a struct, after a named member, and in no
+ * union; and a member whose type has_flexible is in no struct. An anonymous
+ * struct or union counts as a named member, as its members are n's. Run once
+ * the members' own definitions are checked, for has_flexible to see them.
+ */
+static void check_flexible(const struct sema *s, const struct node *n)
+{
+    const struct node *field, *next;
+    int named = 0;
+
+    for (field = n->lhs; field != NULL; field = field->next) {
+        if (field->kind != NODE_FIELD)
+            continue;
+        for (next = field->next; next != NULL && next->kind != NODE_FIELD; next = next->next)
+            ;
+        if (is_flexible(field) && n->kind == NODE_UNION)
+            type_error(field, "is a flexible array member, which a union can't have");
+        if (is_flexible(field) && next != NULL)
+            type_error(field, "is a flexible array member, which must be the last member of its struct");
+        if (is_flexible(field) && !named)
+            type_error(field, "is a flexible array member, which needs a named member before it");
+        if (n->kind == NODE_STRUCT && has_flexible(s, field->type))
+            type_error(field, "has a type with a flexible array member, which can't be a member of a struct");
+        if (field->tok.len > 0 || field->lhs == NULL)   /* named, or an anonymous struct or union */
+            named = 1;
+    }
 }
 
 /*
@@ -2388,7 +2452,7 @@ static void check_expression(struct sema *s, struct node *n)
     case NODE_OFFSETOF:
         if (n->def != NULL)     /* sizeof (struct S { int a[N]; }) */
             check_declaration(s, n->def);
-        check_shape(n);
+        check_shape(s, n);
         check_type(s, n->type);
         if (n->lhs != NULL)
             check_expressions(s, n->lhs);
@@ -3219,7 +3283,7 @@ static void check_declaration(struct sema *s, struct node *n)
     switch (n->kind) {
     case NODE_VAR:
         n->static_storage = s->file_scope || n->storage.kind == TOK_STATIC || n->storage.kind == TOK_EXTERN;
-        check_shape(n);
+        check_shape(s, n);
         check_complete(s, n);   /* before check_type, for a message that names n */
         check_type(s, n->type); /* before check_redeclaration, which compares its array sizes */
         check_variable_size(s, n);
@@ -3230,7 +3294,7 @@ static void check_declaration(struct sema *s, struct node *n)
         }
         break;
     case NODE_FUNC:
-        check_shape(n);
+        check_shape(s, n);
         check_type(s, n->type);
         check_void_params(n->lhs);
         for (item = n->lhs; item != NULL; item = item->next)
@@ -3239,7 +3303,7 @@ static void check_declaration(struct sema *s, struct node *n)
         check_redeclaration(s, n);
         break;
     case NODE_TYPEDEF:
-        check_shape(n);
+        check_shape(s, n);
         check_type(s, n->type);
         check_variable_size(s, n);
         check_redeclaration(s, n);
@@ -3250,11 +3314,14 @@ static void check_declaration(struct sema *s, struct node *n)
         check_members(s, n);
         for (item = n->lhs; item != NULL; item = item->next)
             check_declaration(s, item);
+        check_flexible(s, n);
         if (n->lhs != NULL)     /* complete from its '}' on */
             s->complete = add_node(s->complete, &s->ncomplete, tag_of(n));
         break;
     case NODE_FIELD:
-        check_shape(n);
+        check_shape(s, n);
+        if (n->type->kind == TY_FUNC)   /* C99 6.7.2.1p2 */
+            type_error(n, "is a member of function type, which C doesn't allow");
         check_complete(s, n);
         check_type(s, n->type);
         check_variable_size(s, n);

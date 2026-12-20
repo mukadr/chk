@@ -1301,7 +1301,12 @@ of type `void` (177), a typedef for it too, is its list's only one, with no name
 name (C99 6.9.1p5), but `(void)`'s. `static` or a qualifier in brackets (178) goes only on a
 parameter's outermost array, which becomes a pointer; `[*]` only on a parameter, at any level, and
 not on one of a function definition (C99 6.7.5.2p1, p4). GCC only warns about `[*]` in a type name
-in a block, but C99 makes it an error.
+in a block, but C99 makes it an error. No member has function type (179). A flexible array member,
+`int a[];`, goes last in a struct, after a named member, where an anonymous struct or union counts
+as one and an unnamed bit-field doesn't, and in no union; a struct that ends in one, or a union
+holding such a struct, is no struct's member and no array's element, but may be a union's member or
+an object (C99 6.7.2.1p2, p16). These are checked once the struct's members' own definitions are, so
+a struct defined inside it is known.
 `check()` runs after `parse()`, so `--dump-ast` and plain `chk` report its errors alike.
 
 A pass over the tree after parsing, with a symbol table (the parser's name table, grown up), a tag
@@ -1312,8 +1317,6 @@ today.
 
 **Declarations**
 
-- members ("Struct, union and enum design"): a member of function type; a flexible array member
-  (C99), `int a[];`, anywhere but last, or in a struct with no other member
 - the type of a bit-field member narrower than `int`, which promotes to `int` (C99 6.3.1.1): its
   width is known since 172e
 - declarations that declare nothing usable: `struct { int x; };`, and `enum E;`, since C89 has no
