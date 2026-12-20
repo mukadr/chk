@@ -530,7 +530,7 @@ static void check_shape(const struct sema *s, const struct node *n)
             shape_error(n, "an array of void");
         if (t->kind == TY_ARRAY && t->base->kind == TY_ARRAY && t->base->size == NULL && !t->base->array_star)
             shape_error(n, "an array of arrays of unknown size");   /* C99 6.7.5.2p1: of incomplete elements */
-        if (t->kind == TY_ARRAY && has_flexible(s, t->base))     /* C99 6.7.2.1p2 */
+        if (t->kind == TY_ARRAY && !s->gnu && has_flexible(s, t->base))  /* C99 6.7.2.1p2; GNU C allows it */
             shape_error(n, "an array of a type with a flexible array member");
     }
     /* C99 6.7.3p2: restrict qualifies only a pointer to an object, at any level of the type */
@@ -1502,9 +1502,10 @@ static int has_flexible(const struct sema *s, const struct type *t)
 /*
  * The flexible array members of n, a struct or union with a body (C99
  * 6.7.2.1p2): one goes last in a struct, after a named member, and in no
- * union; and a member whose type has_flexible is in no struct. An anonymous
- * struct or union counts as a named member, as its members are n's. Run once
- * the members' own definitions are checked, for has_flexible to see them.
+ * union; and a member whose type has_flexible is in no struct, but in GNU C,
+ * as GCC has it, where the kernel puts one anywhere. An anonymous struct or
+ * union counts as a named member, as its members are n's. Run once the
+ * members' own definitions are checked, for has_flexible to see them.
  */
 static void check_flexible(const struct sema *s, const struct node *n)
 {
@@ -1522,7 +1523,7 @@ static void check_flexible(const struct sema *s, const struct node *n)
             type_error(field, "is a flexible array member, which must be the last member of its struct");
         if (is_flexible(field) && !named)
             type_error(field, "is a flexible array member, which needs a named member before it");
-        if (n->kind == NODE_STRUCT && has_flexible(s, field->type))
+        if (n->kind == NODE_STRUCT && !s->gnu && has_flexible(s, field->type))
             type_error(field, "has a type with a flexible array member, which can't be a member of a struct");
         if (field->tok.len > 0 || field->lhs == NULL)   /* named, or an anonymous struct or union */
             named = 1;

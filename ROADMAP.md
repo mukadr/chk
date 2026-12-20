@@ -900,6 +900,9 @@ Steps, in order:
     `__is_constexpr(x)`, gets its value.
     A function returning `void` may return an expression of type `void` in GNU C (256), as the
     kernel's `return __memcpy_flushcache(dst, src, cnt);` does; any other value is still an error.
+    A struct with a flexible array member may be a member of a struct, anywhere, or an element of
+    an array, in GNU C (257), as GCC has it and the kernel's `struct pt_regs` needs; the flexible
+    member itself must still be last.
 
 Each is several steps; the survey's first errors pick the order within them. Some steps fix what the
 survey shows chk did wrong all along: pp-numbers (202), which the scanner read as constants, so
