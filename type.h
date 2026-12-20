@@ -62,6 +62,7 @@ struct type {
 
 struct type *type_basic(enum type_kind kind);
 struct type *qualified(struct type *t, int quals);
+struct type *without_quals(struct type *t);
 struct type *pointer_to(struct type *base);
 struct type *array_of(struct type *base, struct node *size);
 struct type *func_returning(struct type *base, struct node *params);

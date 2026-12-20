@@ -1,0 +1,37 @@
+unit
+  typedef const int CI
+  var int *a
+  var int *b
+  var const int c
+    number 1 : int
+  var const long d
+    number 2 : int
+  var int e[3]
+  var int f
+  struct P
+    field int x
+    field int y
+  var struct P@9:15 g
+  var struct P@9:15 h
+  var int n
+    unary sizeof : unsigned long
+      type char [4]
+  func void k
+    param void
+    block
+      var int i
+        cast int : int
+          number 0 : int
+  func void m
+    param void
+    block
+      expr
+        assign = : int
+          index : int
+            ident e -> var 7:34 : int [3]
+            number 0 : int
+          number 1 : int
+      expr
+        assign = : int
+          ident f -> var 8:21 : int
+          number 2 : int

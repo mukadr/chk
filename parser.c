@@ -428,7 +428,8 @@ static int is_tag_start(struct parser *p)
 static int is_type_start(struct parser *p)
 {
     return is_type_specifier(p) || qualifier_flag(p->tok.kind) != 0 || is_tag_start(p) ||
-        typedef_type(p) != NULL || p->tok.kind == TOK_ATTRIBUTE;
+        typedef_type(p) != NULL || p->tok.kind == TOK_ATTRIBUTE || p->tok.kind == TOK_TYPEOF ||
+        p->tok.kind == TOK_TYPEOF_UNQUAL;
 }
 
 /* Is kind a storage-class specifier? typedef is one too, in C's grammar. */
@@ -558,6 +559,8 @@ static int is_incomplete_set(int spec)
 }
 
 static struct type *parse_tag_specifier(struct parser *p, struct node **def);
+static struct type *parse_typeof_specifier(struct parser *p, struct node **def);
+static struct node *parse_type_name(struct parser *p);
 
 static struct node *parse_assignment_expression(struct parser *p);
 
@@ -732,6 +735,10 @@ static struct type *parse_type_specifiers(struct parser *p, struct node **def, s
         } else if (type == NULL && spec == 0 && typedef_type(p) != NULL) {
             type = typedef_type(p);
             advance(p);
+        } else if (p->tok.kind == TOK_TYPEOF || p->tok.kind == TOK_TYPEOF_UNQUAL) {
+            if (type != NULL || spec != 0)
+                error(p, "invalid combination of type specifiers");
+            type = parse_typeof_specifier(p, def);
         } else if (is_tag_start(p)) {
             if (type != NULL || spec != 0)
                 error(p, "invalid combination of type specifiers");
@@ -1163,6 +1170,33 @@ static struct type *parse_tag_specifier(struct parser *p, struct node **def)
     if (def != NULL)
         *def = n;
     return type;
+}
+
+/*
+ * typeof-specifier:
+ *     ('typeof' | '__typeof_unqual__') '(' type-name ')'
+ *
+ * GNU C's typeof names the type in its parentheses, and is a whole set of
+ * specifiers, as a typedef name is: only qualifiers may come with it. The
+ * spellings typeof, __typeof and __typeof__ keep the type's qualifiers;
+ * __typeof_unqual and __typeof_unqual__ drop them. A struct body written in
+ * it goes to *def, as one in the specifiers would. The current token is the
+ * keyword.
+ */
+static struct type *parse_typeof_specifier(struct parser *p, struct node **def)
+{
+    struct node *n;
+    int unqual = p->tok.kind == TOK_TYPEOF_UNQUAL;
+
+    advance(p);
+    expect(p, TOK_LPAREN);
+    if (!is_type_start(p))
+        expected(p, "type name");
+    n = parse_type_name(p);
+    expect(p, TOK_RPAREN);
+    if (def != NULL && n->def != NULL)
+        *def = n->def;
+    return unqual ? without_quals(n->type) : n->type;
 }
 
 /*

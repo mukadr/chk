@@ -721,6 +721,10 @@ Steps, in order:
 7. **GNU expressions and statements:** `typeof` and `__auto_type`, statement expressions, `?:`
    with no middle, case ranges, designator ranges `[a ... b]`, labels as values and `goto *p`,
    `__label__`, casts to a union.
+   `typeof` (216a) is a whole set of specifiers, as a typedef name is, in its five spellings of
+   GNU C (`typeof_unqual` is C23's alone): of a type name, it is that type, which the parser
+   knows; `__typeof_unqual__` drops the qualifiers, those of an array's elements too.
+   `typeof` of an expression (216b) waits for the semantic phase, which knows its type.
 8. **The builtins**, as keywords and as known functions.
 9. **The preprocessor's GNU parts**, and `#include MACRO`. A character that is no other token,
    such as `@` (215), is a preprocessing token of its own (C99 6.4), as in the kernel's macros

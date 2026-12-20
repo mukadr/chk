@@ -635,10 +635,10 @@ static enum token_kind keyword_or_ident(const char *start, size_t len)
 }
 
 /*
- * GCC's other spellings of keywords, and its __attribute__, which GNU C has and
+ * GCC's other spellings of keywords, and its own keywords, which GNU C has and
  * C doesn't: chk's C keeps the names reserved to the compiler for what the
- * system headers need, which is only __restrict and __extension__. Sorted, as
- * strcmp orders them.
+ * system headers need, which is only __restrict and __extension__; typeof is
+ * C23's, and GNU C's. Sorted, as strcmp orders them.
  */
 static const struct keyword gnu_keywords[] = {
     { "__attribute", TOK_ATTRIBUTE },
@@ -652,8 +652,13 @@ static const struct keyword gnu_keywords[] = {
     { "__restrict__", TOK_RESTRICT },
     { "__signed", TOK_SIGNED },
     { "__signed__", TOK_SIGNED },
+    { "__typeof", TOK_TYPEOF },
+    { "__typeof__", TOK_TYPEOF },
+    { "__typeof_unqual", TOK_TYPEOF_UNQUAL },
+    { "__typeof_unqual__", TOK_TYPEOF_UNQUAL },
     { "__volatile", TOK_VOLATILE },
-    { "__volatile__", TOK_VOLATILE }
+    { "__volatile__", TOK_VOLATILE },
+    { "typeof", TOK_TYPEOF }
 };
 
 /*
@@ -985,6 +990,10 @@ const char *token_name(enum token_kind kind)
         return "'__extension__'";
     case TOK_ATTRIBUTE:
         return "'__attribute__'";
+    case TOK_TYPEOF:
+        return "'typeof'";
+    case TOK_TYPEOF_UNQUAL:
+        return "'__typeof_unqual__'";
     case TOK_AUTO:
         return "'auto'";
     case TOK_BREAK:

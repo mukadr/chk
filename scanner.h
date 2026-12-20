@@ -18,6 +18,8 @@ enum token_kind {
     TOK_BUILTIN_VA_ARG,     /* __builtin_va_arg, GCC's, for va_arg */
     TOK_EXTENSION,          /* __extension__, GCC's */
     TOK_ATTRIBUTE,          /* __attribute__, GCC's, a keyword in GNU C only */
+    TOK_TYPEOF,             /* typeof, __typeof__, GNU C's */
+    TOK_TYPEOF_UNQUAL,      /* __typeof_unqual__, GNU C's */
     TOK_AUTO,
     TOK_BREAK,
     TOK_CASE,

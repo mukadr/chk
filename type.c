@@ -42,6 +42,25 @@ struct type *qualified(struct type *t, int quals)
     return q;
 }
 
+/*
+ * t with no qualifiers: at the top, and in an array's elements, as an array is
+ * as qualified as they are (C23 6.2.5). What __typeof_unqual__ makes of it.
+ */
+struct type *without_quals(struct type *t)
+{
+    struct type *u;
+
+    if (t->kind != TY_ARRAY && t->quals == 0)
+        return t;
+    u = derived(t->kind, t->base);
+    *u = *t;
+    if (t->kind == TY_ARRAY)
+        u->base = without_quals(t->base);
+    else
+        u->quals = 0;
+    return u;
+}
+
 /* A pointer to base. */
 struct type *pointer_to(struct type *base)
 {
