@@ -688,7 +688,9 @@ Steps, in order:
    claims GCC 16.2.1, the GCC the survey built the kernel with: `__GNUC__` 16, `__GNUC_MINOR__` 2,
    `__GNUC_PATCHLEVEL__` 1 and `__GNUC_STDC_INLINE__`, as the kernel picks its code by them
    (`__typeof_unqual__` from GCC 14); `__STDC_VERSION__` stays C99's until chk's C11 is done;
-   `-funsigned-char`, `-fshort-wchar`, `-fms-extensions`. The kernel's C files use no `-isystem` and no `-U`.
+   `-funsigned-char`, `-fsigned-char` and `-fshort-wchar` (199), which change a copy of the target,
+   so the macros and the semantic phase both see them; `-fms-extensions`. The kernel's C files use
+   no `-isystem` and no `-U`.
 3. **C11:** `_Static_assert` (as a declaration, a member and a statement), `_Alignof` and
    `_Alignas`, `_Noreturn`, `_Thread_local`, `_Generic`.
 4. **GNU spellings and types:** `__inline__`, `__volatile__`, `__const__`, `__signed__`,

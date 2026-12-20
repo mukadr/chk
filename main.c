@@ -63,7 +63,7 @@ static int usage(void)
 {
     fprintf(stderr, "usage: chk [--dump-ast | -E] [--parse-only] [--target=NAME] [-I dir]... [-D name[=value]]...\n"
         "           [-U name]... [-include file]... [-nostdinc] [-ffreestanding]\n"
-        "           [-std=STD] <file>\n");
+        "           [-std=STD] [-funsigned-char | -fsigned-char] [-fshort-wchar] <file>\n");
     return 1;
 }
 
@@ -79,6 +79,9 @@ static int usage(void)
  * -ffreestanding makes __STDC_HOSTED__ 0, for a program with no C library.
  * -std= names a standard, as GCC's does: c89 to c23 change nothing, as chk
  * accepts one language, and gnu89 to gnu23 turn on GNU C, GCC's dialect.
+ * -funsigned-char and -fsigned-char make plain char unsigned or signed, and
+ * -fshort-wchar makes wchar_t an unsigned short, whatever the target says, as
+ * GCC's do: they change a copy of the target.
  * --parse-only stops after the parser: the
  * semantic phase doesn't run, and --dump-ast prints the tree with no types. -E
  * stops before the parser, so the two don't go together.
@@ -98,6 +101,9 @@ int main(int argc, char **argv)
     int dump = 0;
     int tokens = 0;
     int parse_only = 0;
+    int char_signed = -1;           /* -fsigned-char 1, -funsigned-char 0, neither -1 */
+    int short_wchar = 0;
+    struct target custom;
     char *src;
     struct node *unit;
     int i;
@@ -131,6 +137,10 @@ int main(int argc, char **argv)
             ;
         else if (strcmp(argv[i], "-ffreestanding") == 0)
             options.freestanding = 1;
+        else if (strcmp(argv[i], "-funsigned-char") == 0 || strcmp(argv[i], "-fsigned-char") == 0)
+            char_signed = argv[i][2] == 's';
+        else if (strcmp(argv[i], "-fshort-wchar") == 0)
+            short_wchar = 1;
         else if (strncmp(argv[i], "-std=", 5) == 0) {
             if (!read_standard(argv[i] + 5, &options)) {
                 fprintf(stderr, "chk: unknown standard '%s'\n", argv[i] + 5);
@@ -167,6 +177,12 @@ int main(int argc, char **argv)
             return 1;
         }
     }
+    custom = *options.target;
+    if (char_signed != -1)
+        custom.char_signed = char_signed;
+    if (short_wchar)
+        custom.wchar_type = TY_USHORT;
+    options.target = &custom;
 
     src = read_file(path);
     if (src == NULL) {

@@ -1,0 +1,8 @@
+unit
+  func void f
+    param void
+    block
+      expr
+        string L"ab" : unsigned short [3]
+      expr
+        char L'x' : unsigned short
