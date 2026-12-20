@@ -3555,6 +3555,11 @@ static struct type *fill_braced(struct sema *s, struct type *t, struct node *lis
 
     list->etype = t;
     item = list->lhs;
+    if (item == NULL) {     /* GNU C's {}: zeros, filling no place; an array of unknown size gets no element */
+        if (t->kind == TY_ARRAY && t->size == NULL)
+            list->etype = t = sized_array(t->base, count, list->tok);
+        return t;
+    }
     if (!is_aggregate(t) && item->kind != NODE_DESIGNATION) {
         if (item->kind == NODE_INIT)
             initializer_error(var, item->tok, "has braces inside the braces of a scalar");
@@ -3609,8 +3614,11 @@ static void check_initializer(struct sema *s, struct node *n)
     struct node *d;
     const char *mismatch;
 
-    /* C99 6.7.8p3: its size is known only when run, so nothing could be checked against it */
-    if (is_variable_length_array(s, t))
+    /*
+     * C99 6.7.8p3: its size is known only when run, so nothing could be checked
+     * against it. GNU C's empty list, which only fills it with zeros, can be.
+     */
+    if (is_variable_length_array(s, t) && !(n->lhs->kind == NODE_INIT && n->lhs->lhs == NULL))
         error_at(n->tok, "'%.*s' is a variable length array, which can't be initialized", n->tok.len, n->tok.start);
     for (d = n->redeclares; d != NULL && t->kind == TY_ARRAY && t->size == NULL; d = d->redeclares)
         t = composite(t, d->type);  /* int a[3]; int a[] = { ... }; is filled as an int [3] */

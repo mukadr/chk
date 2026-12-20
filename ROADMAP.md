@@ -735,6 +735,9 @@ Steps, in order:
    `struct S;`, which has no body; an enum has none that is empty, in GNU C either.
    A `;` that ends no declaration (221), at file scope or among a struct's members, as the
    kernel's `KCFI_REFERENCE(f);` leaves one, is nothing in GNU C, and an error in C.
+   An empty brace list (233), `= {}`, fills an object with zeros in GNU C, as in C23: a
+   scalar, an aggregate, a compound literal, and a variable length array too, which takes no
+   other initializer. An array of unknown size gets no element, as in GCC.
 5. **Attributes**, in every position. `__attribute__` (212a) is a keyword of GNU C; each attribute
    in it becomes an `attribute` node, its name as written and its arguments read as expressions
    (so `format(printf, 1, 2)` and `mode(DI)` hold names nothing declares; what each means is the

@@ -1,0 +1,32 @@
+unit
+  struct S
+    field int a
+    field int b
+  var struct S@3:8 s
+    init : struct S@3:8
+  var int x
+    init : int
+  var char buf[8]
+    init : char [8]
+  var int none[0]
+    init : int [0]
+  var struct S@3:8 t[2]
+    init : struct S@3:8 [2]
+      init : struct S@3:8
+      init : struct S@3:8
+        number 1 : int
+  func void f
+    param int n
+    block
+      var struct S@3:8 *p
+        unary & : struct S@3:8 *
+          compound struct S@3:8 : struct S@3:8
+            init : struct S@3:8
+      var int v[n]
+        init : int [n]
+      expr
+        cast void : void
+          ident p -> var 11:15 : struct S@3:8 *
+      expr
+        cast void : void
+          ident v -> var 12:9 : int [n]

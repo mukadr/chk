@@ -2498,12 +2498,14 @@ static struct node *parse_designated_initializer(struct parser *p)
  * initializer:
  *     assignment-expression
  *     '{' designation? initializer (',' designation? initializer)* ','? '}'
+ *     '{' '}'
  *
  * A brace list makes an init node, with the initializers as a list in lhs;
  * braces inside it make init nodes of their own. The parser doesn't match the
  * braces to the type being initialized: int x = { 1 }; is valid C89, and
  * whether { { 1 } } fits an int[2] is for the semantic phase. A list needs at
- * least one initializer: { } is an error. A comma may follow the last one, so
+ * least one initializer: { } is an error, but in GNU C, where it fills the
+ * object with zeros, as C23's does. A comma may follow the last one, so
  * that a list is easy to extend line by line; C89 allows it here, while an
  * enum got one only in C99. A designation may come before each initializer in a
  * list: see parse_designated_initializer.
@@ -2517,6 +2519,8 @@ static struct node *parse_initializer(struct parser *p)
         return parse_assignment_expression(p);
     n = new_node(NODE_INIT);
     n->tok = p->prev;       /* its '{', for the semantic phase's errors */
+    if (p->pp.options->gnu && accept(p, TOK_RBRACE))
+        return n;
     tail = &n->lhs;
     do {
         *tail = parse_designated_initializer(p);
