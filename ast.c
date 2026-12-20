@@ -213,7 +213,7 @@ static void print_expr(const struct node *n)
         break;
     case NODE_UNARY:
         printf("%.*s", n->tok.len, n->tok.start);
-        if (n->tok.kind != TOK_SIZEOF) {
+        if (n->tok.kind != TOK_SIZEOF && n->tok.kind != TOK_ALIGNOF) {
             print_operand(n->lhs);
         } else if (n->lhs->kind == NODE_TYPE) {
             printf(" (");

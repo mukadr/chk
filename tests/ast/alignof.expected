@@ -1,0 +1,22 @@
+unit
+  struct P
+    field char c
+    field double d
+  var int a
+    unary _Alignof : unsigned long
+      type long
+  var static unsigned long b
+    binary + : unsigned long
+      unary _Alignof : unsigned long
+        type struct P@2:8
+      number 1 : int
+  func void g
+    param int n
+    block
+      var int c
+        unary _Alignof : unsigned long
+          type int [n]
+      var int d
+        unary _Alignof : unsigned long
+          type char [4]
+  var char buf[_Alignof (double)]

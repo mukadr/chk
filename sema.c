@@ -1682,6 +1682,22 @@ static struct type *sizeof_type(struct sema *s, struct node *n)
     return type_basic(s->target->size_type);
 }
 
+/*
+ * The type of _Alignof n (C11 6.5.3.4), whose operand is a type node: size_t,
+ * the target's. Not of a function, nor of an incomplete type, which has no
+ * alignment yet; an array's is its elements', so int [n] has one.
+ */
+static struct type *alignof_type(struct sema *s, struct node *n)
+{
+    struct type *t = n->lhs->type;
+
+    if (t->kind == TY_FUNC)
+        error_at(n->tok, "_Alignof can't be applied to a function");
+    if (is_incomplete(s, t))
+        error_at(n->tok, "_Alignof can't be applied to an incomplete type");
+    return type_basic(s->target->size_type);
+}
+
 /* Is t a floating type (C99 6.2.5): a real floating or a complex one? */
 static int is_floating(const struct type *t)
 {
@@ -2486,8 +2502,8 @@ static enum constness evaluate(struct sema *s, const struct node *n, struct u64 
             *v = converted_value(s, a, n->etype);
         return ca;
     case NODE_UNARY:
-        if (n->tok.kind == TOK_SIZEOF)
-            return CONSTANT_LATER;
+        if (n->tok.kind == TOK_SIZEOF || n->tok.kind == TOK_ALIGNOF)
+            return CONSTANT_LATER;      /* the sizes and alignments of types wait for their layout */
         if (n->etype == NULL || !is_integer(n->etype))
             return NOT_CONSTANT;
         ca = evaluate(s, n->lhs, &a);
@@ -2624,6 +2640,8 @@ static void check_expression(struct sema *s, struct node *n)
             n->etype = increment_type(s, n);
         else if (n->tok.kind == TOK_SIZEOF)
             n->etype = sizeof_type(s, n);
+        else if (n->tok.kind == TOK_ALIGNOF)
+            n->etype = alignof_type(s, n);
         else
             n->etype = unary_type(s, n);
         break;
@@ -3092,6 +3110,8 @@ static enum init_constness init_constant_kind(struct sema *s, const struct node 
         case TOK_SIZEOF:
             t = n->lhs->kind == NODE_TYPE ? n->lhs->type : n->lhs->etype;
             return t != NULL && is_variably_modified(s, t) ? NO_CONSTANT : ARITHMETIC_CONSTANT;
+        case TOK_ALIGNOF:       /* even of a variable length array, whose elements have a fixed one */
+            return ARITHMETIC_CONSTANT;
         case TOK_PLUS:
         case TOK_MINUS:
         case TOK_TILDE:

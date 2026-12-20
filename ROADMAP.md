@@ -699,6 +699,9 @@ Steps, in order:
    struct's members; not a statement, as after a label or as an `if`'s body, which C11 doesn't
    allow and GCC rejects. Its message is required, as in C11. The semantic phase evaluates it as
    a case value; one that needs `sizeof`, which waits for the sizes of types, passes for now.
+   `_Alignof` (227a) takes a type name alone, in parentheses, and is a unary node like
+   `sizeof`'s: a `size_t`, and an integer constant whose value waits for the layout of types,
+   even of a variable length array. Not of a function, nor of an incomplete type.
 4. **GNU spellings and types:** `__inline__`, `__volatile__`, `__const__`, `__signed__`,
    `__restrict__`, `__alignof__`, `__thread`, `__int128`, the address spaces `__seg_gs` and
    `__seg_fs`. GCC's other spellings of the keywords chk has (211), `__inline` and
