@@ -202,7 +202,7 @@ int main(int argc, char **argv)
     }
     unit = parse(path, src, &options);
     if (!parse_only)
-        check(unit, options.target);
+        check(unit, &options);
     if (dump)
         dump_ast(unit);
     free(src);

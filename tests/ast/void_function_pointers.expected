@@ -1,0 +1,42 @@
+unit
+  typedef int (*initcall_t)(void)
+  func void *offset_to_ptr
+    param const int *off
+  func int (*from_entry)(void)
+    param int *entry
+    block
+      return
+        call : void *
+          ident offset_to_ptr -> func 4:7 : void *(const int *off)
+          ident entry -> param 5:28 : int *
+  func void take
+    param void *p
+  func void g
+    param void
+    block
+      var int (*fp)(void)
+        call : void *
+          ident offset_to_ptr -> func 4:7 : void *(const int *off)
+          number 0 : int
+      var void *v
+        ident fp -> var 12:16 : int (*)(void)
+      expr
+        assign = : void *
+          ident v -> var 13:11 : void *
+          ident g -> func 10:6 : void (void)
+      expr
+        call : void
+          ident take -> func 9:6 : void (void *p)
+          ident fp -> var 12:16 : int (*)(void)
+      if
+        binary == : int
+          ident v -> var 13:11 : void *
+          ident fp -> var 12:16 : int (*)(void)
+        return
+      expr
+        assign = : void *
+          ident v -> var 13:11 : void *
+          cond : void *
+            number 1 : int
+            ident v -> var 13:11 : void *
+            ident fp -> var 12:16 : int (*)(void)

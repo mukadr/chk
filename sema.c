@@ -6,6 +6,7 @@
 #include "alloc.h"
 #include "ast.h"
 #include "chk.h"
+#include "options.h"
 #include "sema.h"
 #include "target.h"
 #include "type.h"
@@ -48,6 +49,7 @@ struct case_value {
 
 struct sema {
     const struct target *target;    /* whose sizes decide some types */
+    int gnu;            /* GNU C, which relaxes some rules: see ROADMAP.md, "Linux kernel design" */
     int file_scope;     /* 1 outside any function body */
     struct node *function;  /* the function whose body is being checked, or NULL */
     int loops;          /* the loops around the statement being checked */
@@ -893,13 +895,14 @@ static int is_real(const struct type *t)
 /*
  * Are the pointers a and b a void * and a pointer to an object or an
  * incomplete type, which == may compare (C99 6.5.9)? A pointer to a function
- * isn't one: a void * may not hold it.
+ * isn't one: a void * may not hold it. In GNU C it is, as GCC has it, so the
+ * kernel can return a void * as a pointer to a function.
  */
-static int is_void_pointer_pair(const struct type *a, const struct type *b)
+static int is_void_pointer_pair(const struct sema *s, const struct type *a, const struct type *b)
 {
     if (a->base->kind == TY_VOID)
-        return b->base->kind != TY_FUNC;
-    return b->base->kind == TY_VOID && a->base->kind != TY_FUNC;
+        return b->base->kind != TY_FUNC || s->gnu;
+    return b->base->kind == TY_VOID && (a->base->kind != TY_FUNC || s->gnu);
 }
 
 /* Is t a scalar type (C99 6.2.5): an arithmetic type or a pointer? */
@@ -1165,7 +1168,7 @@ static struct type *comparison_type(struct sema *s, struct node *n, struct type 
                     n->tok.len, n->tok.start);
             break;
         }
-        if (pointers && !same_target(a, b) && !is_void_pointer_pair(a, b) && !null)
+        if (pointers && !same_target(a, b) && !is_void_pointer_pair(s, a, b) && !null)
             error_at(n->tok, "'%.*s' compares pointers to different types", n->tok.len, n->tok.start);
         if (!pointers && (!is_arithmetic(a) || !is_arithmetic(b)))
             error_at(n->tok, "'%.*s' needs numbers or two pointers", n->tok.len, n->tok.start);
@@ -1236,7 +1239,7 @@ static struct type *conditional_type(struct sema *s, struct node *n)
         quals = a->base->quals | b->base->quals;
         if (same_target(a, b))
             target = composite(unqualified(a->base), unqualified(b->base));
-        else if (is_void_pointer_pair(a, b))
+        else if (is_void_pointer_pair(s, a, b))
             target = type_basic(TY_VOID);
         else
             error_at(n->tok, "'?:' has pointers to different types");
@@ -1382,7 +1385,7 @@ static const char *assignment_mismatch(struct sema *s, struct type *to, struct n
         return "makes an integer from a pointer";
     if (to->kind != TY_PTR || t->kind != TY_PTR)
         return "mixes types that don't convert to each other";
-    if (!same_target(to, t) && !is_void_pointer_pair(to, t))
+    if (!same_target(to, t) && !is_void_pointer_pair(s, to, t))
         return "mixes pointers to different types";
     dropped = t->base->quals & ~to->base->quals;
     if (dropped & Q_CONST)
@@ -4257,7 +4260,7 @@ static void check_statement(struct sema *s, struct node *n)
     }
 }
 
-void check(struct node *unit, const struct target *target)
+void check(struct node *unit, const struct options *options)
 {
     struct sema s;
     struct node *n;
@@ -4266,7 +4269,8 @@ void check(struct node *unit, const struct target *target)
     size_t i;
 
     memset(&s, 0, sizeof(s));   /* every count 0 and every list empty, as alloc() leaves memory */
-    s.target = target;
+    s.target = options->target;
+    s.gnu = options->gnu;
     for (n = unit->lhs; n != NULL; n = n->next) {
         s.file_scope = 1;
         check_declaration(&s, n);

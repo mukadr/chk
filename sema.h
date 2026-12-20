@@ -2,13 +2,14 @@
 #define SEMA_H
 
 struct node;
-struct target;
+struct options;
 
 /*
  * The semantic phase: check the tree of a whole file, as parse made it, for
- * what the grammar allows but C doesn't, for the given target, whose sizes
- * decide some types. Reports the first error and exits.
+ * what the grammar allows but C doesn't, with the options it was read with:
+ * the target, whose sizes decide some types, and whether it is GNU C, which
+ * relaxes some rules. Reports the first error and exits.
  */
-void check(struct node *unit, const struct target *target);
+void check(struct node *unit, const struct options *options);
 
 #endif

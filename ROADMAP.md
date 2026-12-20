@@ -876,6 +876,9 @@ Steps, in order:
    kernel's `_Pragma(__diag_str(GCC diagnostic push))` makes its string there.
 10. **The semantic phase under GNU C** (milestone 2): the relaxed rules, the builtins' types,
     struct layout and attributes, the GNU expressions' types.
+    `check` takes the options (250), so it knows GNU C. A `void *` and a pointer to a function
+    convert to each other there, by assignment and in comparisons and `?:`, as GCC has them, so
+    the kernel's `initcall_from_entry` returns a `void *` as a function pointer.
 
 Each is several steps; the survey's first errors pick the order within them. Some steps fix what the
 survey shows chk did wrong all along: pp-numbers (202), which the scanner read as constants, so
