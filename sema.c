@@ -452,6 +452,11 @@ static void check_shape(const struct sema *s, const struct node *n)
         if (t->kind == TY_ARRAY && has_flexible(s, t->base))     /* C99 6.7.2.1p2 */
             shape_error(n, "an array of a type with a flexible array member");
     }
+    /* C99 6.7.3p2: restrict qualifies only a pointer to an object, at any level of the type */
+    for (t = n->type; t != NULL; t = t->base) {
+        if ((t->quals & Q_RESTRICT) && (t->kind != TY_PTR || t->base->kind == TY_FUNC))
+            type_error(n, "has restrict on a type that is no pointer to an object, which C doesn't allow");
+    }
     /*
      * C99 6.7.5.2p1, p4: static or a qualifier in brackets only in a
      * parameter's outermost array, which becomes a pointer; [*] only in a
@@ -684,16 +689,22 @@ static void check_type(struct sema *s, struct type *t)
 }
 
 /*
- * The storage class of n, a var, func or param node, where C allows it (C99
- * 6.9p2, 6.7.5.3p2, 6.7.8p5, 6.7.1p5): no auto or register at file scope; on a
- * parameter, only register; no initializer on a block's extern; and on a
- * function declared in a block, only extern.
+ * The storage class of n, a var, func, param or typedef node, where C allows
+ * it (C99 6.9p2, 6.7.5.3p2, 6.7.8p5, 6.7.1p5): no auto or register at file
+ * scope; on a parameter, only register; no initializer on a block's extern;
+ * and on a function declared in a block, only extern. And inline, which only
+ * a function has, and not main.
  */
 static void check_storage(const struct sema *s, const struct node *n)
 {
     char text[96];
     enum token_kind k = n->storage.kind;
 
+    /* C99 6.7.4p1, p4: inline is for a function, and not main, in a hosted implementation as chk is */
+    if (n->is_inline && n->kind != NODE_FUNC)
+        type_error(n, "is declared inline, which only a function can be");
+    if (n->is_inline && s->file_scope && n->tok.len == 4 && memcmp(n->tok.start, "main", 4) == 0)
+        error_at(n->tok, "'main' can't be declared inline");
     if (n->storage.len == 0)
         return;
     if (n->kind == NODE_PARAM && k != TOK_REGISTER) {
@@ -3344,6 +3355,7 @@ static void check_declaration(struct sema *s, struct node *n)
         check_redeclaration(s, n);
         break;
     case NODE_TYPEDEF:
+        check_storage(s, n);
         check_shape(s, n);
         check_type(s, n->type);
         check_variable_size(s, n);

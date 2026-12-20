@@ -1899,13 +1899,16 @@ static struct node *parse_tag_declaration(struct parser *p, struct type *base, s
  * stars, so in typedef int T, *P only P is a pointer. Each name is declared as
  * soon as its declarator is parsed, before the ';'.
  */
-static struct node *parse_typedef_declarators(struct parser *p, struct type *base, struct node *def)
+static struct node *parse_typedef_declarators(struct parser *p, struct type *base, struct node *def, int is_inline)
 {
     struct node *first, *last;
 
     first = last = parse_declarator(p, NODE_TYPEDEF, base);
-    while (accept(p, TOK_COMMA))
+    first->is_inline = is_inline;   /* for the semantic phase: only a function may be inline */
+    while (accept(p, TOK_COMMA)) {
         last = last->next = parse_declarator(p, NODE_TYPEDEF, base);
+        last->is_inline = is_inline;
+    }
     expect(p, TOK_SEMI);
     return with_definition(def, first);
 }
@@ -2041,7 +2044,7 @@ static struct node *parse_declaration(struct parser *p)
 
     base = parse_type_specifiers(p, &def, &storage, &is_inline);
     if (is_typedef(storage))
-        return parse_typedef_declarators(p, base, def);
+        return parse_typedef_declarators(p, base, def, is_inline);
     first = parse_tag_declaration(p, base, def);
     if (first != NULL)
         return first;
@@ -2199,7 +2202,7 @@ static struct node *parse_external_declaration(struct parser *p)
     skip_extension(p);
     base = parse_type_specifiers(p, &def, &storage, &is_inline);
     if (is_typedef(storage))
-        return parse_typedef_declarators(p, base, def);
+        return parse_typedef_declarators(p, base, def, is_inline);
     first = parse_tag_declaration(p, base, def);
     if (first != NULL)
         return first;

@@ -25,7 +25,7 @@
  *     param   type, tok: the name, or len 0 if unnamed; storage, is_inline
  *     ellipsis
  *             the '...' that ends a parameter list, after the last param node
- *     typedef type: the type the name stands for; tok: the name
+ *     typedef type: the type the name stands for; tok: the name; is_inline, an error
  *     struct, union
  *             tok: the tag, or len 0 if untagged; lhs: the fields of its body, or NULL for
  *             struct S;, which declares only the tag. A nested struct comes before its field.
@@ -135,7 +135,7 @@ struct node {
                            call: its (; index: its [; cast, compound: its (; va_arg, offsetof: the
                            keyword; cond: its ?; return: the keyword; init: its { */
     struct token storage;   /* var, func, param: the storage-class keyword, e.g. static; len 0 if none */
-    int is_inline;          /* var, func, param: 1 if the specifiers had inline (C99) */
+    int is_inline;          /* var, func, param, typedef: 1 if the specifiers had inline (C99) */
     struct node *lhs;
     struct node *rhs;
     struct node *els;

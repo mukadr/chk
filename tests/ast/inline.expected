@@ -12,7 +12,6 @@ unit
     param int x
   func extern inline long f
     param void
-  var void (*fp)(inline int)
   func int main
     param void
     block

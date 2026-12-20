@@ -6,7 +6,6 @@ static inline int square(int x)
 }
 int inline static cube(int x);          /* in any position */
 extern inline inline long f(void);      /* it may repeat */
-void (*fp)(inline int);                 /* on a parameter too: that it makes no sense is semantic */
 
 int main(void)
 {

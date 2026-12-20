@@ -1326,7 +1326,11 @@ chk's parser still wants a name after typedef. A storage class goes where C allo
 6.9p2, 6.7.5.3p2, 6.7.8p5, 6.7.1p5): no `auto` or `register` at file scope, a function definition
 included; only `register` on a parameter, of any function type; no initializer on a block's
 `extern`, though one at file scope may have it; and only `extern`, or none, on a function declared
-in a block.
+in a block. `restrict` qualifies only a pointer to an object (186, C99 6.7.3p2), at any level of a
+type: not an `int`, not what a pointer points to unless that is a pointer, and not a pointer to a
+function; in brackets, `int a[restrict 3]`, it goes on the pointer the parameter becomes. `inline`
+goes only on a function, not on an object, a parameter or a typedef, on which the parser now keeps
+it for this; and not on `main` (C99 6.7.4p1, p4).
 `check()` runs after `parse()`, so `--dump-ast` and plain `chk` report its errors alike.
 
 A pass over the tree after parsing, with a symbol table (the parser's name table, grown up), a tag
@@ -1339,10 +1343,10 @@ today.
 
 - the type of a bit-field member narrower than `int`, which promotes to `int` (C99 6.3.1.1): its
   width is known since 172e
-- `restrict` (C99) on anything but a pointer to an object: `restrict int x;`, or a pointer to a
-  function, `int (*restrict f)(void);`
-- `inline` (C99) on anything but a function: `inline int x;`, a parameter, or a typedef, where
-  the parser drops it, `typedef inline int T;`; and `main` declared `inline`
+- the rest of `inline` (C99 6.7.4): an inline definition of external linkage defines no
+  modifiable object of static storage duration and refers to no name of internal linkage (p3);
+  and a function declared inline with external linkage is defined in the file (p6), which GCC
+  makes an error, `inline int f(void);` alone
 - a declaration in a `for` header (C99) declares only objects, with no storage class but `auto`
   or `register`: `for (static int i = 0; ;)`, `for (typedef int T; ;)` and
   `for (struct S { int x; } s; ;)`, which declares the tag S, are errors
