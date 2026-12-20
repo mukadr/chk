@@ -631,8 +631,8 @@ design"). The Safe C checks wait.
 
 The goal is that chk accepts every C file of the Linux kernel that `make defconfig` builds for
 x86-64, with the flags each one is compiled with. A survey of Linux 7.4-rc5 (Dec 2026) planned
-it: built out of tree with GCC 16, defconfig compiles 3104 C files, `-std=gnu11 -fms-extensions
--funsigned-char -fshort-wchar`.
+it: built out of tree with GCC 16, defconfig compiles 3032 C files (and 72 assembly ones),
+`-std=gnu11 -fms-extensions -funsigned-char -fshort-wchar`.
 
 - **GNU C is a dialect, and C stays the default.** The kernel is written in GNU C, and every file
   needs nearly all of it through the common headers: in a sample of 310 files preprocessed by
@@ -669,14 +669,16 @@ it: built out of tree with GCC 16, defconfig compiles 3104 C files, `-std=gnu11 
   `wchar_t`.
 - **Measured, not in the corpus.** The kernel isn't test input: each step's tests are small
   files, checked against `gcc -std=gnu11 -pedantic-errors` where GCC has an opinion.
-  `tests/linux.sh BUILD` runs chk on every file of a kernel built in `BUILD` with its own
-  options, from `compile_commands.json`, and counts what it accepts and the first error of the
-  rest; `--gcc-cpp` has GCC preprocess instead, so the parser can be measured before the
-  preprocessor is ready. The count goes in this section as it grows.
+  `python3 tests/linux.py BUILD` (step 192) runs chk on every C file of a kernel built with
+  `make O=BUILD`, with its own options from `compile_commands.json` (which the kernel's
+  `scripts/clang-tools/gen_compile_commands.py -d BUILD` writes), and counts what it accepts and
+  the first error of the rest; `--gcc-cpp` has GCC preprocess instead, so the parser can be
+  measured before the preprocessor is ready. Python, as the JSON and the shell-quoted commands
+  are more than `sh` reads well. The count goes in this section as it grows.
 
 Steps, in order:
 
-1. **Measuring:** `--parse-only` (step 191); `tests/linux.sh`.
+1. **Measuring:** `--parse-only` (step 191); `tests/linux.py` (192).
 2. **The driver:** `-D`, `-U`, `-include`, `-isystem`, `-nostdinc`, `-std=`, `-funsigned-char`,
    `-fshort-wchar`, `-fms-extensions`.
 3. **C11:** `_Static_assert` (as a declaration, a member and a statement), `_Alignof` and
@@ -696,8 +698,8 @@ Steps, in order:
 
 Each is several steps; the survey's first errors pick the order within them.
 
-Survey so far: with GCC's preprocessor, 6 of 3104 files get through, and the rest stop at the
-first GNU or C11 construct.
+Survey so far (`--gcc-cpp --parse-only`): 6 of 3032 files get through. The rest stop at
+`__attribute__` (1788) or `_Static_assert` (1238).
 
 ### Newer standards
 

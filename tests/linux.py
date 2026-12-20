@@ -1,0 +1,149 @@
+#!/usr/bin/env python3
+"""
+Run chk on every C file of a Linux kernel built in BUILD, with the options each
+one was compiled with, and count what it accepts (ROADMAP.md, "Linux kernel
+design"). It is a measure, not a test: make test doesn't run it.
+
+    python3 tests/linux.py [--gcc-cpp] [--parse-only] [--target=NAME] [-o FILE] [-j N] BUILD [MATCH]
+
+BUILD is a kernel's output directory, built with make O=BUILD and given a
+compile_commands.json by the kernel's scripts/clang-tools/gen_compile_commands.py.
+Of each compile command chk gets what it knows: -I, -D, -U, -include,
+-isystem, -nostdinc, -std= and the -f options that change the language.
+--gcc-cpp has the command's own compiler preprocess the file instead, with
+-E -P, so the parser can be measured before chk's preprocessor is ready.
+--parse-only is passed on to chk. MATCH keeps only the files whose path
+contains it. -o writes each file's result to FILE, one line each.
+
+It prints how many files chk accepts, then the first error of the rest,
+grouped by its message.
+"""
+
+import json
+import os
+import shlex
+import subprocess
+import sys
+import tempfile
+from collections import Counter
+from concurrent.futures import ThreadPoolExecutor
+
+CHK = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'chk')
+
+# Options of a compile command that chk takes, those with a separate argument first.
+WITH_ARGUMENT = ('-I', '-D', '-U', '-include', '-isystem')
+FLAGS = ('-nostdinc', '-funsigned-char', '-fsigned-char', '-fshort-wchar', '-fms-extensions')
+
+
+def chk_options(args):
+    """The options of a compile command, args, that chk knows."""
+    out = []
+    i = 0
+    while i < len(args):
+        a = args[i]
+        if a in WITH_ARGUMENT and i + 1 < len(args):
+            out += [a, args[i + 1]]
+            i += 1
+        elif a.startswith(('-I', '-D', '-U')) or a.startswith('-std=') or a in FLAGS:
+            out.append(a)
+        i += 1
+    return out
+
+
+def cpp_command(args, output):
+    """The compile command args made to preprocess into output, with -E -P."""
+    out = []
+    i = 0
+    while i < len(args):
+        a = args[i]
+        if a == '-o':
+            i += 1
+        elif a != '-c' and not a.startswith('-Wp,'):
+            out.append(a)
+        i += 1
+    return out + ['-E', '-P', '-o', output]
+
+
+def first_error(text):
+    """The message of chk's first error, without the file, line and column."""
+    line = text.strip().splitlines()[0] if text.strip() else 'no message'
+    marker = ': error: '
+    return line.split(marker, 1)[1] if marker in line else line
+
+
+def run(entry, opts):
+    args = shlex.split(entry['command']) if 'command' in entry else entry['arguments']
+    path = entry['file']
+    chk = [CHK, '--target=' + opts['target']] + (['--parse-only'] if opts['parse_only'] else [])
+    try:
+        if opts['gcc_cpp']:
+            fd, pre = tempfile.mkstemp(suffix='.i')
+            os.close(fd)
+            try:
+                r = subprocess.run(cpp_command(args, pre), cwd=entry['directory'], capture_output=True, text=True)
+                if r.returncode != 0:
+                    return path, 'cpp failed: ' + first_error(r.stderr)
+                r = subprocess.run(chk + [pre], capture_output=True, text=True, timeout=opts['timeout'])
+            finally:
+                os.unlink(pre)
+        else:
+            r = subprocess.run(chk + chk_options(args[1:]) + [path], cwd=entry['directory'], capture_output=True,
+                               text=True, timeout=opts['timeout'])
+    except subprocess.TimeoutExpired:
+        return path, 'timed out'
+    if r.returncode == 0:
+        return path, None
+    if r.returncode < 0:
+        return path, 'killed by signal %d' % -r.returncode
+    return path, first_error(r.stderr)
+
+
+def main(argv):
+    opts = {'gcc_cpp': False, 'parse_only': False, 'target': 'x86_64-linux', 'jobs': os.cpu_count() or 1,
+            'timeout': 60}
+    output = None
+    rest = []
+    i = 0
+    while i < len(argv):
+        a = argv[i]
+        if a == '--gcc-cpp':
+            opts['gcc_cpp'] = True
+        elif a == '--parse-only':
+            opts['parse_only'] = True
+        elif a.startswith('--target='):
+            opts['target'] = a[len('--target='):]
+        elif a == '-o' and i + 1 < len(argv):
+            output = argv[i + 1]
+            i += 1
+        elif a == '-j' and i + 1 < len(argv):
+            opts['jobs'] = int(argv[i + 1])
+            i += 1
+        elif a.startswith('-'):
+            sys.exit(__doc__)
+        else:
+            rest.append(a)
+        i += 1
+    if len(rest) not in (1, 2):
+        sys.exit(__doc__)
+    with open(os.path.join(rest[0], 'compile_commands.json')) as f:
+        entries = json.load(f)
+    entries = [e for e in entries if e['file'].endswith('.c') and (len(rest) == 1 or rest[1] in e['file'])]
+
+    with ThreadPoolExecutor(opts['jobs']) as pool:
+        results = sorted(pool.map(lambda e: run(e, opts), entries))
+    if output is not None:
+        with open(output, 'w') as f:
+            for path, error in results:
+                f.write('%s: %s\n' % (path, error or 'accepted'))
+
+    errors = Counter(error for _, error in results if error is not None)
+    accepted = len(results) - sum(errors.values())
+    print('%d of %d files accepted' % (accepted, len(results)))
+    for error, n in errors.most_common(30):
+        print('%6d  %s' % (n, error))
+    if len(errors) > 30:
+        print('%6d  (%d other messages)' % (sum(n for _, n in errors.most_common()[30:]), len(errors) - 30))
+
+
+if __name__ == '__main__':
+    main(sys.argv[1:])
