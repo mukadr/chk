@@ -858,19 +858,27 @@ static struct node *parse_struct_declarator(struct parser *p, struct type *base)
  * A struct or union with a body but no tag may stand alone, with no
  * declarator: struct { union { int a; long b; }; }. It is an anonymous member,
  * whose members are those of the struct around it (C11 6.7.2.1; glibc's
- * <signal.h> has one). Its field node has no name. Any other member needs one.
+ * <signal.h> has one). Its field node has no name. Any other member needs one,
+ * but with -fms-extensions, as Microsoft's compiler and GCC have it, any struct
+ * or union may be one, tagged or named by a typedef: struct S; and T; (the
+ * kernel builds with it).
  */
 static struct node *parse_struct_declaration(struct parser *p)
 {
     struct node *first, *last, *def;
     struct type *base;
+    struct token start = p->tok;
 
     base = parse_type_specifiers(p, &def, NULL, NULL);
     if (p->tok.kind == TOK_SEMI) {
-        if (def == NULL || def->kind == NODE_ENUM || def->tok.len > 0)
+        if (p->pp.options->ms && (base->kind == TY_STRUCT || base->kind == TY_UNION))
+            ;
+        else if (def == NULL || def->kind == NODE_ENUM || def->tok.len > 0)
             error(p, "a member needs a name, unless it is a struct or union with no tag");
         advance(p);
         first = new_node(NODE_FIELD);
+        first->tok = start;     /* where it is, for errors; with no length, it has no name */
+        first->tok.len = 0;
         first->type = base;
         return with_definition(def, first);
     }

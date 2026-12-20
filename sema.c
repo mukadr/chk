@@ -589,6 +589,10 @@ static void check_complete(struct sema *s, struct node *n)
         s->tentative = add_node(s->tentative, &s->ntentative, n);
         return;
     }
+    if (n->kind == NODE_FIELD && n->tok.len == 0) {     /* struct S; as a member, with -fms-extensions */
+        error_at(n->tok, "an anonymous member has incomplete type '%s %.*s'", tag_kind_name(tag_node_kind(t->kind)),
+            t->tag.len, t->tag.start);
+    }
     error_at(n->tok, "'%.*s' has incomplete type '%s %.*s'", n->tok.len, n->tok.start,
         tag_kind_name(tag_node_kind(t->kind)), t->tag.len, t->tag.start);
 }

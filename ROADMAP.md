@@ -689,8 +689,10 @@ Steps, in order:
    `__GNUC_PATCHLEVEL__` 1 and `__GNUC_STDC_INLINE__`, as the kernel picks its code by them
    (`__typeof_unqual__` from GCC 14); `__STDC_VERSION__` stays C99's until chk's C11 is done;
    `-funsigned-char`, `-fsigned-char` and `-fshort-wchar` (199), which change a copy of the target,
-   so the macros and the semantic phase both see them; `-fms-extensions`. The kernel's C files use
-   no `-isystem` and no `-U`.
+   so the macros and the semantic phase both see them; `-fms-extensions` (200), which lets a struct
+   or union named by its tag or a typedef be an anonymous member, `struct S;` and `T;`, as GCC's
+   does, and gives such a member a place for errors. The kernel's C files use no `-isystem` and no
+   `-U`.
 3. **C11:** `_Static_assert` (as a declaration, a member and a statement), `_Alignof` and
    `_Alignas`, `_Noreturn`, `_Thread_local`, `_Generic`.
 4. **GNU spellings and types:** `__inline__`, `__volatile__`, `__const__`, `__signed__`,
@@ -700,7 +702,7 @@ Steps, in order:
 6. **`asm`**, in every form.
 7. **GNU expressions and statements:** `typeof` and `__auto_type`, statement expressions, `?:`
    with no middle, case ranges, designator ranges `[a ... b]`, labels as values and `goto *p`,
-   `__label__`, casts to a union, Microsoft's anonymous members through a typedef.
+   `__label__`, casts to a union.
 8. **The builtins**, as keywords and as known functions.
 9. **The preprocessor's GNU parts**, and `#include MACRO`.
 10. **The semantic phase under GNU C** (milestone 2): the relaxed rules, the builtins' types,

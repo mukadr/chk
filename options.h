@@ -16,6 +16,7 @@ struct options {
     int freestanding;               /* -ffreestanding: there is no C library, as in a kernel (C99 4p6) */
     int gnu;                        /* -std=gnu99 and the like: GNU C, GCC's dialect (ROADMAP.md, "Linux kernel
                                        design") */
+    int ms;                         /* -fms-extensions: Microsoft's anonymous members, struct S; and T; */
 };
 
 #endif

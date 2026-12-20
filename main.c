@@ -63,7 +63,7 @@ static int usage(void)
 {
     fprintf(stderr, "usage: chk [--dump-ast | -E] [--parse-only] [--target=NAME] [-I dir]... [-D name[=value]]...\n"
         "           [-U name]... [-include file]... [-nostdinc] [-ffreestanding]\n"
-        "           [-std=STD] [-funsigned-char | -fsigned-char] [-fshort-wchar] <file>\n");
+        "           [-std=STD] [-funsigned-char | -fsigned-char] [-fshort-wchar] [-fms-extensions] <file>\n");
     return 1;
 }
 
@@ -81,7 +81,8 @@ static int usage(void)
  * accepts one language, and gnu89 to gnu23 turn on GNU C, GCC's dialect.
  * -funsigned-char and -fsigned-char make plain char unsigned or signed, and
  * -fshort-wchar makes wchar_t an unsigned short, whatever the target says, as
- * GCC's do: they change a copy of the target.
+ * GCC's do: they change a copy of the target. -fms-extensions lets a struct or
+ * union named by its tag or a typedef be an anonymous member.
  * --parse-only stops after the parser: the
  * semantic phase doesn't run, and --dump-ast prints the tree with no types. -E
  * stops before the parser, so the two don't go together.
@@ -141,6 +142,8 @@ int main(int argc, char **argv)
             char_signed = argv[i][2] == 's';
         else if (strcmp(argv[i], "-fshort-wchar") == 0)
             short_wchar = 1;
+        else if (strcmp(argv[i], "-fms-extensions") == 0)
+            options.ms = 1;
         else if (strncmp(argv[i], "-std=", 5) == 0) {
             if (!read_standard(argv[i] + 5, &options)) {
                 fprintf(stderr, "chk: unknown standard '%s'\n", argv[i] + 5);

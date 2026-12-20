@@ -1,0 +1,43 @@
+unit
+  struct A
+    field int a
+  struct
+    field long t
+  typedef struct (anonymous)@4:16 T
+  union U
+    field short u
+  struct S
+    struct A -> struct 3:8
+    field struct A@3:8
+    field struct (anonymous)@4:16
+    union U -> union 5:7
+    field union U@5:7
+    struct B
+      field char b
+    field struct B@11:12
+    field int own
+  var struct S@7:8 s
+  func int f
+    param void
+    block
+      var struct B@11:12 *p
+        number 0 : int
+      return
+        binary + : long
+          binary + : long
+            binary + : long
+              binary + : long
+                binary + : long
+                  dot a -> field 3:16 : int
+                    ident s -> var 13:3 : struct S@7:8
+                  dot t -> field 4:23 : long
+                    ident s -> var 13:3 : struct S@7:8
+                dot u -> field 5:17 : short
+                  ident s -> var 13:3 : struct S@7:8
+              dot b -> field 11:21 : char
+                ident s -> var 13:3 : struct S@7:8
+            dot own -> field 12:9 : int
+              ident s -> var 13:3 : struct S@7:8
+          binary == : int
+            ident p -> var 17:15 : struct B@11:12 *
+            number 0 : int
