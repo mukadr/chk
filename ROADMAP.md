@@ -1012,6 +1012,55 @@ other way to show: `enumerator B = 1`.
 Not here: an object's initializer that must be constant, an address constant, which belongs to the
 initializers; and `#if`, which computes in `long` in `pp.c` and may move to `struct u64` later.
 
+### Assignment conversion design
+
+A value is converted "as if by assignment" in four places: the right operand of `=`, the
+initializer of a scalar, struct or union, each argument of a call with a prototype, and the value of
+`return`. C99 6.5.16.1 says which pairs of types may meet there, and one function checks them all,
+`check_assignable(s, what, to, from)`, where `to` is the type converted to, unqualified, and `from`
+the expression. Each case was checked against GCC with `-pedantic-errors`, which rejects the same
+pairs.
+
+- **Allowed:**
+  - two arithmetic types: `int i = 1.5;` and `e = 5` for an enum, which C converts silently
+  - a struct or union and one of a compatible type
+  - two pointers to compatible types, where the left one's target has every qualifier of the
+    right one's: `cp = p` but not `p = cp`. Only the first level counts, so `const char ** = char
+    **` is an error: `const char *` and `char *` are not compatible
+  - a pointer to an object and a `void *`, either way, with the same rule for qualifiers
+  - a pointer and a null pointer constant, `p = 0`, `fp = (void *) 0`
+  - a `_Bool` and a pointer, `b = p`
+- **Errors**, named by what the conversion is part of: `the assignment`, `the initialization of
+  'x'`, `argument 2 of 'f'`, `the return`:
+  - a pointer made from an integer that is no null pointer constant, `int *p = 1;`, or an integer
+    from a pointer, `i = p`
+  - pointers to different types, `p = lp`, `fp = fq`, and a function pointer with a `void *`
+  - a qualifier dropped from what the pointer points to, naming it: `takes(cp)` for a
+    `void takes(int *)`
+  - anything else, such as a struct with an `int` or a `void` value: types that don't convert
+
+  The messages describe the mismatch rather than print the types, as chk only spells basic types in
+  a message today.
+- **Calls** (C99 6.5.2.2): with a prototype, as many arguments as parameters, or at least as many
+  with `...`; each argument is checked against its parameter's type, adjusted and unqualified. An
+  argument past the parameters, or to a function declared with `()`, isn't checked, but it can't be
+  `void`.
+- **`return`** (C99 6.8.6.4): a value in a function returning `void` is an error, even `return
+  vf();`, and so is a `return` with no value in one that doesn't. The value is checked against the
+  return type.
+- **Conditions** (C99 6.8.4.1, 6.8.5): the controlling expression of `if`, `while`, `do` and `for`
+  must be a scalar, as `?:`'s first operand already is.
+- **Not here:** brace initializers and initializing an array, from a string or a list, belong to
+  "Initializer design"; so does a global's initializer having to be constant.
+
+Steps:
+
+- **173a:** `check_assignable`, used by `=`.
+- **173b:** initializers that aren't a brace list, of a scalar, struct or union.
+- **173c:** calls: the number of arguments, each checked, and no `void` argument.
+- **173d:** `return`.
+- **173e:** conditions of scalar type.
+
 ### Semantic phase
 
 The steps, in order: the target; a pass over the tree in `sema.c`, after parsing, whose findings
@@ -1197,13 +1246,11 @@ Nothing is evaluated today; every one of these is kept as written.
 
 **Types**
 
-- the operands of every operator: `*` on a pointer, `%` on integers, `.` and `->` on a struct or a
-  pointer to one, and so on
-- calls: calling something that isn't a function, `int x; x();`, and the number and types of the
-  arguments against a prototype
-- a `return` value against the function's type, and a condition (`if`, `while`, `for`, `?:`) of
-  scalar type
-- assignments and initializers between types that don't convert
+- calls: the number and types of the arguments against a prototype (173c, "Assignment
+  conversion design")
+- a `return` value against the function's type (173d), and a condition (`if`, `while`, `for`) of
+  scalar type (173e)
+- assignments and initializers between types that don't convert (173a, 173b)
 
 ### Safe C checks (later)
 
