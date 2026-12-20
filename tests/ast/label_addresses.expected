@@ -1,0 +1,51 @@
+unit
+  func int run
+    param int op
+    block
+      var static const void *const table[4]
+        init : const void *const[4]
+          label_addr add -> label 11:1 : void *
+          label_addr sub -> label 14:1 : void *
+          designation
+            designator
+              number 2 : int
+              number 3 : int
+            label_addr done -> label 17:1 : void *
+      var void *p
+        label_addr done -> label 17:1 : void *
+      var int *ip
+        label_addr done -> label 17:1 : void *
+      var int acc
+        number 0 : int
+      computed_goto *
+        index : const void *const
+          ident table -> var 5:30 : const void *const[4]
+          ident op -> param 3:13 : int
+      label add
+        expr
+          postfix ++ : int
+            ident acc -> var 8:9 : int
+      computed_goto *
+        ident p -> var 6:11 : void *
+      label sub
+        expr
+          postfix -- : int
+            ident acc -> var 8:9 : int
+      computed_goto *
+        cond : void *
+          ident op -> param 3:13 : int
+          ident ip -> var 7:10 : int *
+          ident p -> var 6:11 : void *
+      label done
+        return
+          ident acc -> var 8:9 : int
+  func void local
+    param void
+    block
+      label_decl out -> label 26:1
+      var void *q
+        label_addr out -> label 26:1 : void *
+      computed_goto *
+        ident q -> var 24:11 : void *
+      label out
+        empty

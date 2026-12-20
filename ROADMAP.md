@@ -825,6 +825,10 @@ Steps, in order:
    ends are index designators, the low end no greater than the high one, and each element
    between them gets the value; the list goes on after the high end, which counts toward the
    size of an array of unknown size.
+   Labels as values (247): `&&name`, a `label_addr` node, is a `void *` linked to a label of
+   the function as a `goto` is, a local one's too, and an address constant, for the kernel's
+   static jump tables; outside a function it is an error. `goto *e`, a `computed_goto` node,
+   needs a pointer, which an array isn't before it is converted, as GCC has it.
 8. **The builtins**, as keywords and as known functions.
 9. **The preprocessor's GNU parts**, and `#include MACRO`. A character that is no other token,
    such as `@` (215), is a preprocessing token of its own (C99 6.4), as in the kernel's macros

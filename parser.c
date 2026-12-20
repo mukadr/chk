@@ -1672,6 +1672,7 @@ static struct node *parse_postfix_expression(struct parser *p)
  *     '_Alignof' '(' type-name ')'
  *     '_Alignof' sizeof-operand
  *     '__extension__' cast-expression
+ *     '&&' identifier
  *
  * A '*' here is a dereference and a '&' takes an address: at the start of an
  * operand neither can be the binary operator, which needs an operand before it.
@@ -1683,6 +1684,9 @@ static struct node *parse_postfix_expression(struct parser *p)
  *
  * Most prefix operators take a cast-expression, so -(int) x is fine. ++ and --
  * take only a unary-expression: a cast is never an lvalue anyway.
+ *
+ * GNU C's &&name is the address of a label, a label_addr node, for a
+ * computed goto, goto *p, to jump to: the binary && needs an operand first.
  */
 static struct node *parse_unary_expression(struct parser *p)
 {
@@ -1717,6 +1721,12 @@ static struct node *parse_unary_expression(struct parser *p)
     }
     if (accept(p, TOK_EXTENSION))       /* see skip_extension: it makes no node */
         return parse_cast_expression(p);
+    if (p->pp.options->gnu && accept(p, TOK_ANDAND)) {
+        n = new_node(NODE_LABEL_ADDR);
+        expect(p, TOK_IDENT);
+        n->tok = p->prev;
+        return n;
+    }
     return parse_postfix_expression(p);
 }
 
@@ -2355,6 +2365,7 @@ static struct node *parse_block_item(struct parser *p)
  *     'break' ';'
  *     'continue' ';'
  *     'goto' identifier ';'
+ *     'goto' '*' expression ';'                 (GNU C)
  *     'return' expression? ';'
  *     identifier ':' attribute-specifier* statement
  *     expression ';'
@@ -2469,6 +2480,13 @@ static struct node *parse_statement(struct parser *p)
         break;
     case TOK_GOTO:
         advance(p);
+        if (p->pp.options->gnu && accept(p, TOK_STAR)) {   /* a computed goto, to where the value points */
+            n = new_node(NODE_COMPUTED_GOTO);
+            n->tok = p->prev;
+            n->lhs = parse_expression(p);
+            expect(p, TOK_SEMI);
+            break;
+        }
         n = new_node(NODE_GOTO);
         expect(p, TOK_IDENT);
         n->tok = p->prev;

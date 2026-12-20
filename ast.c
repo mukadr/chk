@@ -69,6 +69,8 @@ static const char *node_name(enum node_kind kind)
         return "char";
     case NODE_COMPOUND:
         return "compound";
+    case NODE_COMPUTED_GOTO:
+        return "computed_goto";
     case NODE_COND:
         return "cond";
     case NODE_CONTINUE:
@@ -119,6 +121,8 @@ static const char *node_name(enum node_kind kind)
         return "offsetof";
     case NODE_TYPES_COMPATIBLE:
         return "types_compatible";
+    case NODE_LABEL_ADDR:
+        return "label_addr";
     case NODE_LABEL_DECL:
         return "label_decl";
     case NODE_GENERIC:

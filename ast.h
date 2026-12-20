@@ -57,6 +57,10 @@
  *     break, continue
  *             tok: the keyword, for errors
  *     goto    tok: the label's name
+ *     computed_goto
+ *             tok: the keyword; lhs: the expression after 'goto *' (GNU C)
+ *     label_addr
+ *             tok: the label's name, in &&name (GNU C); decl: the label, once checked
  *     label   tok: the name; lhs: the statement the label is on; attrs: GNU C's, after the ':'
  *     if      lhs: the condition; rhs: the then branch; els: the else branch, or NULL
  *     while   lhs: the condition; rhs: the body
@@ -127,6 +131,7 @@ enum node_kind {
     NODE_CAST,
     NODE_CHAR,
     NODE_COMPOUND,
+    NODE_COMPUTED_GOTO,
     NODE_COND,
     NODE_CONTINUE,
     NODE_DECL,
@@ -151,6 +156,7 @@ enum node_kind {
     NODE_INDEX,
     NODE_INIT,
     NODE_LABEL,
+    NODE_LABEL_ADDR,
     NODE_LABEL_DECL,
     NODE_NUMBER,
     NODE_OFFSETOF,

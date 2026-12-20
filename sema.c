@@ -2804,6 +2804,12 @@ static void check_expression(struct sema *s, struct node *n)
         check_expression(s, n->rhs);
         n->etype = type_basic(TY_INT);
         break;
+    case NODE_LABEL_ADDR:   /* GNU C: &&name, a void *, linked to its label as a goto is */
+        if (s->function == NULL)
+            error_at(n->tok, "the address of label '%.*s' is taken outside any function", n->tok.len, n->tok.start);
+        note_goto(s, n);
+        n->etype = pointer_to(type_basic(TY_VOID));
+        break;
     case NODE_DESIGNATOR:
         if (n->lhs != NULL)     /* [i]; .x names a member, not an ordinary name */
             check_expression(s, n->lhs);
@@ -3212,6 +3218,8 @@ static enum init_constness init_constant_kind(struct sema *s, const struct node 
     case NODE_OFFSETOF:
     case NODE_TYPES_COMPATIBLE:
         return ARITHMETIC_CONSTANT;
+    case NODE_LABEL_ADDR:   /* GNU C: a label's address, known once the function is */
+        return ADDRESS_CONSTANT;
     case NODE_GENERIC:
         return n->decl != NULL ? init_constant(s, n->decl->rhs) : NO_CONSTANT;
     case NODE_IDENT:
@@ -3874,8 +3882,8 @@ static struct node *find_local_label(struct sema *s, struct token t)
 }
 
 /*
- * A goto g, or a label asm goto may jump to, to link once the function is
- * read. One whose name a __label__ in scope declares (GNU C) goes to that
+ * A goto g, a label asm goto may jump to, or a label's address, &&name (GNU
+ * C), to link once the function is read. One whose name a __label__ in scope declares (GNU C) goes to that
  * one's label: it is linked to the label_decl for now.
  */
 static void note_goto(struct sema *s, struct node *g)
@@ -4188,6 +4196,11 @@ static void check_statement(struct sema *s, struct node *n)
         break;
     case NODE_GOTO:
         note_goto(s, n);
+        break;
+    case NODE_COMPUTED_GOTO:    /* GNU C: goto *p, to a pointer, which an array isn't before it is converted */
+        check_expression(s, n->lhs);
+        if (n->lhs->etype != NULL && n->lhs->etype->kind != TY_PTR)
+            error_at(n->tok, "'goto *' needs a pointer");
         break;
     case NODE_BREAK:
         /* C99 6.8.6.3: break ends the innermost loop or switch */
