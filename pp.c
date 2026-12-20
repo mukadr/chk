@@ -60,23 +60,19 @@ char *read_file(const char *path)
     fp = fopen(path, "rb");
     if (fp == NULL)
         return NULL;
-
     if (fseek(fp, 0, SEEK_END) != 0) {
         fprintf(stderr, "chk: fseek: %s\n", strerror(errno));
         exit(1);
     }
-
     size = ftell(fp);
     if (size < 0) {
         fprintf(stderr, "chk: ftell: %s\n", strerror(errno));
         exit(1);
     }
-
     if (fseek(fp, 0, SEEK_SET) != 0) {
         fprintf(stderr, "chk: fseek: %s\n", strerror(errno));
         exit(1);
     }
-
     buf = malloc(size + 1);
     if (buf == NULL) {
         fprintf(stderr, "chk: out of memory\n");
