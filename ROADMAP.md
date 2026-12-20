@@ -713,7 +713,9 @@ survey shows chk did wrong all along: pp-numbers (202), which the scanner read a
 `kmod_ ## 9p`, a name that `-D__KBUILD_MODNAME=kmod_9p` makes, stopped at `9p`. The scanner now
 reads any pp-number (C99 6.4.8), `TOK_PPNUMBER`, and `number_kind` makes it a constant, or
 reports it at its start, where C does: as the parser takes it, and in `#if`. `-E` prints it as it
-is, as GCC does.
+is, as GCC does. `#ifdef __LINE__` was false (204), though `defined(__LINE__)` was 1: both now ask
+`is_defined`, as `__LINE__` and `__FILE__` are macros (C99 6.10.8); the kernel asks `#ifndef
+__has_attribute`, a name of the same kind in GNU C.
 
 Survey so far (`--gcc-cpp --parse-only`): 6 of 3032 files get through. The rest stop at
 `__attribute__` (1788) or `_Static_assert` (1238).

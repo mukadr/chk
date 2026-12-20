@@ -182,6 +182,16 @@ static int is_builtin(struct token t)
     return is_word(t, "__LINE__") || is_word(t, "__FILE__");
 }
 
+/*
+ * Is t the name of a macro, for #ifdef, #ifndef and defined: one #define made,
+ * or one of those predefined that has no #define, __LINE__ and __FILE__ (C99
+ * 6.10.8 names them macros).
+ */
+static int is_defined(struct pp *pp, struct token t)
+{
+    return find_macro(pp, t) != NULL || is_builtin(t);
+}
+
 /* The name after #define or #undef, which must be on the directive's line. */
 static struct token macro_name(struct pp *pp, struct token directive)
 {
@@ -893,7 +903,7 @@ static void ifdef(struct pp *pp, struct token directive, int want_defined)
 
     name = last_macro_name(pp, directive);
     append(&pp->ifs, &pp->nifs, directive);
-    if ((find_macro(pp, name) != NULL) != want_defined)
+    if (is_defined(pp, name) != want_defined)
         skip_group(pp, 0);
 }
 
@@ -1346,7 +1356,7 @@ static int replace_defined(struct pp *pp, struct token *toks, int n)
             pp_error(pp, i < n ? toks[i] : name, "expected ')' after 'defined(%.*s'", name.len, name.start);
         i += paren;
         result.kind = TOK_NUMBER;
-        result.start = find_macro(pp, name) != NULL || is_builtin(name) ? "1" : "0";
+        result.start = is_defined(pp, name) ? "1" : "0";
         result.len = 1;
         toks[out++] = result;
     }
