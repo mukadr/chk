@@ -3721,6 +3721,49 @@ static int is_address_wide(const struct sema *s, const struct type *t)
         basic_size(s->target, t->kind) == basic_size(s->target, TY_PTR);
 }
 
+static int is_aggregate(const struct type *t)
+{
+    return t->kind == TY_ARRAY || t->kind == TY_STRUCT || t->kind == TY_UNION;
+}
+
+/*
+ * Is every item of the brace list list, in braces of its own or designated,
+ * a constant of some kind?
+ */
+static int is_constant_list(struct sema *s, const struct node *list)
+{
+    const struct node *item, *x;
+
+    for (item = list->lhs; item != NULL; item = item->next) {
+        x = item->kind == NODE_DESIGNATION ? item->rhs : item;
+        if (x->kind == NODE_INIT ? !is_constant_list(s, x) : init_constant(s, x) == NO_CONSTANT)
+            return 0;
+    }
+    return 1;
+}
+
+/*
+ * GNU C: the value of the compound literal n, of a type no array, as a
+ * constant, which GCC lets initialize an object of static storage duration,
+ * as the kernel's (raw_spinlock_t) { ... } does: a scalar's is its item's
+ * kind, in its braces; a struct's or a union's a constant if all its items
+ * are. C has none.
+ */
+static enum init_constness compound_constant(struct sema *s, const struct node *n)
+{
+    const struct node *item = n->lhs;
+
+    if (!s->gnu || n->type->kind == TY_ARRAY)
+        return place_constant(s, n);
+    if (is_aggregate(n->type))
+        return is_constant_list(s, n->lhs) ? ARITHMETIC_CONSTANT : NO_CONSTANT;
+    while (item != NULL && item->kind == NODE_INIT)
+        item = item->lhs;
+    if (item != NULL && item->kind == NODE_DESIGNATION)
+        item = item->rhs;
+    return item != NULL ? init_constant(s, item) : ARITHMETIC_CONSTANT;    /* (int) { } is 0 */
+}
+
 /* Both operands arithmetic constants. */
 static enum init_constness both_arithmetic(struct sema *s, const struct node *a, const struct node *b)
 {
@@ -3756,8 +3799,9 @@ static enum init_constness init_constant_kind(struct sema *s, const struct node 
         if (n->decl->kind == NODE_ENUMERATOR)
             return ARITHMETIC_CONSTANT;
         return place_constant(s, n);
-    case NODE_STRING:
     case NODE_COMPOUND:
+        return compound_constant(s, n);
+    case NODE_STRING:
     case NODE_DOT:
     case NODE_ARROW:
     case NODE_INDEX:
@@ -3857,11 +3901,6 @@ static void check_constant(struct sema *s, const struct node *n, const struct no
 {
     if (s->constant_init && init_constant(s, n) == NO_CONSTANT)
         initializer_error(var, n->tok, "is not a constant, which an object of static storage duration needs");
-}
-
-static int is_aggregate(const struct type *t)
-{
-    return t->kind == TY_ARRAY || t->kind == TY_STRUCT || t->kind == TY_UNION;
 }
 
 

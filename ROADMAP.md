@@ -951,6 +951,10 @@ Steps, in order:
     the type pointed to may differ, and a comparison, a difference or `?:` keeps C's rule, where
     GCC only warns about a comparison. Nor is dropping a `const` allowed, which GCC also only
     warns about in GNU C.
+    A compound literal of a type no array, all of whose items are constants, is a constant value
+    (270), which GCC lets initialize an object of static storage duration: the kernel's
+    ratelimit state holds `(raw_spinlock_t) { ... }`. An array one initializing an array, which
+    GCC also allows, is not there yet.
 
 Each is several steps; the survey's first errors pick the order within them. Some steps fix what the
 survey shows chk did wrong all along: pp-numbers (202), which the scanner read as constants, so
