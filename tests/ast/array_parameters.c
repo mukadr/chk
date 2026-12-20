@@ -10,8 +10,6 @@ void h(int [static 2]);                 /* unnamed */
 void i(int m[static 2][3], int *p[*m[0]]); /* only the outermost; [*m[0]] is a size, not [*] */
 typedef int A[3];
 void j(const A x);                      /* a typedef's array: const goes to the elements, as before */
-typedef int B[const 3];                 /* only valid where it ends up on a parameter: semantic */
-void l(volatile B x);                   /* the elements get volatile; the brackets keep their const */
 void k(int x[static 3])
 {
 }

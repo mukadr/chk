@@ -395,15 +395,29 @@ static int is_complete(const struct sema *s, const struct type *t)
     return !is_tagged(t) || is_complete_tag(s, t->decl);
 }
 
-/* An error about n's type, which is what: n names it, or a type name has it. */
-static void shape_error(const struct node *n, const char *what)
+/*
+ * An error about the type of n, a declaration or a type name, which says what
+ * of it: "'x' <what>", or for a type name "the type name <what>".
+ */
+static void type_error(const struct node *n, const char *what)
 {
     if (n->kind != NODE_TYPE && n->kind != NODE_CAST && n->kind != NODE_COMPOUND && n->kind != NODE_VA_ARG &&
         n->kind != NODE_OFFSETOF && n->tok.len > 0)
-        error_at(n->tok, "'%.*s' is declared as %s, which C doesn't allow", n->tok.len, n->tok.start, what);
+        error_at(n->tok, "'%.*s' %s", n->tok.len, n->tok.start, what);
     if (n->kind == NODE_PARAM)
-        error_at(n->tok, "a parameter with no name is declared as %s, which C doesn't allow", what);
-    error_at(n->tok, "the type name is %s, which C doesn't allow", what);
+        error_at(n->tok, "a parameter with no name %s", what);
+    error_at(n->tok, "the type name %s", what);
+}
+
+/* n's type is what, which can't exist. */
+static void shape_error(const struct node *n, const char *what)
+{
+    char text[96];
+
+    sprintf(text, "%s %s, which C doesn't allow",
+        n->kind == NODE_TYPE || n->kind == NODE_CAST || n->kind == NODE_COMPOUND || n->kind == NODE_VA_ARG ||
+        n->kind == NODE_OFFSETOF ? "is" : "is declared as", what);
+    type_error(n, text);
 }
 
 /*
@@ -430,6 +444,27 @@ static void check_shape(const struct node *n)
         if (t->kind == TY_ARRAY && t->base->kind == TY_VOID)
             shape_error(n, "an array of void");
     }
+    /*
+     * C99 6.7.5.2p1, p4: static or a qualifier in brackets only in a
+     * parameter's outermost array, which becomes a pointer; [*] only in a
+     * parameter, and not of a definition: check_definition sees to that.
+     */
+    for (t = n->type; t != NULL; t = t->base) {
+        if (t->kind == TY_ARRAY && (t->array_static || t->array_quals != 0) && !(n->kind == NODE_PARAM && t == n->type))
+            type_error(n, "has static or a qualifier in brackets, which only a parameter's outermost array can have");
+        if (t->kind == TY_ARRAY && t->array_star && n->kind != NODE_PARAM)
+            type_error(n, "has [*], which only a parameter of a function declaration can have");
+    }
+}
+
+/* Whether t, a parameter's type, has [*] at any level of it. */
+static int has_star(const struct type *t)
+{
+    for (; t != NULL; t = t->base) {
+        if (t->kind == TY_ARRAY && t->array_star)
+            return 1;
+    }
+    return 0;
 }
 
 /*
@@ -539,6 +574,11 @@ static void check_definition(struct sema *s, struct node *f)
         }
         error_at(param->tok, "parameter '%.*s' has incomplete type '%s %.*s'", param->tok.len, param->tok.start,
             tag_kind_name(tag_node_kind(t->kind)), t->tag.len, t->tag.start);
+    }
+    /* C99 6.7.5.2p4: a definition's parameters have their sizes, which [*] leaves out */
+    for (param = f->lhs; param != NULL; param = param->next) {
+        if (param->kind == NODE_PARAM && has_star(param->type))
+            type_error(param, "has [*], which a parameter of a function definition can't have");
     }
     /* C99 6.9.1p5: each parameter of a definition has a name, but (void)'s, which declares none */
     for (param = f->lhs; param != NULL; param = param->next) {

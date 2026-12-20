@@ -1298,7 +1298,10 @@ an array or a function, or an array of functions or of `void`, in a declaration,
 parameter or a type name; an unnamed parameter's node has the position where it starts. A parameter
 of type `void` (177), a typedef for it too, is its list's only one, with no name and no qualifier,
 `(void)`, in a declaration or any function type; and each parameter of a function definition has a
-name (C99 6.9.1p5), but `(void)`'s.
+name (C99 6.9.1p5), but `(void)`'s. `static` or a qualifier in brackets (178) goes only on a
+parameter's outermost array, which becomes a pointer; `[*]` only on a parameter, at any level, and
+not on one of a function definition (C99 6.7.5.2p1, p4). GCC only warns about `[*]` in a type name
+in a block, but C99 makes it an error.
 `check()` runs after `parse()`, so `--dump-ast` and plain `chk` report its errors alike.
 
 A pass over the tree after parsing, with a symbol table (the parser's name table, grown up), a tag
@@ -1309,9 +1312,6 @@ today.
 
 **Declarations**
 
-- array brackets with `static`, qualifiers or `*` (C99) anywhere but a parameter's outermost
-  array: `int g[const 3];`, `void f(int m[2][static 3]);`; and `[*]` only in a prototype, not in a
-  function definition or outside a parameter list, `int a[*];`
 - members ("Struct, union and enum design"): a member of function type; a flexible array member
   (C99), `int a[];`, anywhere but last, or in a struct with no other member
 - the type of a bit-field member narrower than `int`, which promotes to `int` (C99 6.3.1.1): its

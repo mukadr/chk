@@ -22,9 +22,6 @@ unit
   typedef int A[3]
   func void j
     param const int x[3]
-  typedef int B[const 3]
-  func void l
-    param volatile int x[const 3]
   func void k
     param int x[static 3]
     block
