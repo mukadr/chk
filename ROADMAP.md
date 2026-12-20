@@ -719,7 +719,14 @@ Steps, in order:
    that pointer's type, in its `attrs`, and the dump prints them after its `*`. Then come those
    of a tag and of a body, of an enumerator, in a type name's declarator, and on a statement or
    a label.
-6. **`asm`**, in every form.
+6. **`asm`**, in every form. `asm`, `__asm` and `__asm__` are a keyword in GNU C only, as in
+   GCC; in C, `asm` is a name. An asm statement (218a) has a template, a string, and in
+   extended asm its outputs, inputs and what else it changes, after a `:` each: an `asm` node,
+   with `asm_output`, `asm_input` and `asm_clobber` nodes in `rhs`, in order. It takes
+   `volatile` and `inline`, each once, and none at file scope, where it may stand as well. The
+   semantic phase checks each operand's expression, and that an output is an lvalue, not
+   `const`; what the constraints mean is the target's, left to the compiler. Then come
+   `asm goto` and its labels (218b), and an asm label on a declarator, `int x asm("y")` (218c).
 7. **GNU expressions and statements:** `typeof` and `__auto_type`, statement expressions, `?:`
    with no middle, case ranges, designator ranges `[a ... b]`, labels as values and `goto *p`,
    `__label__`, casts to a union.

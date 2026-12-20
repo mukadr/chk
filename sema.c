@@ -3502,8 +3502,36 @@ static void check_initializer(struct sema *s, struct node *n)
 }
 
 /*
+ * An asm statement, n (GNU C): the expression of each operand, and an output
+ * is an lvalue, which the asm writes, so not a const one; an array may be one,
+ * as GCC takes it. What the constraints say is the target's, left to the
+ * compiler.
+ */
+static void check_asm(struct sema *s, struct node *n)
+{
+    struct node *op, *e;
+    const struct type *t;
+
+    for (op = n->rhs; op != NULL; op = op->next) {
+        if (op->kind == NODE_ASM_CLOBBER)
+            continue;
+        e = op->rhs;
+        check_expression(s, e);
+        if (op->kind != NODE_ASM_OUTPUT)
+            continue;
+        if (!is_lvalue(e))
+            error_at(e->tok, "an output operand of 'asm' must be an lvalue");
+        for (t = e->etype; t->kind == TY_ARRAY; t = t->base)
+            ;
+        if (t->quals & Q_CONST)
+            error_at(e->tok, "an output operand of 'asm' can't be const");
+    }
+}
+
+/*
  * A declaration's node: var, func, typedef, or the body of a struct, union or
- * enum. A function's body is a statement, and is checked by check().
+ * enum, or an asm statement at file scope. A function's body is a statement,
+ * and is checked by check().
  */
 static void check_declaration(struct sema *s, struct node *n)
 {
@@ -3588,6 +3616,9 @@ static void check_declaration(struct sema *s, struct node *n)
         break;
     case NODE_STATIC_ASSERT:
         check_static_assert(s, n);
+        break;
+    case NODE_ASM:
+        check_asm(s, n);
         break;
     default:
         break;
@@ -3757,6 +3788,9 @@ static void check_statement(struct sema *s, struct node *n)
     case NODE_BLOCK:
         for (item = n->lhs; item != NULL; item = item->next)
             check_statement(s, item);
+        break;
+    case NODE_ASM:
+        check_asm(s, n);
         break;
     case NODE_VAR:
     case NODE_FUNC:

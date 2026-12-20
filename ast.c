@@ -39,6 +39,14 @@ static const char *node_name(enum node_kind kind)
     switch (kind) {
     case NODE_ARROW:
         return "arrow";
+    case NODE_ASM:
+        return "asm";
+    case NODE_ASM_CLOBBER:
+        return "asm_clobber";
+    case NODE_ASM_INPUT:
+        return "asm_input";
+    case NODE_ASM_OUTPUT:
+        return "asm_output";
     case NODE_ASSIGN:
         return "assign";
     case NODE_ATTRIBUTE:
@@ -492,7 +500,7 @@ static int keeps_keyword(const struct node *n)
     return n->kind == NODE_BREAK || n->kind == NODE_CONTINUE || n->kind == NODE_CASE || n->kind == NODE_DEFAULT ||
         n->kind == NODE_CALL || n->kind == NODE_INDEX || n->kind == NODE_CAST || n->kind == NODE_COMPOUND ||
         n->kind == NODE_VA_ARG || n->kind == NODE_OFFSETOF || n->kind == NODE_COND || n->kind == NODE_RETURN ||
-        n->kind == NODE_INIT || n->kind == NODE_STATIC_ASSERT;
+        n->kind == NODE_INIT || n->kind == NODE_STATIC_ASSERT || n->kind == NODE_ASM;
 }
 
 /*
@@ -512,6 +520,14 @@ static void dump_node(const struct node *n, int depth)
         printf(" %.*s", n->storage.len, n->storage.start);
     if (n->is_inline)
         printf(" inline");
+    if (n->asm_quals & ASM_VOLATILE)
+        printf(" volatile");
+    if (n->asm_quals & ASM_INLINE)
+        printf(" inline");
+    if ((n->kind == NODE_ASM_OUTPUT || n->kind == NODE_ASM_INPUT) && n->tok.len > 0) {
+        printf(" [%.*s]", n->tok.len, n->tok.start);
+        name.len = 0;
+    }
     if (n->type != NULL) {
         printf(" ");
         print_declarator(n->type, name);

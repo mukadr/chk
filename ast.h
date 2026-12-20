@@ -39,6 +39,13 @@
  *     attribute
  *             tok: the attribute's name, as written, __packed__ or packed; lhs: its arguments,
  *             expressions (GNU C's __attribute__)
+ *     asm     tok: the keyword; asm_quals; lhs: the template, a string; rhs: the operands, in
+ *             order: asm_output, then asm_input, then asm_clobber nodes (GNU C)
+ *     asm_output, asm_input
+ *             tok: the operand's [name], or len 0 if it has none; lhs: the constraint, a string;
+ *             rhs: the expression
+ *     asm_clobber
+ *             lhs: what the asm changes, a string, such as "memory"
  *     type    type: the type a type-name names, e.g. in sizeof (int *)
  *     block   lhs: declarations, then statements
  *     empty   (the statement ';')
@@ -85,6 +92,10 @@
 
 enum node_kind {
     NODE_ARROW,
+    NODE_ASM,
+    NODE_ASM_CLOBBER,
+    NODE_ASM_INPUT,
+    NODE_ASM_OUTPUT,
     NODE_ASSIGN,
     NODE_ATTRIBUTE,
     NODE_BINARY,
@@ -170,6 +181,13 @@ struct node {
     struct node *attrs; /* var, func, param, typedef, field, type: the attribute nodes written for it
                            (GNU C), in source order, or NULL */
     int has_body;       /* struct, union, enum: 1 if it has a body, even one with no members (GNU C) */
+    int asm_quals;      /* asm: any of ASM_VOLATILE and ASM_INLINE, or 0 */
+};
+
+/* The qualifiers of an asm statement, as flags (GNU C). */
+enum {
+    ASM_VOLATILE = 1,
+    ASM_INLINE = 2
 };
 
 struct node *new_node(enum node_kind kind);

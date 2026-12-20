@@ -1,0 +1,54 @@
+unit
+  asm
+    string ".globl x"
+  func static inline unsigned int swab32
+    param unsigned int val
+    block
+      asm
+        string "bswapl %0"
+        asm_output
+          string "=r"
+          ident val -> param 4:40 : unsigned int
+        asm_input
+          string "0"
+          ident val -> param 4:40 : unsigned int
+      return
+        ident val -> param 4:40 : unsigned int
+  func void f
+    param void
+    block
+      var int x
+        number 0 : int
+      var int a[2]
+      asm volatile
+        string ""
+        asm_clobber
+          string "memory"
+      asm volatile
+        string "nop"
+      asm volatile inline
+        string ""
+        asm_clobber
+          string "cc"
+        asm_clobber
+          string "memory"
+      asm
+        string ""
+        asm_output [o]
+          string "=r"
+          ident x -> var 11:9 : int
+        asm_output
+          string "=m"
+          ident a -> var 11:16 : int [2]
+        asm_input [i]
+          string "r"
+          binary + : int
+            ident x -> var 11:9 : int
+            number 1 : int
+        asm_input
+          string "i"
+          number 4 : int
+      asm
+        string
+          string ""
+          string "nop"

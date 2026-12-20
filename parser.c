@@ -1938,9 +1938,118 @@ static struct node *parse_for_init(struct parser *p, struct symbol *outer)
 }
 
 /*
+ * asm-operand:
+ *     ('[' identifier ']')? string '(' expression ')'
+ *
+ * An operand of an asm statement, as an asm_output or an asm_input node, its
+ * kind: a constraint, which says where the value goes, such as "=r" or "m",
+ * and the expression. The [name] lets the template say %[name] for %0.
+ */
+static struct node *parse_asm_operand(struct parser *p, enum node_kind kind)
+{
+    struct node *n;
+
+    n = new_node(kind);
+    n->tok = p->tok;
+    n->tok.len = 0;
+    if (accept(p, TOK_LBRACKET)) {
+        expect(p, TOK_IDENT);
+        n->tok = p->prev;
+        expect(p, TOK_RBRACKET);
+    }
+    if (p->tok.kind != TOK_STRING)
+        expected(p, "a string literal, the constraint of an 'asm' operand");
+    n->lhs = parse_string(p);
+    expect(p, TOK_LPAREN);
+    n->rhs = parse_expression(p);
+    expect(p, TOK_RPAREN);
+    return n;
+}
+
+/*
+ * The operands of one section of an asm statement after its ':', of the given
+ * kind, appended at *tail; returns where the next ones go. A section may be
+ * empty, but not end in a comma.
+ */
+static struct node **parse_asm_operands(struct parser *p, struct node **tail, enum node_kind kind)
+{
+    if (p->tok.kind != TOK_STRING && p->tok.kind != TOK_LBRACKET)
+        return tail;
+    do {
+        if (kind == NODE_ASM_CLOBBER) {
+            *tail = new_node(NODE_ASM_CLOBBER);
+            if (p->tok.kind != TOK_STRING)
+                expected(p, "a string literal, what 'asm' changes");
+            (*tail)->lhs = parse_string(p);
+        } else {
+            *tail = parse_asm_operand(p, kind);
+        }
+        tail = &(*tail)->next;
+    } while (accept(p, TOK_COMMA));
+    return tail;
+}
+
+/*
+ * asm-statement:
+ *     'asm' asm-qualifier* '(' string (':' asm-operand-list (':' asm-operand-list (':' asm-clobbers)?)?)? ')' ';'
+ *
+ * asm-qualifier:
+ *     'volatile'
+ *     'inline'
+ *
+ * asm-operand-list:
+ *     (asm-operand (',' asm-operand)*)?
+ *
+ * asm-clobbers:
+ *     (string (',' string)*)?
+ *
+ * GNU C's asm puts the template, the text of the instructions, in the
+ * program; extended asm also gives the outputs it writes, the inputs it
+ * reads and what else it changes, each section after a ':', and any may be
+ * empty: asm ("" ::: "memory"). At file scope, where at_file_scope is 1, it
+ * takes no qualifiers, as GCC's doesn't. The meaning of the constraints is
+ * the target's, which chk leaves to the compiler.
+ */
+static struct node *parse_asm(struct parser *p, int at_file_scope)
+{
+    struct node *n, **tail;
+    int flag;
+
+    expect(p, TOK_ASM);
+    n = new_node(NODE_ASM);
+    n->tok = p->prev;
+    while (!at_file_scope && (qualifier_flag(p->tok.kind) != 0 || p->tok.kind == TOK_INLINE)) {
+        flag = p->tok.kind == TOK_VOLATILE ? ASM_VOLATILE : p->tok.kind == TOK_INLINE ? ASM_INLINE : 0;
+        if (flag == 0)
+            error(p, "'%.*s' is not a qualifier of 'asm'", p->tok.len, p->tok.start);
+        if (n->asm_quals & flag)
+            error(p, "'asm' is '%.*s' twice", p->tok.len, p->tok.start);
+        n->asm_quals |= flag;
+        advance(p);
+    }
+    expect(p, TOK_LPAREN);
+    if (p->tok.kind != TOK_STRING)
+        expected(p, "a string literal, the template of 'asm'");
+    n->lhs = parse_string(p);
+    tail = &n->rhs;
+    if (accept(p, TOK_COLON)) {
+        tail = parse_asm_operands(p, tail, NODE_ASM_OUTPUT);
+        if (accept(p, TOK_COLON)) {
+            tail = parse_asm_operands(p, tail, NODE_ASM_INPUT);
+            if (accept(p, TOK_COLON))
+                parse_asm_operands(p, tail, NODE_ASM_CLOBBER);
+        }
+    }
+    expect(p, TOK_RPAREN);
+    expect(p, TOK_SEMI);
+    return n;
+}
+
+/*
  * statement:
  *     compound-statement
  *     ';'
+ *     asm-statement
  *     'if' '(' expression ')' statement ('else' statement)?
  *     'while' '(' expression ')' statement
  *     'do' statement 'while' '(' expression ')' ';'
@@ -2049,6 +2158,9 @@ static struct node *parse_statement(struct parser *p)
         advance(p);
         n = new_leaf(NODE_CONTINUE, p->prev);
         expect(p, TOK_SEMI);
+        break;
+    case TOK_ASM:
+        n = parse_asm(p, 0);
         break;
     case TOK_GOTO:
         advance(p);
@@ -2443,6 +2555,7 @@ static void declare_func_name(struct parser *p)
  *     extension type-specifiers init-declarator (',' init-declarator)* ';'
  *     extension type-specifiers ';'
  *     extension static-assert-declaration
+ *     asm-statement
  *
  * Returns a list of var, func or typedef nodes, or the node for a tag. A
  * typedef is read as in a block, by parse_typedef_declarators.
@@ -2469,6 +2582,8 @@ static struct node *parse_external_declaration(struct parser *p)
     skip_extension(p);
     if (p->tok.kind == TOK_STATIC_ASSERT)
         return parse_static_assert(p);
+    if (p->tok.kind == TOK_ASM)
+        return parse_asm(p, 1);
     base = parse_type_specifiers(p, &def, &storage, &is_inline, &attrs);
     first = parse_tag_declaration(p, base, def);
     if (first != NULL)

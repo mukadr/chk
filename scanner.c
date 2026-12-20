@@ -641,6 +641,8 @@ static enum token_kind keyword_or_ident(const char *start, size_t len)
  * C23's, and GNU C's. Sorted, as strcmp orders them.
  */
 static const struct keyword gnu_keywords[] = {
+    { "__asm", TOK_ASM },
+    { "__asm__", TOK_ASM },
     { "__attribute", TOK_ATTRIBUTE },
     { "__attribute__", TOK_ATTRIBUTE },
     { "__complex", TOK_COMPLEX },
@@ -658,6 +660,7 @@ static const struct keyword gnu_keywords[] = {
     { "__typeof_unqual__", TOK_TYPEOF_UNQUAL },
     { "__volatile", TOK_VOLATILE },
     { "__volatile__", TOK_VOLATILE },
+    { "asm", TOK_ASM },
     { "typeof", TOK_TYPEOF }
 };
 
@@ -988,6 +991,8 @@ const char *token_name(enum token_kind kind)
         return "'__builtin_va_arg'";
     case TOK_EXTENSION:
         return "'__extension__'";
+    case TOK_ASM:
+        return "'asm'";
     case TOK_ATTRIBUTE:
         return "'__attribute__'";
     case TOK_TYPEOF:
