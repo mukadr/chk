@@ -2104,9 +2104,11 @@ static int is_gnu_comma(struct pp *pp, struct macro *m, int i, int p)
  * join x to b when a is empty: start is where the left side begins in toks,
  * so there is something to join only if toks has grown since. In GNU C, a
  * '##' between a ',' of the body and a variadic macro's last parameter joins
- * nothing: if the '...' got no argument at all, the comma goes, and otherwise
- * the argument follows it, so f(fmt, ...) g(fmt, ## __VA_ARGS__) takes f(1) as
- * well as f(1, 2). Only a '##' in
+ * nothing: if the '...' got no argument at all, or it is the macro's only
+ * parameter and got an empty one, the comma goes, and otherwise the argument
+ * follows it, so f(fmt, ...) g(fmt, ## __VA_ARGS__) takes f(1) as well as
+ * f(1, 2), and m(...) "x", ## __VA_ARGS__ makes m() just "x", as GCC does
+ * (it keeps the comma in f(1,), whose empty argument is written). Only a '##' in
  * the body is an operator: one that comes from an argument, or that # ## #
  * makes, is an ordinary token.
  *
@@ -2158,7 +2160,7 @@ static void expand(struct pp *pp, struct macro *m, struct token name, struct arg
             npart = nexpanded[p];
         }
         if (pasting && is_gnu_comma(pp, m, i, p)) {
-            if (a->left_out)
+            if (a->left_out || (m->nparams == 1 && a->ntoks[p] == 0))
                 ntoks--;    /* the comma */
             pasting = 0;
             space = m->body[i].space;

@@ -774,6 +774,8 @@ Steps, in order:
    A GNU C call may leave out what `...` takes, comma and all (209), as C23 lets it, and `, ##
    __VA_ARGS__` then drops the comma; given arguments, even an empty one, keep it, and `##` joins
    nothing. GCC does this in every mode; chk only in GNU C, as in C99 `,` and `2` make no token.
+   One case more (224): when `...` is the macro's only parameter, an empty argument drops the
+   comma too, as GCC's GNU mode does, so the kernel's `__CLOBBERS_MEM()` is just `"memory"`.
 10. **The semantic phase under GNU C** (milestone 2): the relaxed rules, the builtins' types,
     struct layout and attributes, the GNU expressions' types.
 
