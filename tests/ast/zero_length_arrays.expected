@@ -1,0 +1,16 @@
+unit
+  var int a[0]
+  struct S
+    field int n
+    field int z[0]
+    field int m
+  struct T
+    field int z[0]
+  var int d[0][3]
+  var int e[3][0]
+  var int x[0]
+    init : int [0]
+  func void f
+    param void
+    block
+      var int c[0]

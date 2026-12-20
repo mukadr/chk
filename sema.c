@@ -3018,7 +3018,8 @@ static int is_null_pointer_constant(struct sema *s, const struct node *n)
  * An array's size (C99 6.7.5.2): an integer, and if it is a constant, one
  * greater than zero, whose value is kept on the node for compatible. A size
  * that is no constant, as n or 1 / 0 is, makes a variable length array: see
- * evaluate_quietly.
+ * evaluate_quietly. GNU C allows a size of 0 too, as GCC has it, for the
+ * kernel's int a[0], which may stand anywhere an array may.
  */
 static void check_array_size(struct sema *s, struct node *size)
 {
@@ -3034,7 +3035,11 @@ static void check_array_size(struct sema *s, struct node *size)
     c = evaluate_quietly(s, size, &v);
     if (c != CONSTANT)
         return;
-    if (u64_is_zero(v) || is_negative_value(s, v, converted(size->etype))) {
+    if (is_negative_value(s, v, converted(size->etype)) && s->gnu) {
+        u64_format(v, 1, text);
+        error_at(size->tok, "an array size can't be negative, as %s is", text);
+    }
+    if ((u64_is_zero(v) && !s->gnu) || is_negative_value(s, v, converted(size->etype))) {
         u64_format(v, is_signed_type(s, converted(size->etype)), text);
         error_at(size->tok, "an array size must be greater than zero, not %s", text);
     }

@@ -882,6 +882,8 @@ Steps, in order:
     `void` and a function have the size 1 in GNU C (251), as GCC has it: a pointer to either
     steps by bytes, so the kernel's arithmetic on `void *` is fine, and `sizeof` and
     `__alignof__` take them; a struct before its body still has no size.
+    An array may have the size 0 in GNU C (252), anywhere an array may stand, as the kernel's
+    `int a[0]` does; a negative size is still an error.
 
 Each is several steps; the survey's first errors pick the order within them. Some steps fix what the
 survey shows chk did wrong all along: pp-numbers (202), which the scanner read as constants, so
