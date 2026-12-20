@@ -1581,13 +1581,16 @@ static struct node *parse_postfix_expression(struct parser *p)
  *     ('&' | '*' | '-' | '+' | '!' | '~') cast-expression
  *     'sizeof' sizeof-operand
  *     '_Alignof' '(' type-name ')'
+ *     '_Alignof' sizeof-operand
  *     '__extension__' cast-expression
  *
  * A '*' here is a dereference and a '&' takes an address: at the start of an
  * operand neither can be the binary operator, which needs an operand before it.
  * sizeof is a unary operator like the others, though it is spelled as a
  * keyword: sizeof x + 1 is (sizeof x) + 1. C11's _Alignof is one too, of a
- * type name alone: its operand is a type node, as sizeof's may be.
+ * type name alone: its operand is a type node, as sizeof's may be. In GNU C,
+ * where __alignof__ spells it too, it takes whatever sizeof takes, an
+ * expression as well, as in __alignof__ x.
  *
  * Most prefix operators take a cast-expression, so -(int) x is fine. ++ and --
  * take only a unary-expression: a cast is never an lvalue anyway.
@@ -1614,6 +1617,8 @@ static struct node *parse_unary_expression(struct parser *p)
     }
     if (accept(p, TOK_ALIGNOF)) {
         op = p->prev;
+        if (p->pp.options->gnu)
+            return new_op(NODE_UNARY, op, parse_sizeof_operand(p), NULL);
         expect(p, TOK_LPAREN);
         if (!is_type_start(p))
             expected(p, "type name");

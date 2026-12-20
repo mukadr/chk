@@ -1685,12 +1685,21 @@ static struct type *sizeof_type(struct sema *s, struct node *n)
 /*
  * The type of _Alignof n (C11 6.5.3.4), whose operand is a type node: size_t,
  * the target's. Not of a function, nor of an incomplete type, which has no
- * alignment yet; an array's is its elements', so int [n] has one.
+ * alignment yet; an array's is its elements', so int [n] has one. In GNU C
+ * the operand may be an expression, as __alignof__ x, of its type, but not a
+ * bit-field, as with sizeof. A name alone is the object's or the function's
+ * own alignment, as GCC has it, which a declaration of incomplete type has
+ * too: __alignof__ s, with extern struct S s, though not __alignof__ *p.
  */
 static struct type *alignof_type(struct sema *s, struct node *n)
 {
-    struct type *t = n->lhs->type;
+    struct node *operand = n->lhs;
+    struct type *t = operand->kind == NODE_TYPE ? operand->type : operand->etype;
 
+    if ((operand->kind == NODE_DOT || operand->kind == NODE_ARROW) && operand->decl->lhs != NULL)
+        error_at(n->tok, "_Alignof can't be applied to a bit-field");
+    if (operand->kind == NODE_IDENT)
+        return type_basic(s->target->size_type);
     if (t->kind == TY_FUNC)
         error_at(n->tok, "_Alignof can't be applied to a function");
     if (is_incomplete(s, t))

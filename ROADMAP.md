@@ -702,6 +702,10 @@ Steps, in order:
    `_Alignof` (227a) takes a type name alone, in parentheses, and is a unary node like
    `sizeof`'s: a `size_t`, and an integer constant whose value waits for the layout of types,
    even of a variable length array. Not of a function, nor of an incomplete type.
+   In GNU C (227b), `__alignof__` and `__alignof` spell it too, and it takes whatever
+   `sizeof` takes, an expression as well, of its type, but not a bit-field. A name alone is
+   its object's or function's own alignment, as GCC has it, so one of incomplete type has
+   one: `__alignof__ s`, with `extern struct S s`, though not `__alignof__ *p`.
 4. **GNU spellings and types:** `__inline__`, `__volatile__`, `__const__`, `__signed__`,
    `__restrict__`, `__alignof__`, `__thread`, `__int128`, the address spaces `__seg_gs` and
    `__seg_fs`. GCC's other spellings of the keywords chk has (211), `__inline` and

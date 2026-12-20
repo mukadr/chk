@@ -642,6 +642,8 @@ static enum token_kind keyword_or_ident(const char *start, size_t len)
  * C23's, and GNU C's. Sorted, as strcmp orders them.
  */
 static const struct keyword gnu_keywords[] = {
+    { "__alignof", TOK_ALIGNOF },
+    { "__alignof__", TOK_ALIGNOF },
     { "__asm", TOK_ASM },
     { "__asm__", TOK_ASM },
     { "__attribute", TOK_ATTRIBUTE },

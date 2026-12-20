@@ -1,0 +1,46 @@
+unit
+  struct P
+    field char c
+    field double d
+  var struct P@3:8 p
+  var long arr[3]
+  var int a
+    unary __alignof__ : unsigned long
+      type long
+  var int b
+    unary __alignof : unsigned long
+      type struct P@3:8
+  var int c
+    unary __alignof__ : unsigned long
+      ident arr -> var 4:6 : long [3]
+  var int d
+    binary + : unsigned long
+      unary __alignof__ : unsigned long
+        dot d -> field 3:27 : double
+          ident p -> var 3:32 : struct P@3:8
+      unary _Alignof : unsigned long
+        index : long
+          ident arr -> var 4:6 : long [3]
+          number 0 : int
+  var int e
+    unary __alignof__ : unsigned long
+      type void *
+  var int f
+    unary __alignof__ : unsigned long
+      compound struct P@3:8 : struct P@3:8
+        init : struct P@3:8
+          number 0 : int
+  struct Later
+  var extern struct Later@11:8 later
+  var extern int unknown[]
+  func void fn
+    param void
+  var int g
+    binary + : unsigned long
+      binary + : unsigned long
+        unary __alignof__ : unsigned long
+          ident later -> var 12:21 : struct Later@11:8
+        unary __alignof__ : unsigned long
+          ident unknown -> var 13:12 : int []
+      unary __alignof__ : unsigned long
+        ident fn -> func 14:6 : void (void)
