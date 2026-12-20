@@ -158,7 +158,7 @@ def main(argv):
     entries = [e for e in entries if e['file'].endswith('.c') and (len(rest) == 1 or rest[1] in e['file'])]
 
     with ThreadPoolExecutor(opts['jobs']) as pool:
-        results = sorted(pool.map(lambda e: run(e, opts), entries))
+        results = sorted(pool.map(lambda e: run(e, opts), entries), key=lambda r: r[0])   # a file may be built twice
     if output is not None:
         with open(output, 'w') as f:
             for path, error, line in results:
