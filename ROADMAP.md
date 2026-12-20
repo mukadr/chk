@@ -1295,7 +1295,10 @@ local, a `static` one, one with an initializer or a member; `extern void x;` dec
 x;` at file scope, a tentative definition of external linkage, is accepted as GCC does. No
 expression of type `void` is an lvalue, but `*p`, as `&*p` is `p`. No type is a function returning
 an array or a function, or an array of functions or of `void`, in a declaration, a member, a
-parameter or a type name; an unnamed parameter's node has the position where it starts.
+parameter or a type name; an unnamed parameter's node has the position where it starts. A parameter
+of type `void` (177), a typedef for it too, is its list's only one, with no name and no qualifier,
+`(void)`, in a declaration or any function type; and each parameter of a function definition has a
+name (C99 6.9.1p5), but `(void)`'s.
 `check()` runs after `parse()`, so `--dump-ast` and plain `chk` report its errors alike.
 
 A pass over the tree after parsing, with a symbol table (the parser's name table, grown up), a tag
@@ -1306,8 +1309,6 @@ today.
 
 **Declarations**
 
-- parameter rules: `void` only alone, so `int f(void, int);` and `int f(int, void);` are errors;
-  and every parameter of a function definition has a name, `int f(int) { }` (C99 6.9.1)
 - array brackets with `static`, qualifiers or `*` (C99) anywhere but a parameter's outermost
   array: `int g[const 3];`, `void f(int m[2][static 3]);`; and `[*]` only in a prototype, not in a
   function definition or outside a parameter list, `int a[*];`

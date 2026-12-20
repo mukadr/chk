@@ -540,6 +540,13 @@ static void check_definition(struct sema *s, struct node *f)
         error_at(param->tok, "parameter '%.*s' has incomplete type '%s %.*s'", param->tok.len, param->tok.start,
             tag_kind_name(tag_node_kind(t->kind)), t->tag.len, t->tag.start);
     }
+    /* C99 6.9.1p5: each parameter of a definition has a name, but (void)'s, which declares none */
+    for (param = f->lhs; param != NULL; param = param->next) {
+        if (param->kind == NODE_PARAM && param->tok.len == 0 && param->type->kind != TY_VOID) {
+            error_at(param->tok, "a parameter of '%.*s' has no name, which a function definition needs", f->tok.len,
+                f->tok.start);
+        }
+    }
 }
 
 /*
@@ -579,6 +586,25 @@ static void check_expressions(struct sema *s, struct node *list)
 static void check_array_size(struct sema *s, struct node *size);
 
 /*
+ * A parameter list, params (C99 6.7.5.3p10): a parameter of type void, which
+ * says the function takes none, is the list's only one, with no name and no
+ * qualifier: (void). A typedef for void will do, as GCC has it.
+ */
+static void check_void_params(const struct node *params)
+{
+    const struct node *param;
+
+    for (param = params; param != NULL; param = param->next) {
+        if (param->kind != NODE_PARAM || param->type->kind != TY_VOID)
+            continue;
+        if (param != params || param->next != NULL || param->tok.len > 0)
+            error_at(param->tok, "a parameter of type void must be the only one, with no name");
+        if (param->type->quals != 0)
+            error_at(param->tok, "the void of a (void) parameter list can't be qualified");
+    }
+}
+
+/*
  * The expressions inside a type: the size of an array, such as int a[n], and
  * the types of a function's parameters, with any body written in one,
  * void f(struct S { int a[N]; } *p). A struct's members are in its own node,
@@ -602,6 +628,7 @@ static void check_type(struct sema *s, struct type *t)
         if (t->kind == TY_ARRAY && t->size != NULL)
             check_array_size(s, t->size);
         if (t->kind == TY_FUNC) {
+            check_void_params(t->params);
             for (param = t->params; param != NULL; param = param->next)
                 check_param(s, param);
         }
@@ -3165,6 +3192,7 @@ static void check_declaration(struct sema *s, struct node *n)
     case NODE_FUNC:
         check_shape(n);
         check_type(s, n->type);
+        check_void_params(n->lhs);
         for (item = n->lhs; item != NULL; item = item->next)
             check_param(s, item);
         check_variable_size(s, n);
