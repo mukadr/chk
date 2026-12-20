@@ -104,6 +104,7 @@ static void check_expression(struct sema *s, struct node *n);
 static void check_declaration(struct sema *s, struct node *n);
 static void check_param(struct sema *s, struct node *param);
 static struct type *statement_expression_type(struct sema *s, struct node *n);
+static struct type *converted(struct type *t);
 
 /*
  * Has the name n declares linkage, so that declarations of it in different
@@ -829,8 +830,11 @@ static void resolve_types(struct sema *s, struct type *t)
         if (e->etype == NULL)       /* a copy of a typeof made for its qualifiers may come first */
             check_expression(s, e);
         if ((e->kind == NODE_DOT || e->kind == NODE_ARROW) && e->decl->lhs != NULL)
-            error_at(e->tok, "typeof can't be applied to a bit-field");
-        r = t->unqual ? without_quals(e->etype) : e->etype;
+            error_at(e->tok, "%s can't be applied to a bit-field", t->auto_type ? "'__auto_type'" : "typeof");
+        if (t->auto_type)       /* __auto_type x = e: e's value's type, as an array or a function converts */
+            r = converted(e->etype);
+        else
+            r = t->unqual ? without_quals(e->etype) : e->etype;
         *t = *qualified(r, t->quals);
         return;     /* the type it now is has no typeof in it, as an expression's type never has */
     }
@@ -3565,6 +3569,8 @@ static struct type *statement_expression_type(struct sema *s, struct node *n)
 static void check_declaration(struct sema *s, struct node *n)
 {
     struct node *item;
+    /* __auto_type x = e: resolve_types checks e, as x's type is its value's: only once, or a label in it repeats */
+    int checked = n->kind == NODE_VAR && n->type->kind == TY_TYPEOF && n->type->auto_type;
 
     if (n->type != NULL)
         resolve_types(s, n->type);
@@ -3595,7 +3601,8 @@ static void check_declaration(struct sema *s, struct node *n)
         check_variable_size(s, n);
         check_redeclaration(s, n);
         if (n->lhs != NULL) {
-            check_expression(s, n->lhs);
+            if (!checked)
+                check_expression(s, n->lhs);
             check_initializer(s, n);
         }
         break;

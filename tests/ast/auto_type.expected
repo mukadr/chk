@@ -1,0 +1,52 @@
+unit
+  var int g
+  var const int c
+    number 1 : int
+  var int a[3]
+  var int x
+    number 1 : int
+  var static unsigned long y
+    number 2UL : unsigned long
+  func void f
+    param void
+    block
+      var int d
+        ident c -> var 4:11 : const int
+      var const int e
+        ident g -> var 3:5 : int
+      var int *p
+        ident a -> var 5:5 : int [3]
+      var void (*fp)(void)
+        ident f -> func 8:6 : void (void)
+      var long x
+        binary + : long
+          ident x -> var 6:13 : int
+          number 1L : long
+      var const int *q
+        attribute unused
+        unary & : const int *
+          ident e -> var 11:23 : const int
+      var int l
+        stmt_expr : int
+          block
+            label again
+              expr
+                number 1 : int
+      for
+        decl
+          var int i
+            number 0 : int
+        expr
+          binary < : int
+            ident i -> var 17:22 : int
+            number 3 : int
+        expr
+          postfix ++ : int
+            ident i -> var 17:22 : int
+        expr
+          assign += : int
+            ident d -> var 10:17 : int
+            ident i -> var 17:22 : int
+      expr
+        postfix ++ : int *
+          ident p -> var 12:17 : int *

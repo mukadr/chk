@@ -429,7 +429,20 @@ static int is_type_start(struct parser *p)
 {
     return is_type_specifier(p) || qualifier_flag(p->tok.kind) != 0 || is_tag_start(p) ||
         typedef_type(p) != NULL || p->tok.kind == TOK_ATTRIBUTE || p->tok.kind == TOK_TYPEOF ||
-        p->tok.kind == TOK_TYPEOF_UNQUAL;
+        p->tok.kind == TOK_TYPEOF_UNQUAL || p->tok.kind == TOK_AUTO_TYPE;
+}
+
+/* Is t, a declaration's base type, GNU C's __auto_type, with any qualifiers? */
+static int is_auto_type(const struct type *t)
+{
+    return t->kind == TY_TYPEOF && t->auto_type;
+}
+
+/* __auto_type declares only an object with an initializer: report it in a type that declares none. */
+static void reject_auto_type(struct parser *p, const struct type *base, struct token where)
+{
+    if (is_auto_type(base))
+        error_at(p, where, "'__auto_type' needs an object declared with an initializer");
 }
 
 /* Is kind a storage-class specifier? typedef is one too, in C's grammar. */
@@ -760,6 +773,12 @@ static struct type *parse_type_specifiers(struct parser *p, struct node **def, s
             if (type != NULL || spec != 0)
                 error(p, "invalid combination of type specifiers");
             type = parse_typeof_specifier(p, def);
+        } else if (p->tok.kind == TOK_AUTO_TYPE) {  /* GNU C: the type of its object's initializer */
+            if (type != NULL || spec != 0)
+                error(p, "invalid combination of type specifiers");
+            advance(p);
+            type = typeof_type(NULL, 0);    /* its expression is the initializer: see parse_auto_declarator */
+            type->auto_type = 1;
         } else if (is_tag_start(p)) {
             if (type != NULL || spec != 0)
                 error(p, "invalid combination of type specifiers");
@@ -1045,6 +1064,7 @@ static struct node *parse_struct_declaration(struct parser *p)
     struct token start = p->tok;
 
     base = parse_type_specifiers(p, &def, NULL, NULL, &attrs);
+    reject_auto_type(p, base, start);
     if (p->tok.kind == TOK_SEMI) {
         if (p->pp.options->ms && (base->kind == TY_STRUCT || base->kind == TY_UNION))
             ;
@@ -1281,9 +1301,14 @@ static struct node *parse_declarator(struct parser *p, enum node_kind kind, stru
 static struct node *parse_type_name(struct parser *p)
 {
     struct node *n;
+    struct type *base;
+    struct token start;
 
     n = new_node(NODE_TYPE);
-    n->type = parse_declarator_type(p, parse_type_specifiers(p, &n->def, NULL, NULL, &n->attrs), NULL, NAME_NONE);
+    start = p->tok;
+    base = parse_type_specifiers(p, &n->def, NULL, NULL, &n->attrs);
+    reject_auto_type(p, base, start);
+    n->type = parse_declarator_type(p, base, NULL, NAME_NONE);
     return n;
 }
 
@@ -2297,6 +2322,7 @@ static struct node *parse_typedef_declarators(struct parser *p, struct type *bas
 {
     struct node *first, *last;
 
+    reject_auto_type(p, base, p->tok);
     first = last = parse_declarator(p, NODE_TYPEDEF, base);
     first->is_inline = is_inline;   /* for the semantic phase: only a function may be inline */
     parse_asm_label(p, first);
@@ -2402,11 +2428,16 @@ static struct node *parse_initializer(struct parser *p)
  * The storage class of the declaration, if any, and its inline go on each
  * declarator's node.
  */
+static struct node *parse_auto_declarator(struct parser *p, struct type *base, struct token storage,
+    int is_inline);
+
 static struct node *parse_init_declarator(struct parser *p, struct type *base, struct token storage,
     int is_inline)
 {
     struct node *var;
 
+    if (is_auto_type(base))
+        return parse_auto_declarator(p, base, storage, is_inline);
     var = parse_declarator(p, NODE_VAR, base);
     var->storage = storage;
     var->is_inline = is_inline;
@@ -2416,6 +2447,40 @@ static struct node *parse_init_declarator(struct parser *p, struct type *base, s
         error(p, "a function can't be initialized");
     if (accept(p, TOK_ASSIGN))
         var->lhs = parse_initializer(p);
+    return var;
+}
+
+/*
+ * auto-declarator:
+ *     identifier asm-label declarator-attributes '=' assignment-expression
+ *
+ * GNU C's __auto_type x = e declares one object, x, whose type is e's,
+ * converted as a value is, which the semantic phase fills in: base is the
+ * placeholder, whose expression the initializer is. The name is declared
+ * after it, as GCC does, so __auto_type x = x + 1 means an x further out.
+ */
+static struct node *parse_auto_declarator(struct parser *p, struct type *base, struct token storage,
+    int is_inline)
+{
+    struct node *var;
+
+    var = new_node(NODE_VAR);
+    var->type = parse_declarator_type(p, base, &var->tok, NAME_REQUIRED);
+    if (!is_auto_type(var->type))
+        error_at(p, var->tok, "'__auto_type' declares a name alone, with no '*', '[' or '(' around it");
+    var->storage = storage;
+    var->is_inline = is_inline;
+    parse_asm_label(p, var);
+    parse_declarator_attributes(p, var);
+    if (!accept(p, TOK_ASSIGN))
+        error_at(p, var->tok, "'__auto_type' needs an object declared with an initializer");
+    if (p->tok.kind == TOK_LBRACE)
+        expected(p, "an expression, as '__auto_type' takes no brace list");
+    var->lhs = parse_assignment_expression(p);
+    var->type->expr = var->lhs;
+    declare(p, var);
+    if (p->tok.kind == TOK_COMMA)
+        error(p, "'__auto_type' declares one object, not several");
     return var;
 }
 
@@ -2540,12 +2605,14 @@ static struct node *parse_compound_statement(struct parser *p)
 static struct node *parse_parameter_declaration(struct parser *p)
 {
     struct node *param, *attrs;
+    struct type *base;
     struct token start;
 
     param = new_node(NODE_PARAM);
     start = p->tok;
-    param->type = parse_declarator_type(p, parse_type_specifiers(p, &param->def, &param->storage,
-        &param->is_inline, &attrs), &param->tok, NAME_OPTIONAL);
+    base = parse_type_specifiers(p, &param->def, &param->storage, &param->is_inline, &attrs);
+    reject_auto_type(p, base, start);
+    param->type = parse_declarator_type(p, base, &param->tok, NAME_OPTIONAL);
     parse_declarator_attributes(p, param);
     add_attributes(param, attrs);
     if (param->tok.len > 0) {

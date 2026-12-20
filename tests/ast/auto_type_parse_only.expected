@@ -1,0 +1,9 @@
+unit
+  var int g
+  var __auto_type x
+    binary +
+      ident g -> var 3:5
+      number 1
+  var const __auto_type y
+    unary &
+      ident g -> var 3:5

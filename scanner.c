@@ -645,6 +645,7 @@ static const struct keyword gnu_keywords[] = {
     { "__asm__", TOK_ASM },
     { "__attribute", TOK_ATTRIBUTE },
     { "__attribute__", TOK_ATTRIBUTE },
+    { "__auto_type", TOK_AUTO_TYPE },
     { "__complex", TOK_COMPLEX },
     { "__complex__", TOK_COMPLEX },
     { "__const", TOK_CONST },
@@ -993,6 +994,8 @@ const char *token_name(enum token_kind kind)
         return "'__extension__'";
     case TOK_ASM:
         return "'asm'";
+    case TOK_AUTO_TYPE:
+        return "'__auto_type'";
     case TOK_ATTRIBUTE:
         return "'__attribute__'";
     case TOK_TYPEOF:

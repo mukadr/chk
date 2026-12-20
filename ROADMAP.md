@@ -752,6 +752,11 @@ Steps, in order:
    type, and a bit-field is an error, as with `sizeof`. `extern typeof(f) f;`, as the kernel's
    `EXPORT_SYMBOL` writes, declares a function, so that phase makes the object the parser took
    it for a function. `--parse-only` prints the placeholder as written.
+   `__auto_type x = e` (226), which the kernel writes `auto`, uses the same placeholder: its
+   expression is the initializer, and its type is e's value's, an array or a function converted
+   and the value's own qualifiers gone. It declares one object, a name alone, with an
+   initializer that is no brace list, and nothing else; the name is declared after e, as GCC
+   has it, so `__auto_type x = x + 1` means an x further out.
 8. **The builtins**, as keywords and as known functions.
 9. **The preprocessor's GNU parts**, and `#include MACRO`. A character that is no other token,
    such as `@` (215), is a preprocessing token of its own (C99 6.4), as in the kernel's macros

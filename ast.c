@@ -478,7 +478,9 @@ static void print_declarator(const struct type *t, struct token name)
 {
     if (print_quals(basic_of(t)->quals))
         printf(" ");
-    if (basic_of(t)->kind == TY_TYPEOF) {   /* only with --parse-only: the semantic phase fills it in */
+    if (basic_of(t)->kind == TY_TYPEOF && basic_of(t)->auto_type) {     /* only with --parse-only */
+        printf("__auto_type");
+    } else if (basic_of(t)->kind == TY_TYPEOF) {    /* only with --parse-only: the semantic phase fills it in */
         printf("%s(", basic_of(t)->unqual ? "__typeof_unqual__" : "typeof");
         print_expr(basic_of(t)->expr);
         printf(")");
