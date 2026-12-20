@@ -17,6 +17,7 @@ enum token_kind {
     TOK_ALIGNOF,        /* _Alignof (C11) */
     TOK_BUILTIN_OFFSETOF,   /* __builtin_offsetof, GCC's, for offsetof */
     TOK_BUILTIN_VA_ARG,     /* __builtin_va_arg, GCC's, for va_arg */
+    TOK_TYPES_COMPATIBLE,   /* __builtin_types_compatible_p, GNU C's */
     TOK_EXTENSION,          /* __extension__, GCC's */
     TOK_ASM,                /* asm, __asm__, GNU C's */
     TOK_AUTO_TYPE,          /* __auto_type, GNU C's */

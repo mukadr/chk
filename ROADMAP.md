@@ -706,6 +706,9 @@ Steps, in order:
    `sizeof` takes, an expression as well, of its type, but not a bit-field. A name alone is
    its object's or function's own alignment, as GCC has it, so one of incomplete type has
    one: `__alignof__ s`, with `extern struct S s`, though not `__alignof__ *p`.
+   `__builtin_types_compatible_p(a, b)` (228) is a keyword of GNU C taking two type names: an
+   `int` constant, 1 if they are compatible, qualifiers at the top and on an array's elements
+   aside, else 0.
 4. **GNU spellings and types:** `__inline__`, `__volatile__`, `__const__`, `__signed__`,
    `__restrict__`, `__alignof__`, `__thread`, `__int128`, the address spaces `__seg_gs` and
    `__seg_fs`. GCC's other spellings of the keywords chk has (211), `__inline` and

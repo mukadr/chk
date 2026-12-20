@@ -93,6 +93,9 @@
  *     offsetof
  *             type: the struct or union; lhs: designators, the first for the member's
  *             name, as in a designation (GCC's __builtin_offsetof)
+ *     types_compatible
+ *             tok: the keyword; lhs, rhs: the two type nodes (GNU C's
+ *             __builtin_types_compatible_p)
  */
 
 enum node_kind {
@@ -145,6 +148,7 @@ enum node_kind {
     NODE_STRUCT,
     NODE_SWITCH,
     NODE_TYPE,
+    NODE_TYPES_COMPATIBLE,
     NODE_TYPEDEF,
     NODE_UNARY,
     NODE_UNION,

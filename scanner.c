@@ -649,6 +649,7 @@ static const struct keyword gnu_keywords[] = {
     { "__attribute", TOK_ATTRIBUTE },
     { "__attribute__", TOK_ATTRIBUTE },
     { "__auto_type", TOK_AUTO_TYPE },
+    { "__builtin_types_compatible_p", TOK_TYPES_COMPATIBLE },
     { "__complex", TOK_COMPLEX },
     { "__complex__", TOK_COMPLEX },
     { "__const", TOK_CONST },
@@ -993,6 +994,8 @@ const char *token_name(enum token_kind kind)
         return "'_Alignof'";
     case TOK_BUILTIN_OFFSETOF:
         return "'__builtin_offsetof'";
+    case TOK_TYPES_COMPATIBLE:
+        return "'__builtin_types_compatible_p'";
     case TOK_BUILTIN_VA_ARG:
         return "'__builtin_va_arg'";
     case TOK_EXTENSION:

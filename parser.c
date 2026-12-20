@@ -574,6 +574,7 @@ static int is_incomplete_set(int spec)
 static struct type *parse_tag_specifier(struct parser *p, struct node **def);
 static struct type *parse_typeof_specifier(struct parser *p, struct node **def);
 static struct node *parse_type_name(struct parser *p);
+static struct node *parse_builtin_type_name(struct parser *p);
 static struct node *parse_string(struct parser *p);
 static struct node *parse_compound_statement(struct parser *p);
 
@@ -1466,6 +1467,16 @@ static struct node *parse_primary_expression(struct parser *p)
         type = parse_type_name(p);
         n->type = type->type;
         n->def = type->def;
+        expect(p, TOK_RPAREN);
+        return n;
+    }
+    if (accept(p, TOK_TYPES_COMPATIBLE)) {
+        n = new_node(NODE_TYPES_COMPATIBLE);
+        n->tok = p->prev;       /* for errors */
+        expect(p, TOK_LPAREN);
+        n->lhs = parse_builtin_type_name(p);
+        expect(p, TOK_COMMA);
+        n->rhs = parse_builtin_type_name(p);
         expect(p, TOK_RPAREN);
         return n;
     }
@@ -2464,6 +2475,14 @@ static struct node *parse_init_declarator(struct parser *p, struct type *base, s
     if (accept(p, TOK_ASSIGN))
         var->lhs = parse_initializer(p);
     return var;
+}
+
+/* A type name that a built-in takes as an operand, where an expression may not go. */
+static struct node *parse_builtin_type_name(struct parser *p)
+{
+    if (!is_type_start(p))
+        expected(p, "type");
+    return parse_type_name(p);
 }
 
 /*

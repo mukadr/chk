@@ -1,0 +1,192 @@
+unit
+  enum E
+    enumerator A = 0
+  enum F
+    enumerator B = 0
+  struct S
+    field int x
+  static_assert
+    binary == : int
+      types_compatible : int
+        type int
+        type int
+      number 1 : int
+    string
+      string "int"
+      string " vs "
+      string "int"
+  static_assert
+    binary == : int
+      types_compatible : int
+        type const int
+        type int
+      number 1 : int
+    string
+      string "const int"
+      string " vs "
+      string "int"
+  static_assert
+    binary == : int
+      types_compatible : int
+        type int
+        type volatile int
+      number 1 : int
+    string
+      string "int"
+      string " vs "
+      string "volatile int"
+  static_assert
+    binary == : int
+      types_compatible : int
+        type const int *
+        type int *
+      number 0 : int
+    string
+      string "const int *"
+      string " vs "
+      string "int *"
+  static_assert
+    binary == : int
+      types_compatible : int
+        type int []
+        type int [5]
+      number 1 : int
+    string
+      string "int []"
+      string " vs "
+      string "int [5]"
+  static_assert
+    binary == : int
+      types_compatible : int
+        type int [4]
+        type int [5]
+      number 0 : int
+    string
+      string "int [4]"
+      string " vs "
+      string "int [5]"
+  static_assert
+    binary == : int
+      types_compatible : int
+        type int
+        type long
+      number 0 : int
+    string
+      string "int"
+      string " vs "
+      string "long"
+  static_assert
+    binary == : int
+      types_compatible : int
+        type long
+        type long long
+      number 0 : int
+    string
+      string "long"
+      string " vs "
+      string "long long"
+  static_assert
+    binary == : int
+      types_compatible : int
+        type char
+        type signed char
+      number 0 : int
+    string
+      string "char"
+      string " vs "
+      string "signed char"
+  static_assert
+    binary == : int
+      types_compatible : int
+        type char
+        type unsigned char
+      number 0 : int
+    string
+      string "char"
+      string " vs "
+      string "unsigned char"
+  static_assert
+    binary == : int
+      types_compatible : int
+        type unsigned int
+        type unsigned int
+      number 1 : int
+    string
+      string "unsigned"
+      string " vs "
+      string "unsigned int"
+  static_assert
+    binary == : int
+      types_compatible : int
+        type enum E@3:6
+        type unsigned int
+      number 1 : int
+    string
+      string "enum E"
+      string " vs "
+      string "unsigned int"
+  static_assert
+    binary == : int
+      types_compatible : int
+        type enum E@3:6
+        type int
+      number 0 : int
+    string
+      string "enum E"
+      string " vs "
+      string "int"
+  static_assert
+    binary == : int
+      types_compatible : int
+        type enum E@3:6
+        type enum F@3:20
+      number 0 : int
+    string
+      string "enum E"
+      string " vs "
+      string "enum F"
+  static_assert
+    binary == : int
+      types_compatible : int
+        type struct S@4:8
+        type struct S@4:8
+      number 1 : int
+    string
+      string "struct S"
+      string " vs "
+      string "struct S"
+  static_assert
+    binary == : int
+      types_compatible : int
+        type int (*)()
+        type int (*)(int)
+      number 1 : int
+    string
+      string "int (*)()"
+      string " vs "
+      string "int (*)(int)"
+  static_assert
+    binary == : int
+      types_compatible : int
+        type int *
+        type void *
+      number 0 : int
+    string
+      string "int *"
+      string " vs "
+      string "void *"
+  static_assert
+    binary == : int
+      types_compatible : int
+        type int
+        type int
+      number 1 : int
+    string
+      string "typeof(1 + 1)"
+      string " vs "
+      string "int"
+  var int z[(__builtin_types_compatible_p(int, int)) + 1]
+  var static int q
+    types_compatible : int
+      type char *
+      type char *

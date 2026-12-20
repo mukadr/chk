@@ -2501,6 +2501,9 @@ static enum constness evaluate(struct sema *s, const struct node *n, struct u64 
         return CONSTANT;
     case NODE_OFFSETOF:
         return CONSTANT_LATER;
+    case NODE_TYPES_COMPATIBLE:     /* qualifiers at the top, and on an array's elements, don't count */
+        *v = u64_from(compatible(without_quals(n->lhs->type), without_quals(n->rhs->type)));
+        return CONSTANT;
     case NODE_CAST:
         if (!is_integer(n->etype))
             return NOT_CONSTANT;
@@ -2699,6 +2702,11 @@ static void check_expression(struct sema *s, struct node *n)
             n->etype = va_arg_type(s, n);
         else if (n->kind == NODE_OFFSETOF)
             n->etype = offsetof_type(s, n);
+        break;
+    case NODE_TYPES_COMPATIBLE:     /* 1 or 0: an int, and an integer constant */
+        check_expression(s, n->lhs);
+        check_expression(s, n->rhs);
+        n->etype = type_basic(TY_INT);
         break;
     case NODE_DESIGNATOR:
         if (n->lhs != NULL)     /* [i]; .x names a member, not an ordinary name */
@@ -3099,6 +3107,7 @@ static enum init_constness init_constant_kind(struct sema *s, const struct node 
     case NODE_NUMBER:
     case NODE_CHAR:
     case NODE_OFFSETOF:
+    case NODE_TYPES_COMPATIBLE:
         return ARITHMETIC_CONSTANT;
     case NODE_IDENT:
         if (n->decl->kind == NODE_ENUMERATOR)
