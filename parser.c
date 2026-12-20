@@ -962,7 +962,7 @@ enum name_rule {
  *
  * direct-declarator:
  *     identifier declarator-suffixes
- *     '(' declarator ')' declarator-suffixes
+ *     '(' attribute-specifier* declarator ')' declarator-suffixes
  *
  * abstract-declarator:
  *     pointer ('(' abstract-declarator ')')? declarator-suffixes
@@ -985,12 +985,18 @@ enum name_rule {
  * so int (*) is a pointer, while int (int) and int () are functions. Where a
  * name is optional, a typedef name after the '(' is a type, as C89 says: in
  * f(int (T)), the parameter is a function taking a T, not an int named T.
+ *
+ * In GNU C, attributes may follow the '(', as in the kernel's
+ * efi_status_t (__efiapi *f)(void): where a declarator follows them, they go
+ * with the first pointer inside, the one they come before, as they would
+ * after its '*'; where a parameter list does, with its first parameter.
  */
 static struct type *parse_declarator_type(struct parser *p, struct type *base, struct token *name,
                                          enum name_rule rule)
 {
     struct type placeholder;
     struct type *outer, *inner, *t;
+    struct node *attrs = NULL, **tail;
 
     outer = parse_pointer(p, base);
     if (!accept(p, TOK_LPAREN)) {
@@ -1000,16 +1006,27 @@ static struct type *parse_declarator_type(struct parser *p, struct type *base, s
         }
         return parse_declarator_suffixes(p, outer);
     }
-    if (rule != NAME_REQUIRED && (is_parameter_start(p) || p->tok.kind == TOK_RPAREN))
+    if (p->tok.kind == TOK_ATTRIBUTE)   /* a keyword in GNU C only */
+        attrs = parse_attributes(p);
+    if (rule != NAME_REQUIRED && (is_parameter_start(p) || p->tok.kind == TOK_RPAREN)) {
+        if (is_type_start(p))
+            p->leading_attrs = attrs;   /* the first parameter's: see parse_type_specifiers */
         return parse_function_suffix(p, outer);
+    }
     inner = parse_declarator_type(p, &placeholder, name, rule);
     expect(p, TOK_RPAREN);
     outer = parse_declarator_suffixes(p, outer);
-    if (inner == &placeholder)      /* nothing inside but the name: int (x) */
+    if (inner == &placeholder)      /* nothing inside but the name: int (x), which keeps no attributes */
         return outer;
     for (t = inner; t->base != &placeholder; t = t->base)
         ;
     t->base = outer;
+    if (attrs != NULL && t->kind == TY_PTR) {   /* before the ones after its '*' */
+        for (tail = &attrs; *tail != NULL; tail = &(*tail)->next)
+            ;
+        *tail = t->attrs;
+        t->attrs = attrs;
+    }
     return inner;
 }
 

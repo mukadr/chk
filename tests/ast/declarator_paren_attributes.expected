@@ -1,0 +1,12 @@
+unit
+  var int (*__attribute__((ms_abi)) fp)(int)
+  func void f
+    param int (*__attribute__((ms_abi)) h)(int)
+  var int *__attribute__((unused)) a[3]
+  var int *__attribute__((unused, aligned(8))) q
+  func void g
+    param int (int)
+  var int x
+  func void k
+    param int ()
+  var int after
