@@ -898,6 +898,8 @@ Steps, in order:
     is; both are checked. Where `c` waits for the layout of structs nothing is chosen yet, and the
     type is `a`'s. With 254's `sizeof`, the kernel's `const_true(x)`, a choice on
     `__is_constexpr(x)`, gets its value.
+    A function returning `void` may return an expression of type `void` in GNU C (256), as the
+    kernel's `return __memcpy_flushcache(dst, src, cnt);` does; any other value is still an error.
 
 Each is several steps; the survey's first errors pick the order within them. Some steps fix what the
 survey shows chk did wrong all along: pp-numbers (202), which the scanner read as constants, so

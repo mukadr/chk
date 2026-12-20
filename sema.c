@@ -4160,8 +4160,9 @@ static void check_case(struct sema *s, const struct node *n)
 
 /*
  * The return statement n (C99 6.8.6.4): in a function returning void, it has
- * no value, not even a void one; in any other, it has one, converted as if by
- * assignment to the return type, unqualified.
+ * no value, not even a void one, but in GNU C, where one of type void, as the
+ * kernel's return g(); is, may stand there; in any other, it has one,
+ * converted as if by assignment to the return type, unqualified.
  */
 static void check_return(struct sema *s, struct node *n)
 {
@@ -4169,7 +4170,7 @@ static void check_return(struct sema *s, struct node *n)
     const char *mismatch;
 
     if (f->type->kind == TY_VOID) {
-        if (n->lhs != NULL)
+        if (n->lhs != NULL && !(s->gnu && n->lhs->etype != NULL && n->lhs->etype->kind == TY_VOID))
             error_at(n->tok, "'return' with a value, in '%.*s', which returns void", f->tok.len, f->tok.start);
         return;
     }
