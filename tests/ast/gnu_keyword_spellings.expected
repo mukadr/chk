@@ -1,0 +1,11 @@
+unit
+  func static inline int f
+    param const char *restrict p
+    param volatile int *q
+  func static inline int g
+    param const char *restrict p
+    param volatile int *q
+  var double _Complex z
+  var float _Complex w
+  var int __in
+  var int __const_ish

@@ -701,7 +701,10 @@ Steps, in order:
    a case value; one that needs `sizeof`, which waits for the sizes of types, passes for now.
 4. **GNU spellings and types:** `__inline__`, `__volatile__`, `__const__`, `__signed__`,
    `__restrict__`, `__alignof__`, `__thread`, `__int128`, the address spaces `__seg_gs` and
-   `__seg_fs`.
+   `__seg_fs`. GCC's other spellings of the keywords chk has (211), `__inline` and
+   `__inline__` and the like, `__restrict__` and `__complex__`, are keywords in GNU C only: the
+   parser asks `gnu_keyword` about each name as it takes it. In C they stay names, as only
+   `__restrict` and `__extension__` are needed by the system headers. The token keeps its text.
 5. **Attributes**, in every position.
 6. **`asm`**, in every form.
 7. **GNU expressions and statements:** `typeof` and `__auto_type`, statement expressions, `?:`

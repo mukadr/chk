@@ -55,7 +55,8 @@ struct parser {
 
 /*
  * The preprocessor's next token, as the parser takes it: a pp-number becomes
- * the constant it is, or is reported (C99 5.1.1.2, phase 7).
+ * the constant it is, or is reported (C99 5.1.1.2, phase 7). In GNU C, a name
+ * may be one of GCC's other spellings of a keyword, such as __inline__.
  */
 static struct token next_from_pp(struct parser *p)
 {
@@ -63,6 +64,8 @@ static struct token next_from_pp(struct parser *p)
 
     if (t.kind == TOK_PPNUMBER)
         t.kind = number_kind(&t);
+    if (t.kind == TOK_IDENT && p->pp.options->gnu)
+        t.kind = gnu_keyword(&t);
     return t;
 }
 

@@ -7,10 +7,12 @@
 #include "chk.h"
 #include "scanner.h"
 
-static const struct {
+struct keyword {
     const char *name;
     enum token_kind kind;
-} keywords[] = {
+};
+
+static const struct keyword keywords[] = {
     { "_Bool", TOK_BOOL },
     { "_Complex", TOK_COMPLEX },
     { "_Static_assert", TOK_STATIC_ASSERT },
@@ -628,6 +630,41 @@ static enum token_kind keyword_or_ident(const char *start, size_t len)
             lo = mid + 1;
         else
             hi = mid;
+    }
+    return TOK_IDENT;
+}
+
+/*
+ * GCC's other spellings of keywords, which GNU C has and C doesn't: chk's C
+ * keeps the names reserved to the compiler for what the system headers need,
+ * which is only __restrict and __extension__. Sorted, as strcmp orders them.
+ */
+static const struct keyword gnu_keywords[] = {
+    { "__complex", TOK_COMPLEX },
+    { "__complex__", TOK_COMPLEX },
+    { "__const", TOK_CONST },
+    { "__const__", TOK_CONST },
+    { "__inline", TOK_INLINE },
+    { "__inline__", TOK_INLINE },
+    { "__restrict__", TOK_RESTRICT },
+    { "__signed", TOK_SIGNED },
+    { "__signed__", TOK_SIGNED },
+    { "__volatile", TOK_VOLATILE },
+    { "__volatile__", TOK_VOLATILE }
+};
+
+/*
+ * The kind of the identifier t in GNU C: the keyword it spells if it is one
+ * of GCC's other spellings, such as __volatile__, or TOK_IDENT. Its text
+ * stays as written, so an error shows it that way.
+ */
+enum token_kind gnu_keyword(const struct token *t)
+{
+    size_t i;
+
+    for (i = 0; i < ARRAY_SIZE(gnu_keywords); i++) {
+        if (strncmp(gnu_keywords[i].name, t->start, t->len) == 0 && gnu_keywords[i].name[t->len] == '\0')
+            return gnu_keywords[i].kind;
     }
     return TOK_IDENT;
 }
