@@ -34,7 +34,7 @@ static void print_tokens(const char *path, const char *src, const char **include
 
 static int usage(void)
 {
-    fprintf(stderr, "usage: chk [--dump-ast | -E] [--target=NAME] [-I dir]... <file>\n");
+    fprintf(stderr, "usage: chk [--dump-ast | -E] [--parse-only] [--target=NAME] [-I dir]... <file>\n");
     return 1;
 }
 
@@ -42,7 +42,9 @@ static int usage(void)
  * The options come in any order, before or after the file. Each -I names a
  * directory to look for included files in, as -I dir or -Idir. --target names
  * the machine the program is for, from those in target.c; without it, chk
- * takes the machine it was built on.
+ * takes the machine it was built on. --parse-only stops after the parser: the
+ * semantic phase doesn't run, and --dump-ast prints the tree with no types. -E
+ * stops before the parser, so the two don't go together.
  */
 int main(int argc, char **argv)
 {
@@ -53,6 +55,7 @@ int main(int argc, char **argv)
     int ndirs = 0;
     int dump = 0;
     int tokens = 0;
+    int parse_only = 0;
     char *src;
     struct node *unit;
     int i;
@@ -65,8 +68,10 @@ int main(int argc, char **argv)
     for (i = 1; i < argc; i++) {
         if (strcmp(argv[i], "--dump-ast") == 0 && !tokens)
             dump = 1;
-        else if (strcmp(argv[i], "-E") == 0 && !dump)
+        else if (strcmp(argv[i], "-E") == 0 && !dump && !parse_only)
             tokens = 1;
+        else if (strcmp(argv[i], "--parse-only") == 0 && !tokens)
+            parse_only = 1;
         else if (strcmp(argv[i], "-I") == 0 && i + 1 < argc)
             include_dirs[ndirs++] = argv[++i];
         else if (strncmp(argv[i], "-I", 2) == 0 && argv[i][2] != '\0')
@@ -107,7 +112,8 @@ int main(int argc, char **argv)
         return 0;
     }
     unit = parse(path, src, include_dirs, target);
-    check(unit, target);
+    if (!parse_only)
+        check(unit, target);
     if (dump)
         dump_ast(unit);
     free(src);

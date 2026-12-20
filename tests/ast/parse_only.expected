@@ -1,0 +1,9 @@
+unit
+  var int x
+  func int main
+    param void
+    block
+      return
+        binary +
+          ident x -> var 3:5
+          number 1

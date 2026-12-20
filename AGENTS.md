@@ -14,7 +14,8 @@ toward C99 and newer standards. It has four parts:
 - `sema.c`: the semantic phase, a pass over the parser's tree that checks what the grammar can't.
 
 `chk file.c` exits 0 if it accepts the file. Otherwise it prints `file:line:col: error: ...` and exits 1.
-`chk --dump-ast file.c` also prints the syntax tree (`ast.h`, `ast.c`).
+`chk --dump-ast file.c` also prints the syntax tree (`ast.h`, `ast.c`). `--parse-only` stops after the parser,
+without the semantic phase.
 `chk -E file.c` prints the tokens after preprocessing instead, and `-I dir` adds a directory to look for
 included files in. `--target=NAME` names the machine the program is for, one of those in `target.c`; without it,
 chk takes the machine it was built on.

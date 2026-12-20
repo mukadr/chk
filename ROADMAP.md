@@ -676,7 +676,7 @@ it: built out of tree with GCC 16, defconfig compiles 3104 C files, `-std=gnu11 
 
 Steps, in order:
 
-1. **Measuring:** `--parse-only`; `tests/linux.sh`.
+1. **Measuring:** `--parse-only` (step 191); `tests/linux.sh`.
 2. **The driver:** `-D`, `-U`, `-include`, `-isystem`, `-nostdinc`, `-std=`, `-funsigned-char`,
    `-fshort-wchar`, `-fms-extensions`.
 3. **C11:** `_Static_assert` (as a declaration, a member and a statement), `_Alignof` and
