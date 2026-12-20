@@ -2095,12 +2095,18 @@ static struct node *parse_compound_statement(struct parser *p)
 static struct node *parse_parameter_declaration(struct parser *p)
 {
     struct node *param;
+    struct token start;
 
     param = new_node(NODE_PARAM);
+    start = p->tok;
     param->type = parse_declarator_type(p, parse_type_specifiers(p, &param->def, &param->storage,
         &param->is_inline), &param->tok, NAME_OPTIONAL);
-    if (param->tok.len > 0)
+    if (param->tok.len > 0) {
         declare(p, param);
+    } else {
+        param->tok = start;     /* no name: where the parameter starts, for the semantic phase's errors */
+        param->tok.len = 0;
+    }
     return param;
 }
 

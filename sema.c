@@ -395,6 +395,43 @@ static int is_complete(const struct sema *s, const struct type *t)
     return !is_tagged(t) || is_complete_tag(s, t->decl);
 }
 
+/* An error about n's type, which is what: n names it, or a type name has it. */
+static void shape_error(const struct node *n, const char *what)
+{
+    if (n->kind != NODE_TYPE && n->kind != NODE_CAST && n->kind != NODE_COMPOUND && n->kind != NODE_VA_ARG &&
+        n->kind != NODE_OFFSETOF && n->tok.len > 0)
+        error_at(n->tok, "'%.*s' is declared as %s, which C doesn't allow", n->tok.len, n->tok.start, what);
+    if (n->kind == NODE_PARAM)
+        error_at(n->tok, "a parameter with no name is declared as %s, which C doesn't allow", what);
+    error_at(n->tok, "the type name is %s, which C doesn't allow", what);
+}
+
+/*
+ * The types that can't exist (C99 6.7.5.2-3), in the type of the node n, a
+ * declaration or a type name: a function returning an array or a function, an
+ * array of functions or of void. A func node's type is what it returns. The
+ * types of a function's parameters are checked with their param nodes.
+ */
+static void check_shape(const struct node *n)
+{
+    const struct type *t = n->type;
+
+    if (n->kind == NODE_FUNC && t->kind == TY_ARRAY)
+        shape_error(n, "a function returning an array");
+    if (n->kind == NODE_FUNC && t->kind == TY_FUNC)
+        shape_error(n, "a function returning a function");
+    for (; t->base != NULL; t = t->base) {
+        if (t->kind == TY_FUNC && t->base->kind == TY_ARRAY)
+            shape_error(n, "a function returning an array");
+        if (t->kind == TY_FUNC && t->base->kind == TY_FUNC)
+            shape_error(n, "a function returning a function");
+        if (t->kind == TY_ARRAY && t->base->kind == TY_FUNC)
+            shape_error(n, "an array of functions");
+        if (t->kind == TY_ARRAY && t->base->kind == TY_VOID)
+            shape_error(n, "an array of void");
+    }
+}
+
 /*
  * An object or a member needs a complete type, for its size, and so does an
  * array's element (C99 6.7, 6.7.2.1, 6.7.5.2). n is a var or a field. An
@@ -405,6 +442,19 @@ static int is_complete(const struct sema *s, const struct type *t)
 static void check_complete(struct sema *s, struct node *n)
 {
     struct type *t;
+
+    /*
+     * void, itself: an array of void is check_shape's. C99 6.7p7, 6.9.2p3: an
+     * object of no linkage, or a tentative definition of internal linkage, must
+     * be complete, and void never is. A tentative definition of external
+     * linkage, void x;, is accepted, as GCC does; so is extern void x;.
+     */
+    if (n->type->kind == TY_VOID) {
+        if (n->kind == NODE_VAR && n->lhs == NULL &&
+            (n->storage.kind == TOK_EXTERN || (s->file_scope && n->storage.kind != TOK_STATIC)))
+            return;
+        error_at(n->tok, "'%.*s' has type void, which no object can have", n->tok.len, n->tok.start);
+    }
 
     for (t = n->type; t->kind == TY_ARRAY; t = t->base)
         ;
@@ -566,6 +616,7 @@ static void check_param(struct sema *s, struct node *param)
     check_redeclaration(s, param);
     if (param->def != NULL)
         check_declaration(s, param->def);
+    check_shape(param);
     check_type(s, param->type);
 }
 
@@ -1394,6 +1445,9 @@ static struct type *va_arg_type(const struct sema *s, struct node *n)
  */
 static int is_lvalue(const struct node *n)
 {
+    /* C99 6.3.2.1p1: no void expression is one; *p is let through, as &*p is p (C99 6.5.3.2p3) */
+    if (n->etype != NULL && n->etype->kind == TY_VOID && !(n->kind == NODE_UNARY && n->tok.kind == TOK_STAR))
+        return 0;
     switch (n->kind) {
     case NODE_IDENT:
         return n->decl->kind == NODE_VAR || n->decl->kind == NODE_PARAM;
@@ -2267,6 +2321,7 @@ static void check_expression(struct sema *s, struct node *n)
     case NODE_OFFSETOF:
         if (n->def != NULL)     /* sizeof (struct S { int a[N]; }) */
             check_declaration(s, n->def);
+        check_shape(n);
         check_type(s, n->type);
         if (n->lhs != NULL)
             check_expressions(s, n->lhs);
@@ -3097,6 +3152,7 @@ static void check_declaration(struct sema *s, struct node *n)
     switch (n->kind) {
     case NODE_VAR:
         n->static_storage = s->file_scope || n->storage.kind == TOK_STATIC || n->storage.kind == TOK_EXTERN;
+        check_shape(n);
         check_complete(s, n);   /* before check_type, for a message that names n */
         check_type(s, n->type); /* before check_redeclaration, which compares its array sizes */
         check_variable_size(s, n);
@@ -3107,6 +3163,7 @@ static void check_declaration(struct sema *s, struct node *n)
         }
         break;
     case NODE_FUNC:
+        check_shape(n);
         check_type(s, n->type);
         for (item = n->lhs; item != NULL; item = item->next)
             check_param(s, item);
@@ -3114,6 +3171,7 @@ static void check_declaration(struct sema *s, struct node *n)
         check_redeclaration(s, n);
         break;
     case NODE_TYPEDEF:
+        check_shape(n);
         check_type(s, n->type);
         check_variable_size(s, n);
         check_redeclaration(s, n);
@@ -3128,6 +3186,7 @@ static void check_declaration(struct sema *s, struct node *n)
             s->complete = add_node(s->complete, &s->ncomplete, tag_of(n));
         break;
     case NODE_FIELD:
+        check_shape(n);
         check_complete(s, n);
         check_type(s, n->type);
         check_variable_size(s, n);

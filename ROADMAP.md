@@ -1290,7 +1290,12 @@ overflow, makes an integer expression no constant, as GCC has it, and an operand
 evaluated may be anything, `1 ? 2 : g` (C99 6.6p3). GCC accepts more, as C99 6.6p10 lets it, and chk
 doesn't: `(long) &g`, `!&g`, `&g == &g`, `"abc"[1]`, `&a[2] - &a[0]`. A var node's `static_storage`
 says how long it lives. A variable length array takes no initializer (175f), nor can a compound
-literal have one as its type, though a pointer to one may.
+literal have one as its type, though a pointer to one may. No object has type `void` (176): not a
+local, a `static` one, one with an initializer or a member; `extern void x;` declares one, and `void
+x;` at file scope, a tentative definition of external linkage, is accepted as GCC does. No
+expression of type `void` is an lvalue, but `*p`, as `&*p` is `p`. No type is a function returning
+an array or a function, or an array of functions or of `void`, in a declaration, a member, a
+parameter or a type name; an unnamed parameter's node has the position where it starts.
 `check()` runs after `parse()`, so `--dump-ast` and plain `chk` report its errors alike.
 
 A pass over the tree after parsing, with a symbol table (the parser's name table, grown up), a tag
@@ -1301,9 +1306,6 @@ today.
 
 **Declarations**
 
-- an object of type void: `void x;`
-- types that can't exist ("Declarator design"): a function returning an array or a function,
-  `int f(void)[3]`, `int f(void)(void)`, and an array of functions, `int a[3](void)`
 - parameter rules: `void` only alone, so `int f(void, int);` and `int f(int, void);` are errors;
   and every parameter of a function definition has a name, `int f(int) { }` (C99 6.9.1)
 - array brackets with `static`, qualifiers or `*` (C99) anywhere but a parameter's outermost
