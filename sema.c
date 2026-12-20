@@ -789,7 +789,8 @@ static void check_storage(const struct sema *s, const struct node *n)
     }
     if (n->kind == NODE_PARAM)
         return;
-    if (s->file_scope && (k == TOK_AUTO || k == TOK_REGISTER)) {
+    /* GNU C: register at file scope with an asm label is a global register variable, asm ("rsp") */
+    if (s->file_scope && (k == TOK_AUTO || (k == TOK_REGISTER && n->asm_label == NULL))) {
         error_at(n->tok, "'%.*s' can't be declared '%.*s' at file scope", n->tok.len, n->tok.start,
             n->storage.len, n->storage.start);
     }

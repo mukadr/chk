@@ -365,6 +365,19 @@ static int print_attributes(const struct node *attrs)
     return 1;
 }
 
+/* Print the string node n as written: its pieces, if it has several. */
+static void print_string(const struct node *n)
+{
+    const struct node *piece;
+
+    if (n->lhs == NULL) {
+        printf("%.*s", n->tok.len, n->tok.start);
+        return;
+    }
+    for (piece = n->lhs; piece != NULL; piece = piece->next)
+        printf("%s%.*s", piece != n->lhs ? " " : "", piece->tok.len, piece->tok.start);
+}
+
 /* Is t built from another type: a pointer, an array or a function? */
 static int is_derived(const struct type *t)
 {
@@ -536,6 +549,11 @@ static void dump_node(const struct node *n, int depth)
     }
     if (n->has_body && n->lhs == NULL)  /* struct S {}, which GNU C allows */
         printf(" {}");
+    if (n->asm_label != NULL) {
+        printf(" asm(");
+        print_string(n->asm_label);
+        printf(")");
+    }
     if (n->kind == NODE_ENUMERATOR && n->value_known) {
         u64_format(n->value, 1, value);
         printf(" = %s", value);

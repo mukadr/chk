@@ -561,6 +561,7 @@ static int is_incomplete_set(int spec)
 static struct type *parse_tag_specifier(struct parser *p, struct node **def);
 static struct type *parse_typeof_specifier(struct parser *p, struct node **def);
 static struct node *parse_type_name(struct parser *p);
+static struct node *parse_string(struct parser *p);
 
 static struct node *parse_assignment_expression(struct parser *p);
 
@@ -642,6 +643,25 @@ static void add_attributes(struct node *list, struct node *attrs)
         }
         *tail = own;
     }
+}
+
+/*
+ * asm-label:
+ *     ('asm' '(' string ')')?
+ *
+ * GNU C: the name the assembler knows a declaration by, written after its
+ * declarator and before its attributes, as in register unsigned long sp
+ * asm ("rsp"). n is the node it declares.
+ */
+static void parse_asm_label(struct parser *p, struct node *n)
+{
+    if (!accept(p, TOK_ASM))
+        return;
+    expect(p, TOK_LPAREN);
+    if (p->tok.kind != TOK_STRING)
+        expected(p, "a string literal, the name 'asm' gives");
+    n->asm_label = parse_string(p);
+    expect(p, TOK_RPAREN);
 }
 
 /*
@@ -2223,7 +2243,10 @@ static struct node *parse_tag_declaration(struct parser *p, struct type *base, s
 /*
  * The rest of a declaration whose storage class is typedef, once its
  * specifiers, base, have been read:
- *     declarator declarator-attributes (',' declarator declarator-attributes)* ';'
+ *     typedef-declarator (',' typedef-declarator)* ';'
+ *
+ * typedef-declarator:
+ *     declarator asm-label declarator-attributes
  *
  * typedef is a storage class, so it may stand anywhere among the specifiers:
  * typedef int T, int typedef T and const typedef int T are the same. A typedef
@@ -2242,10 +2265,12 @@ static struct node *parse_typedef_declarators(struct parser *p, struct type *bas
 
     first = last = parse_declarator(p, NODE_TYPEDEF, base);
     first->is_inline = is_inline;   /* for the semantic phase: only a function may be inline */
+    parse_asm_label(p, first);
     parse_declarator_attributes(p, first);
     while (accept(p, TOK_COMMA)) {
         last = last->next = parse_declarator(p, NODE_TYPEDEF, base);
         last->is_inline = is_inline;
+        parse_asm_label(p, last);
         parse_declarator_attributes(p, last);
     }
     expect(p, TOK_SEMI);
@@ -2330,7 +2355,7 @@ static struct node *parse_initializer(struct parser *p)
 
 /*
  * init-declarator:
- *     declarator declarator-attributes ('=' initializer)?
+ *     declarator asm-label declarator-attributes ('=' initializer)?
  *
  * The same in a block and at file scope. A function can't have an initializer.
  * C89 makes that a constraint, but the parser must decide it: a func node keeps
@@ -2351,6 +2376,7 @@ static struct node *parse_init_declarator(struct parser *p, struct type *base, s
     var = parse_declarator(p, NODE_VAR, base);
     var->storage = storage;
     var->is_inline = is_inline;
+    parse_asm_label(p, var);
     parse_declarator_attributes(p, var);
     if (var->kind == NODE_FUNC && p->tok.kind == TOK_ASSIGN)
         error(p, "a function can't be initialized");
@@ -2594,6 +2620,8 @@ static struct node *parse_external_declaration(struct parser *p)
         return first;
     }
     first = parse_init_declarator(p, base, storage, is_inline);
+    if (first->kind == NODE_FUNC && first->asm_label != NULL && p->tok.kind == TOK_LBRACE)
+        error(p, "a function definition can't have an asm label");
     if (first->kind == NODE_FUNC && first->attrs != NULL && p->tok.kind == TOK_LBRACE)
         error(p, "a function definition has its attributes before its declarator, not after it");
     add_attributes(first, attrs);

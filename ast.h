@@ -182,6 +182,8 @@ struct node {
                            (GNU C), in source order, or NULL */
     int has_body;       /* struct, union, enum: 1 if it has a body, even one with no members (GNU C) */
     int asm_quals;      /* asm: any of ASM_VOLATILE and ASM_INLINE, or 0 */
+    struct node *asm_label;     /* var, func, typedef: the name asm ("y") gives it for the assembler,
+                                   a string, or NULL (GNU C) */
 };
 
 /* The qualifiers of an asm statement, as flags (GNU C). */

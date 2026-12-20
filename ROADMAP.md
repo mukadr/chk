@@ -725,8 +725,12 @@ Steps, in order:
    with `asm_output`, `asm_input` and `asm_clobber` nodes in `rhs`, in order. It takes
    `volatile` and `inline`, each once, and none at file scope, where it may stand as well. The
    semantic phase checks each operand's expression, and that an output is an lvalue, not
-   `const`; what the constraints mean is the target's, left to the compiler. Then come
-   `asm goto` and its labels (218b), and an asm label on a declarator, `int x asm("y")` (218c).
+   `const`; what the constraints mean is the target's, left to the compiler. An asm label
+   (220a), `register unsigned long sp asm("rsp")`, comes after a declarator and before its
+   attributes, on an object, a function's declaration or a typedef, in `asm_label`; GCC takes
+   none on a parameter, a member or a function's definition, and nor does chk. With one,
+   `register` may stand at file scope, for a global register variable. Then comes `asm goto`
+   and its labels (220b).
 7. **GNU expressions and statements:** `typeof` and `__auto_type`, statement expressions, `?:`
    with no middle, case ranges, designator ranges `[a ... b]`, labels as values and `goto *p`,
    `__label__`, casts to a union.

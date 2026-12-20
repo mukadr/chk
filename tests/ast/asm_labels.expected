@@ -1,0 +1,16 @@
+unit
+  var register unsigned long sp asm("rsp")
+  func extern int f asm("g")
+    param void
+  var int x asm("y")
+    attribute unused
+    number 1 : int
+  var int z asm("w" "v")
+  typedef int T asm("t")
+  typedef int U asm("u")
+  func void k
+    param void
+    block
+      var static int s asm("s1")
+      var register int r asm("rbx")
+      var extern int e asm("e1")
