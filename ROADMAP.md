@@ -905,6 +905,9 @@ Steps, in order:
     member itself must still be last.
     An array is in its elements' address space (258), so a pointer to a per-cpu array, as the
     kernel's `cpumask_var_t` is, converts to `const void __seg_gs *` in `__verify_pcpu_ptr`.
+    An address cast to an integer as wide as a pointer stays an address constant in GNU C (259),
+    as GCC has it, so the kernel's `__ADDRESSABLE`, a static `(void *)(uintptr_t)&x`, is constant;
+    a narrower integer, or one multiplied, is not, and in C none is, as C99 6.6p9 has it.
 
 Each is several steps; the survey's first errors pick the order within them. Some steps fix what the
 survey shows chk did wrong all along: pp-numbers (202), which the scanner read as constants, so

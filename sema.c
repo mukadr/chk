@@ -3349,6 +3349,17 @@ static enum init_constness place_constant(struct sema *s, const struct node *n)
     return NO_CONSTANT;
 }
 
+/*
+ * Can an address constant be cast to the type t and stay one? In GNU C, if t
+ * is an integer as wide as a pointer, as GCC has it, for the kernel's
+ * (void *)(uintptr_t)&x; C99 6.6p9 makes no address constant of an integer.
+ */
+static int is_address_wide(const struct sema *s, const struct type *t)
+{
+    return s->gnu && is_integer(t) && t->kind != TY_BOOL && t->kind != TY_ENUM &&
+        basic_size(s->target, t->kind) == basic_size(s->target, TY_PTR);
+}
+
 /* Both operands arithmetic constants. */
 static enum init_constness both_arithmetic(struct sema *s, const struct node *a, const struct node *b)
 {
@@ -3410,6 +3421,8 @@ static enum init_constness init_constant_kind(struct sema *s, const struct node 
         }
     case NODE_CAST:
         a = init_constant(s, n->lhs);
+        if (is_arithmetic(n->type) && a == ADDRESS_CONSTANT && is_address_wide(s, n->type))
+            return ADDRESS_CONSTANT;
         if (is_arithmetic(n->type))
             return a == ARITHMETIC_CONSTANT ? ARITHMETIC_CONSTANT : NO_CONSTANT;
         if (n->type->kind == TY_PTR &&
