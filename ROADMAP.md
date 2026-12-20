@@ -946,6 +946,11 @@ Steps, in order:
     whose value is 0, which the kernel's `MODULE_INFO` compares with the string's `sizeof`.
     `__alignof__` takes a member of incomplete type, as it takes a name (268): the kernel asks
     the alignment of a flexible array member, `tfm->__crt_ctx`.
+    A pointer converts as if by assignment to one whose integer type differs only in signedness
+    (269), `unsigned char *` to `char *`, as GCC has it with a warning the kernel turns off. Only
+    the type pointed to may differ, and a comparison, a difference or `?:` keeps C's rule, where
+    GCC only warns about a comparison. Nor is dropping a `const` allowed, which GCC also only
+    warns about in GNU C.
 
 Each is several steps; the survey's first errors pick the order within them. Some steps fix what the
 survey shows chk did wrong all along: pp-numbers (202), which the scanner read as constants, so

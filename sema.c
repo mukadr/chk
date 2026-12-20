@@ -1460,6 +1460,50 @@ static enum token_kind assigned_operator(enum token_kind op)
  * in the program, such as "the assignment". See ROADMAP.md, "Assignment
  * conversion design".
  */
+/*
+ * The unsigned kind of the integer kind k, as GCC pairs them: unsigned char
+ * for each of the three chars, unsigned int for int. 0, which is TY_VOID, for
+ * a kind that has none: _Bool, and every kind that is no integer.
+ */
+static enum type_kind unsigned_kind(enum type_kind k)
+{
+    switch (k) {
+    case TY_CHAR:
+    case TY_SCHAR:
+        return TY_UCHAR;
+    case TY_SHORT:
+    case TY_INT:
+    case TY_LONG:
+    case TY_LLONG:
+    case TY_INT128:
+        return (enum type_kind)(k + 1);
+    case TY_UCHAR:
+    case TY_USHORT:
+    case TY_UINT:
+    case TY_ULONG:
+    case TY_ULLONG:
+    case TY_UINT128:
+        return k;
+    default:
+        return TY_VOID;
+    }
+}
+
+/*
+ * GNU C: do the pointers to and from point to integer types that differ only
+ * in signedness, as int and unsigned int, or char and unsigned char? GCC
+ * converts one to the other as if by assignment, warning only, which the
+ * kernel's build turns off: it passes an unsigned char * for a char *. Only
+ * the types pointed to count, not those further in: int ** and unsigned **
+ * don't convert.
+ */
+static int differ_in_signedness(const struct type *to, const struct type *from)
+{
+    enum type_kind a = unsigned_kind(to->base->kind), b = unsigned_kind(from->base->kind);
+
+    return a != TY_VOID && a == b;
+}
+
 static const char *assignment_mismatch(struct sema *s, struct type *to, struct node *from)
 {
     struct type *t;
@@ -1486,7 +1530,7 @@ static const char *assignment_mismatch(struct sema *s, struct type *to, struct n
         return "makes an integer from a pointer";
     if (to->kind != TY_PTR || t->kind != TY_PTR)
         return "mixes types that don't convert to each other";
-    if (!same_target(to, t) && !is_void_pointer_pair(s, to, t))
+    if (!same_target(to, t) && !is_void_pointer_pair(s, to, t) && !(s->gnu && differ_in_signedness(to, t)))
         return "mixes pointers to different types";
     dropped = t->base->quals & ~to->base->quals;
     if (dropped & Q_CONST)
