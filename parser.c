@@ -1172,26 +1172,36 @@ static struct type *parse_tag_specifier(struct parser *p, struct node **def)
     return type;
 }
 
+static struct node *parse_expression(struct parser *p);
+
 /*
  * typeof-specifier:
- *     ('typeof' | '__typeof_unqual__') '(' type-name ')'
+ *     ('typeof' | '__typeof_unqual__') '(' (type-name | expression) ')'
  *
- * GNU C's typeof names the type in its parentheses, and is a whole set of
- * specifiers, as a typedef name is: only qualifiers may come with it. The
- * spellings typeof, __typeof and __typeof__ keep the type's qualifiers;
- * __typeof_unqual and __typeof_unqual__ drop them. A struct body written in
- * it goes to *def, as one in the specifiers would. The current token is the
- * keyword.
+ * GNU C's typeof names the type in its parentheses, or the type of the
+ * expression there, and is a whole set of specifiers, as a typedef name is:
+ * only qualifiers may come with it. The spellings typeof, __typeof and
+ * __typeof__ keep the type's qualifiers; __typeof_unqual and __typeof_unqual__
+ * drop them. A struct body written in a type name goes to *def, as one in the
+ * specifiers would. The current token is the keyword.
+ *
+ * An expression's type is the semantic phase's to know: the parser makes a
+ * placeholder, which holds the expression (see typeof_type). So it takes
+ * typeof (f) g for an object, even if f is a function.
  */
 static struct type *parse_typeof_specifier(struct parser *p, struct node **def)
 {
     struct node *n;
+    struct type *t;
     int unqual = p->tok.kind == TOK_TYPEOF_UNQUAL;
 
     advance(p);
     expect(p, TOK_LPAREN);
-    if (!is_type_start(p))
-        expected(p, "type name");
+    if (!is_type_start(p)) {
+        t = typeof_type(parse_expression(p), unqual);
+        expect(p, TOK_RPAREN);
+        return t;
+    }
     n = parse_type_name(p);
     expect(p, TOK_RPAREN);
     if (def != NULL && n->def != NULL)
@@ -1241,7 +1251,6 @@ static struct node *parse_type_name(struct parser *p)
     return n;
 }
 
-static struct node *parse_expression(struct parser *p);
 static struct node *parse_assignment_expression(struct parser *p);
 static struct node *parse_sizeof_operand(struct parser *p);
 static struct node *parse_cast_expression(struct parser *p);

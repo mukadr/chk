@@ -36,7 +36,8 @@ enum type_kind {
     TY_FUNC,
     TY_STRUCT,
     TY_UNION,
-    TY_ENUM
+    TY_ENUM,
+    TY_TYPEOF       /* typeof of an expression, until the semantic phase knows its type (GNU C) */
 };
 
 /* The type qualifiers, as flags: a type can have any of them together. restrict is C99. */
@@ -58,6 +59,8 @@ struct type {
     struct node *params;    /* TY_FUNC: a list of param nodes, or NULL for () */
     struct token tag;       /* TY_STRUCT, TY_UNION, TY_ENUM: the tag's name, or len 0 if untagged */
     struct node *decl;      /* TY_STRUCT, TY_UNION, TY_ENUM: the node of its tag: see "Tag design" */
+    struct node *expr;      /* TY_TYPEOF: the expression whose type it is */
+    int unqual;             /* TY_TYPEOF: 1 for __typeof_unqual__, which drops the qualifiers */
 };
 
 struct type *type_basic(enum type_kind kind);
@@ -67,6 +70,7 @@ struct type *pointer_to(struct type *base);
 struct type *array_of(struct type *base, struct node *size);
 struct type *func_returning(struct type *base, struct node *params);
 struct type *tagged_type(enum type_kind kind, struct token tag);
+struct type *typeof_type(struct node *expr, int unqual);
 int is_tagged(const struct type *t);
 const char *type_name(const struct type *t);
 

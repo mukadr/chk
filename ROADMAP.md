@@ -724,7 +724,11 @@ Steps, in order:
    `typeof` (216a) is a whole set of specifiers, as a typedef name is, in its five spellings of
    GNU C (`typeof_unqual` is C23's alone): of a type name, it is that type, which the parser
    knows; `__typeof_unqual__` drops the qualifiers, those of an array's elements too.
-   `typeof` of an expression (216b) waits for the semantic phase, which knows its type.
+   Of an expression (216b), the parser keeps a placeholder type, `TY_TYPEOF`, which the semantic
+   phase fills in, in place, before it reads the declaration: an array or a function keeps its
+   type, and a bit-field is an error, as with `sizeof`. `extern typeof(f) f;`, as the kernel's
+   `EXPORT_SYMBOL` writes, declares a function, so that phase makes the object the parser took
+   it for a function. `--parse-only` prints the placeholder as written.
 8. **The builtins**, as keywords and as known functions.
 9. **The preprocessor's GNU parts**, and `#include MACRO`. A character that is no other token,
    such as `@` (215), is a preprocessing token of its own (C99 6.4), as in the kernel's macros

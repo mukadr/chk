@@ -100,6 +100,21 @@ struct type *tagged_type(enum type_kind kind, struct token tag)
     return t;
 }
 
+/*
+ * The type of the expression expr, as typeof names it, which only the semantic
+ * phase knows: it writes that type over this one (see resolve_typeof in sema.c).
+ * Each typeof makes a type of its own, so every use of it sees the result.
+ */
+struct type *typeof_type(struct node *expr, int unqual)
+{
+    struct type *t;
+
+    t = derived(TY_TYPEOF, NULL);
+    t->expr = expr;
+    t->unqual = unqual;
+    return t;
+}
+
 /* Is t named by a tag: a struct, a union or an enum? */
 int is_tagged(const struct type *t)
 {
@@ -166,6 +181,8 @@ const char *type_name(const struct type *t)
         return "union";
     case TY_ENUM:
         return "enum";
+    case TY_TYPEOF:
+        return "typeof";
     }
     return "?";
 }

@@ -421,7 +421,13 @@ static void print_declarator(const struct type *t, struct token name)
 {
     if (print_quals(basic_of(t)->quals))
         printf(" ");
-    printf("%s", type_name(basic_of(t)));
+    if (basic_of(t)->kind == TY_TYPEOF) {   /* only with --parse-only: the semantic phase fills it in */
+        printf("%s(", basic_of(t)->unqual ? "__typeof_unqual__" : "typeof");
+        print_expr(basic_of(t)->expr);
+        printf(")");
+    } else {
+        printf("%s", type_name(basic_of(t)));
+    }
     if (is_tagged(basic_of(t)) && basic_of(t)->tag.len > 0)
         printf(" %.*s", basic_of(t)->tag.len, basic_of(t)->tag.start);
     else if (is_tagged(basic_of(t)))

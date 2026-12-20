@@ -803,11 +803,42 @@ static void check_storage(const struct sema *s, const struct node *n)
     }
 }
 
+/*
+ * Fill in each typeof of an expression in the type t (GNU C): the parser left
+ * a placeholder, as only this phase knows the expression's type. The
+ * placeholder becomes that type, in place, so that every type built on it
+ * sees it, a typedef's uses too; with the qualifiers written on the typeof,
+ * and without the expression's own for __typeof_unqual__. An array or a
+ * function keeps its type, as no conversion is made: typeof ("ab") is a
+ * char [3]. Like sizeof's, the expression is not evaluated when the program
+ * runs: typeof (i++) leaves i as it is. A parameter's type is filled in by
+ * check_param, which check_type calls for each.
+ */
+static void resolve_types(struct sema *s, struct type *t)
+{
+    struct node *e;
+    struct type *r;
+
+    for (; t != NULL; t = t->base) {
+        if (t->kind != TY_TYPEOF)
+            continue;
+        e = t->expr;
+        if (e->etype == NULL)       /* a copy of a typeof made for its qualifiers may come first */
+            check_expression(s, e);
+        if ((e->kind == NODE_DOT || e->kind == NODE_ARROW) && e->decl->lhs != NULL)
+            error_at(e->tok, "typeof can't be applied to a bit-field");
+        r = t->unqual ? without_quals(e->etype) : e->etype;
+        *t = *qualified(r, t->quals);
+        return;     /* the type it now is has no typeof in it, as an expression's type never has */
+    }
+}
+
 /* A param node: its name, once in its list, and its type, with any body written in it. An ellipsis has none. */
 static void check_param(struct sema *s, struct node *param)
 {
     if (param->kind != NODE_PARAM)
         return;
+    resolve_types(s, param->type);
     check_storage(s, param);
     check_redeclaration(s, param);
     if (param->def != NULL)
@@ -2609,6 +2640,7 @@ static void check_expression(struct sema *s, struct node *n)
     case NODE_OFFSETOF:
         if (n->def != NULL)     /* sizeof (struct S { int a[N]; }) */
             check_declaration(s, n->def);
+        resolve_types(s, n->type);
         check_shape(s, n);
         check_type(s, n->type);
         if (n->lhs != NULL)
@@ -3477,6 +3509,22 @@ static void check_declaration(struct sema *s, struct node *n)
 {
     struct node *item;
 
+    if (n->type != NULL)
+        resolve_types(s, n->type);
+    /*
+     * typeof (f) g declares a function, which the parser could only take for
+     * an object, as f's type was not known: it is a func node from here on,
+     * which holds what it returns as its type and its parameters in lhs, as
+     * the parser makes one: they are f's parameter nodes. C99 6.7.8p3: a
+     * function can't have an initializer, which the parser checks for others.
+     */
+    if (n->kind == NODE_VAR && n->type->kind == TY_FUNC) {
+        if (n->lhs != NULL)
+            error_at(n->tok, "'%.*s' is a function, which can't have an initializer", n->tok.len, n->tok.start);
+        n->kind = NODE_FUNC;
+        n->lhs = n->type->params;
+        n->type = n->type->base;
+    }
     switch (n->kind) {
     case NODE_VAR:
         n->static_storage = s->file_scope || n->storage.kind == TOK_STATIC || n->storage.kind == TOK_EXTERN;

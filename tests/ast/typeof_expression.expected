@@ -1,0 +1,31 @@
+unit
+  var const int c
+    number 1 : int
+  var int arr[4]
+  var const int a
+    number 2 : int
+  var int b
+  var int d[4]
+  var char e[3]
+  var long f
+  typedef int *P
+  var int *const g
+    number 0 : int
+  func int fn
+    param int x
+  func extern int fn
+    param int x
+  func void k
+    param const int x
+    block
+      var int i
+        number 0 : int
+      var int j
+        ident i -> var 16:9 : int
+      var void (*fp)(const int x)
+        ident k -> func 14:6 : void (const int x)
+      expr
+        assign = : int
+          ident j -> var 17:17 : int
+          cast long : long
+            ident i -> var 16:9 : int
