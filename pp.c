@@ -1930,6 +1930,7 @@ struct args {
     struct token **toks;
     int *ntoks;
     int n;
+    int left_out;   /* 1 if a variadic macro's '...' got no argument at all, as GNU C allows */
 };
 
 /*
@@ -1941,18 +1942,20 @@ struct args {
  * The last parameter of a variadic macro takes the rest of the call, commas
  * included. The rest may be empty, f(1, ) or f() if '...' is the only
  * parameter, but with f(a, ...) the call f(1) is an argument short: C99 wants
- * the comma.
+ * the comma. GNU C doesn't, and the '...' then takes an empty argument, which
+ * was left out: see expand for what ', ##' does with that.
  */
 static void collect_args(struct pp *pp, struct macro *m, struct token name, struct args *a)
 {
     struct token t;
-    int depth = 0;
+    int depth = 0, least;
 
     a->toks = grow(NULL, sizeof(*a->toks));
     a->ntoks = grow(NULL, sizeof(*a->ntoks));
     a->toks[0] = NULL;
     a->ntoks[0] = 0;
     a->n = 1;
+    a->left_out = 0;
     for (;;) {
         t = unexpanded_token(pp);
         if (t.kind == TOK_EOF)
@@ -1975,10 +1978,18 @@ static void collect_args(struct pp *pp, struct macro *m, struct token name, stru
     }
     if (m->nparams == 0 && a->n == 1 && a->ntoks[0] == 0)
         a->n = 0;
+    if (pp->options->gnu && m->is_variadic && a->n == m->nparams - 1) {
+        a->toks = grow(a->toks, (a->n + 1) * sizeof(*a->toks));
+        a->ntoks = grow(a->ntoks, (a->n + 1) * sizeof(*a->ntoks));
+        a->toks[a->n] = NULL;
+        a->ntoks[a->n] = 0;
+        a->n++;
+        a->left_out = 1;
+    }
+    least = m->nparams - (pp->options->gnu && m->is_variadic);    /* GNU C needs no argument for '...' */
     if (a->n != m->nparams)
         pp_error(pp, name, "macro '%.*s' takes %s%d argument%s, but %d %s given", name.len, name.start,
-            m->is_variadic ? "at least " : "", m->nparams, m->nparams == 1 ? "" : "s", a->n,
-            a->n == 1 ? "was" : "were");
+            m->is_variadic ? "at least " : "", least, least == 1 ? "" : "s", a->n, a->n == 1 ? "was" : "were");
 }
 
 /*
@@ -2072,6 +2083,16 @@ static struct token paste(struct pp *pp, struct token name, struct token left, s
 }
 
 /*
+ * In GNU C, is the '##' before m's body token i the one of ', ## args', where
+ * the right side is the parameter p, the last of a variadic macro, and the
+ * left side a ',' written in the body? See expand.
+ */
+static int is_gnu_comma(struct pp *pp, struct macro *m, int i, int p)
+{
+    return pp->options->gnu && m->is_variadic && p == m->nparams - 1 && i >= 2 && m->body[i - 2].kind == TOK_COMMA;
+}
+
+/*
  * Expand m, whose name is the token name, and whose arguments are a (NULL for
  * an object-like macro): its body is read next, with the operators carried
  * out and each parameter replaced by its argument. The argument is expanded
@@ -2081,7 +2102,11 @@ static struct token paste(struct pp *pp, struct token name, struct token left, s
  * A '##' joins the last token on its left to the first on its right. An empty
  * argument next to it leaves the other side as it is, and x a ## b must not
  * join x to b when a is empty: start is where the left side begins in toks,
- * so there is something to join only if toks has grown since. Only a '##' in
+ * so there is something to join only if toks has grown since. In GNU C, a
+ * '##' between a ',' of the body and a variadic macro's last parameter joins
+ * nothing: if the '...' got no argument at all, the comma goes, and otherwise
+ * the argument follows it, so f(fmt, ...) g(fmt, ## __VA_ARGS__) takes f(1) as
+ * well as f(1, 2). Only a '##' in
  * the body is an operator: one that comes from an argument, or that # ## #
  * makes, is an ordinary token.
  *
@@ -2131,6 +2156,12 @@ static void expand(struct pp *pp, struct macro *m, struct token name, struct arg
                 expand_argument(pp, a->toks[p], a->ntoks[p], &expanded[p], &nexpanded[p]);
             part = expanded[p];
             npart = nexpanded[p];
+        }
+        if (pasting && is_gnu_comma(pp, m, i, p)) {
+            if (a->left_out)
+                ntoks--;    /* the comma */
+            pasting = 0;
+            space = m->body[i].space;
         }
         for (j = 0; j < npart; j++) {
             if (j == 0 && pasting && ntoks > start) {

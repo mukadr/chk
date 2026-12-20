@@ -720,6 +720,9 @@ Steps, in order:
    `__SIZEOF_INT128__` waits for `__int128`, as it says there is one; OpenBSD's Clang, like
    any Clang, has no `__FLOAT_WORD_ORDER__`. Of the 351 macros GCC 16 predefines and chk didn't,
    the kernel uses about 30; `__ATOMIC_*` will come with the `__atomic` built-ins.
+   A GNU C call may leave out what `...` takes, comma and all (209), as C23 lets it, and `, ##
+   __VA_ARGS__` then drops the comma; given arguments, even an empty one, keep it, and `##` joins
+   nothing. GCC does this in every mode; chk only in GNU C, as in C99 `,` and `2` make no token.
 10. **The semantic phase under GNU C** (milestone 2): the relaxed rules, the builtins' types,
     struct layout and attributes, the GNU expressions' types.
 
