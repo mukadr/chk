@@ -328,6 +328,35 @@ static int print_quals(int quals)
     return quals != 0;
 }
 
+/*
+ * Print the attribute nodes attrs as GNU C writes them, __attribute__((a,
+ * b(1))), if there are any; return 1 if it printed something.
+ */
+static int print_attributes(const struct node *attrs)
+{
+    const struct node *a, *arg;
+
+    if (attrs == NULL)
+        return 0;
+    printf("__attribute__((");
+    for (a = attrs; a != NULL; a = a->next) {
+        if (a != attrs)
+            printf(", ");
+        printf("%.*s", a->tok.len, a->tok.start);
+        if (a->lhs == NULL)
+            continue;
+        printf("(");
+        for (arg = a->lhs; arg != NULL; arg = arg->next) {
+            if (arg != a->lhs)
+                printf(", ");
+            print_no_comma(arg);
+        }
+        printf(")");
+    }
+    printf("))");
+    return 1;
+}
+
 /* Is t built from another type: a pointer, an array or a function? */
 static int is_derived(const struct type *t)
 {
@@ -372,7 +401,10 @@ static int print_prefix(const struct type *t)
     if (needs_parens(t))
         printf("(");
     printf("*");
-    return print_quals(t->quals);
+    word = print_quals(t->quals);
+    if (t->attrs != NULL && word)
+        printf(" ");
+    return print_attributes(t->attrs) || word;
 }
 
 static void print_suffix(const struct type *t)

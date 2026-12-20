@@ -764,24 +764,36 @@ static struct type *parse_type_specifiers(struct parser *p, struct node **def, s
 
 /*
  * pointer:
- *     '*' type-qualifier* pointer?
+ *     '*' (type-qualifier | attributes)* pointer?
  *
  * Each '*' makes a pointer to the type so far, so in int **pp the type is a
  * pointer to a pointer to int. The stars belong to the declarator, not to the
  * type specifiers: they apply to one name only.
  *
  * The qualifiers after a '*' qualify that pointer: char *const p is a const
- * pointer to char, while in const char *p the char is const.
+ * pointer to char, while in const char *p the char is const. GNU C's
+ * attributes may come among them, as in void * __must_check f(void): they go
+ * with that pointer, in order, and what each means is the semantic phase's.
  */
 static struct type *parse_pointer(struct parser *p, struct type *type)
 {
+    struct node *attrs, **tail;
     int quals;
 
     while (accept(p, TOK_STAR)) {
         quals = 0;
-        while (qualifier_flag(p->tok.kind) != 0)
-            quals = add_qualifier(p, quals);
-        type = qualified(pointer_to(type), quals);
+        attrs = NULL;
+        tail = &attrs;
+        while (qualifier_flag(p->tok.kind) != 0 || p->tok.kind == TOK_ATTRIBUTE) {
+            if (p->tok.kind != TOK_ATTRIBUTE) {
+                quals = add_qualifier(p, quals);
+                continue;
+            }
+            for (*tail = parse_attributes(p); *tail != NULL; tail = &(*tail)->next)
+                ;
+        }
+        type = qualified(pointer_to(type), quals);  /* a new type, whose own attributes these are */
+        type->attrs = attrs;
     }
     return type;
 }

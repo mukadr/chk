@@ -1,0 +1,10 @@
+unit
+  func void *__attribute__((warn_unused_result)) err_ptr
+    param long error
+  var char *const volatile __attribute__((aligned(8), unused)) p
+  var char **q
+  var int *__attribute__((noderef, address_space(1))) *r
+  var long *const __attribute__((unused, aligned(16))) s
+  var int n
+    unary sizeof : unsigned long
+      type char *__attribute__((may_alias))

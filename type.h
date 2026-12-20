@@ -61,6 +61,7 @@ struct type {
     struct node *decl;      /* TY_STRUCT, TY_UNION, TY_ENUM: the node of its tag: see "Tag design" */
     struct node *expr;      /* TY_TYPEOF: the expression whose type it is */
     int unqual;             /* TY_TYPEOF: 1 for __typeof_unqual__, which drops the qualifiers */
+    struct node *attrs;     /* TY_PTR: attribute nodes written after its '*', in GNU C, or NULL */
 };
 
 struct type *type_basic(enum type_kind kind);
