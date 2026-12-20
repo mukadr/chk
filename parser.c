@@ -1000,13 +1000,18 @@ static struct node *parse_static_assert(struct parser *p);
  * The body of a struct or union, between its braces:
  *     (extension (struct-declaration | static-assert-declaration))+
  * Returns the list of fields, and of the structs defined and the assertions
- * among them.
+ * among them. GNU C allows a body with none, struct S {}, whose size is 0:
+ * the kernel has them, where a configuration leaves out every member.
  */
 static struct node *parse_struct_body(struct parser *p)
 {
     struct node *first;
     struct node **tail;     /* where the next field goes */
 
+    if (p->tok.kind == TOK_RBRACE && p->pp.options->gnu)
+        return NULL;
+    if (p->tok.kind == TOK_RBRACE)
+        error(p, "a struct or union with no members is GNU C");
     tail = &first;
     do {
         skip_extension(p);
@@ -1120,6 +1125,7 @@ static struct type *parse_tag_specifier(struct parser *p, struct node **def)
             *def = n;
         return type;
     }
+    n->has_body = 1;
     n->lhs = kind == TY_ENUM ? parse_enum_body(p) : parse_struct_body(p);
     expect(p, TOK_RBRACE);
     if (def != NULL)

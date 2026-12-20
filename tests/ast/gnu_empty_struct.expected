@@ -1,0 +1,9 @@
+unit
+  struct S {}
+  var struct S@3:8 s
+  union U {}
+  var union U@5:7 u
+  struct T
+    struct {}
+    field struct (anonymous)@7:12 none
+    field int x

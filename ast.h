@@ -169,6 +169,7 @@ struct node {
     int file_scope;     /* var, func: 1 once the semantic phase has seen it declared at file scope */
     struct node *attrs; /* var, func, param, typedef, field, type: the attribute nodes written for it
                            (GNU C), in source order, or NULL */
+    int has_body;       /* struct, union, enum: 1 if it has a body, even one with no members (GNU C) */
 };
 
 struct node *new_node(enum node_kind kind);

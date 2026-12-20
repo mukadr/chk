@@ -692,7 +692,7 @@ static void check_tag_node(struct sema *s, struct node *n)
     check_tag_kind(n->tok, n->kind, n->decl);
     if (n->kind == NODE_ENUM && n->lhs == NULL && !is_complete_tag(s, tag_of(n)))
         error_at(n->tok, "'enum %.*s' is used before its enumerators", n->tok.len, n->tok.start);
-    if (n->lhs == NULL || n->tok.len == 0)  /* struct S;, or an untagged body: no other can be its tag's */
+    if (!n->has_body || n->tok.len == 0)    /* struct S;, or an untagged body: no other can be its tag's */
         return;
     tag = tag_of(n);
     for (i = 0; i < s->nbodies; i++) {
@@ -3519,7 +3519,7 @@ static void check_declaration(struct sema *s, struct node *n)
         for (item = n->lhs; item != NULL; item = item->next)
             check_declaration(s, item);
         check_flexible(s, n);
-        if (n->lhs != NULL)     /* complete from its '}' on */
+        if (n->has_body)        /* complete from its '}' on */
             s->complete = add_node(s->complete, &s->ncomplete, tag_of(n));
         break;
     case NODE_FIELD:

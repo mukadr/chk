@@ -705,12 +705,15 @@ Steps, in order:
    `__inline__` and the like, `__restrict__` and `__complex__`, are keywords in GNU C only: the
    parser asks `gnu_keyword` about each name as it takes it. In C they stay names, as only
    `__restrict` and `__extension__` are needed by the system headers. The token keeps its text.
+   A struct or union with no members (213), `struct S {}`, is GNU C's, and its size is 0: the
+   kernel's come from a configuration that leaves out every member. `has_body` tells it from
+   `struct S;`, which has no body; an enum has none that is empty, in GNU C either.
 5. **Attributes**, in every position. `__attribute__` (212a) is a keyword of GNU C; each attribute
    in it becomes an `attribute` node, its name as written and its arguments read as expressions
    (so `format(printf, 1, 2)` and `mode(DI)` hold names nothing declares; what each means is the
    semantic phase's, in milestone 2). A declaration keeps its attributes in `attrs`: those among
    the specifiers, in any position, go to each name declared, and to a type name's node; a
-   declarator's own (212b) join them. Then come those of a tag and of a body, of a member and an
+   declarator's own (214) join them. Then come those of a tag and of a body, of a member and an
    enumerator, after a `*` and in a type name's declarator, and on a statement or a label.
 6. **`asm`**, in every form.
 7. **GNU expressions and statements:** `typeof` and `__auto_type`, statement expressions, `?:`
