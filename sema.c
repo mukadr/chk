@@ -823,6 +823,34 @@ static int is_unsigned(enum type_kind kind)
 }
 
 /*
+ * The type of the operand n, converted, as the integer promotions see it (C99
+ * 6.3.1.1p2): a bit-field narrower than int promotes to int, as an int holds
+ * all its values, and one as wide as an int to int or unsigned int, by its
+ * type's sign. Its own type would make s.u3 < -1, with unsigned u3 : 3, an
+ * unsigned comparison. A bit-field wider than int, of a type GCC allows, keeps
+ * its type, as Clang has it; GCC gives it a type of its own, unsigned long:40.
+ * So does one whose width's value comes later.
+ */
+static struct type *operand_type(const struct sema *s, const struct node *n)
+{
+    struct type *t = converted(n->etype);
+    const struct node *width;
+    unsigned long w, int_bits = 8 * (unsigned long)basic_size(s->target, TY_INT);
+
+    if ((n->kind != NODE_DOT && n->kind != NODE_ARROW) || n->decl == NULL || n->decl->lhs == NULL)
+        return t;
+    width = n->decl->lhs;
+    if (!width->value_known || !is_integer(t))
+        return t;
+    w = width->value.part[0];   /* no more than 64 */
+    if (w < int_bits || (w == int_bits && !is_unsigned(promoted(t)->kind)))
+        return type_basic(TY_INT);
+    if (w == int_bits)
+        return type_basic(TY_UINT);
+    return t;
+}
+
+/*
  * The usual arithmetic conversions (C99 6.3.1.8): the type that the arithmetic
  * types a and b, already converted, are both converted to by an operator such
  * as + or *, and that it gives. If either is floating, it is the wider of
@@ -1008,8 +1036,8 @@ static struct type *conditional_type(struct sema *s, struct node *n)
         error_at(n->tok, "the first operand of '?:' must be a scalar: a number or a pointer");
     if (a == NULL || b == NULL)
         return NULL;
-    a = converted(a);
-    b = converted(b);
+    a = operand_type(s, n->rhs);
+    b = operand_type(s, n->els);
     if (is_arithmetic(a) && is_arithmetic(b))
         return arithmetic_type(s, a, b);
     if ((a->kind == TY_STRUCT || a->kind == TY_UNION) && compatible(a, b))
@@ -1049,8 +1077,8 @@ static struct type *binary_type(struct sema *s, struct node *n)
 
     if (n->lhs->etype == NULL || n->rhs->etype == NULL)     /* an operand of a kind not typed yet */
         return NULL;
-    a = converted(n->lhs->etype);
-    b = converted(n->rhs->etype);
+    a = operand_type(s, n->lhs);
+    b = n->tok.kind == TOK_COMMA ? converted(n->rhs->etype) : operand_type(s, n->rhs);  /* a comma promotes not */
     switch (n->tok.kind) {
     case TOK_PLUS:
     case TOK_MINUS:
@@ -1337,8 +1365,8 @@ static struct node *lookup_member(const struct sema *s, struct type *t, struct t
  * The type of the member access n, s.x or p->x (C99 6.5.2.3), and its link to
  * the field it names: the member's type, with the struct's qualifiers added,
  * as an lvalue. The left operand of . is a struct or union, and that of -> a
- * pointer to one, complete there. A bit-field narrower than int has its
- * declared type until bit-fields are given their widths.
+ * pointer to one, complete there. A bit-field has its declared type, here
+ * and in the dump: what it promotes to, by its width, is operand_type's.
  */
 static struct type *member_type(struct sema *s, struct node *n)
 {
@@ -1761,7 +1789,7 @@ static void check_lvalue(const struct sema *s, const struct node *n)
  * array or a function keeps, and the parser has checked that it is one & may
  * take. increment_type gives ++ and --, sizeof_type gives sizeof.
  */
-static struct type *unary_type(struct node *n)
+static struct type *unary_type(const struct sema *s, struct node *n)
 {
     struct type *t;
 
@@ -1769,7 +1797,7 @@ static struct type *unary_type(struct node *n)
         return NULL;
     if (n->tok.kind == TOK_AMP)
         return pointer_to(n->lhs->etype);
-    t = converted(n->lhs->etype);
+    t = operand_type(s, n->lhs);
     switch (n->tok.kind) {
     case TOK_PLUS:
     case TOK_MINUS:
@@ -2477,7 +2505,7 @@ static void check_expression(struct sema *s, struct node *n)
         else if (n->tok.kind == TOK_SIZEOF)
             n->etype = sizeof_type(s, n);
         else
-            n->etype = unary_type(n);
+            n->etype = unary_type(s, n);
         break;
     case NODE_POSTFIX:
         check_expression(s, n->lhs);
@@ -3612,7 +3640,7 @@ static void check_statement(struct sema *s, struct node *n)
         s->default_label = NULL;
         s->switch_type = NULL;
         if (n->lhs->etype != NULL && is_integer(converted(n->lhs->etype)))
-            s->switch_type = promoted(converted(n->lhs->etype));
+            s->switch_type = promoted(operand_type(s, n->lhs));
         s->cases = NULL;
         s->ncases = 0;
         s->switches++;

@@ -1334,7 +1334,13 @@ it for this; and not on `main` (C99 6.7.4p1, p4). A `for` header declares only o
 6.8.5p3), with no storage class but `auto` or `register`: no typedef, function, enumerator or tag,
 and a tag only mentioned counts, `struct S *p` where no `S` is in scope. That one has a node in no
 list, so the parser, which knows what it declared in the header's scope, gives the decl node the
-first such thing as `def`, and the semantic phase reports it.
+first such thing as `def`, and the semantic phase reports it. A bit-field promotes by its width
+(188, C99 6.3.1.1p2): narrower than `int`, to `int`; as wide, to `int` or `unsigned int` by its
+type's sign; wider, of a type GCC allows, it keeps its type, as Clang has it, where GCC gives it a
+type of its own, `unsigned long:40`. So `s.u3 < -1`, with `unsigned u3 : 3`, compares signed. The
+promotions see it so in the usual arithmetic conversions, unary `+`, `-` and `~`, a shift's left
+operand, `?:` and a switch; the field keeps its declared type, and a comma and an assignment don't
+promote.
 `check()` runs after `parse()`, so `--dump-ast` and plain `chk` report its errors alike.
 
 A pass over the tree after parsing, with a symbol table (the parser's name table, grown up), a tag
@@ -1345,8 +1351,6 @@ today.
 
 **Declarations**
 
-- the type of a bit-field member narrower than `int`, which promotes to `int` (C99 6.3.1.1): its
-  width is known since 172e
 - the rest of `inline` (C99 6.7.4): an inline definition of external linkage defines no
   modifiable object of static storage duration and refers to no name of internal linkage (p3);
   and a function declared inline with external linkage is defined in the file (p6), which GCC

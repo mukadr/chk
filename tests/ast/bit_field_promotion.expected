@@ -1,0 +1,89 @@
+unit
+  enum E
+    enumerator A = 0
+    enumerator B = 1
+  struct S
+    field unsigned int u3
+      number 3 : int
+    field unsigned int u32
+      number 32 : int
+    field int i5
+      number 5 : int
+    field _Bool b
+      number 1 : int
+    field enum E@3:6 e
+      number 2 : int
+    field unsigned long l32
+      number 32 : int
+    field long sl32
+      number 32 : int
+    field unsigned long l40
+      number 40 : int
+  var struct S@4:8 s
+  var struct S@4:8 *p
+  func void f
+    param void
+    block
+      expr
+        unary + : int
+          dot u3 -> field 5:14 : unsigned int
+            ident s -> var 13:3 : struct S@4:8
+      expr
+        binary < : int
+          dot u3 -> field 5:14 : unsigned int
+            ident s -> var 13:3 : struct S@4:8
+          unary - : int
+            number 1 : int
+      expr
+        binary + : unsigned int
+          dot u3 -> field 5:14 : unsigned int
+            ident s -> var 13:3 : struct S@4:8
+          number 0u : unsigned int
+      expr
+        unary - : unsigned int
+          dot u32 -> field 6:14 : unsigned int
+            ident s -> var 13:3 : struct S@4:8
+      expr
+        unary ~ : int
+          dot i5 -> field 7:9 : int
+            ident s -> var 13:3 : struct S@4:8
+      expr
+        binary + : int
+          dot b -> field 8:11 : _Bool
+            ident s -> var 13:3 : struct S@4:8
+          dot e -> field 9:12 : enum E@3:6
+            ident s -> var 13:3 : struct S@4:8
+      expr
+        unary + : unsigned int
+          dot l32 -> field 10:19 : unsigned long
+            ident s -> var 13:3 : struct S@4:8
+      expr
+        unary + : int
+          dot sl32 -> field 11:10 : long
+            ident s -> var 13:3 : struct S@4:8
+      expr
+        unary + : unsigned long
+          dot l40 -> field 12:19 : unsigned long
+            ident s -> var 13:3 : struct S@4:8
+      expr
+        binary << : int
+          arrow u3 -> field 5:14 : unsigned int
+            ident p -> var 13:7 : struct S@4:8 *
+          number 1 : int
+      expr
+        cond : int
+          number 1 : int
+          dot u3 -> field 5:14 : unsigned int
+            ident s -> var 13:3 : struct S@4:8
+          dot u3 -> field 5:14 : unsigned int
+            ident s -> var 13:3 : struct S@4:8
+      expr
+        binary , : unsigned int
+          number 0 : int
+          dot u3 -> field 5:14 : unsigned int
+            ident s -> var 13:3 : struct S@4:8
+      expr
+        assign = : unsigned int
+          dot u3 -> field 5:14 : unsigned int
+            ident s -> var 13:3 : struct S@4:8
+          number 7 : int
