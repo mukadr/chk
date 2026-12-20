@@ -14,6 +14,6 @@ int main(void)
 {
     char c;
 
-    c = *(char *const *) 0;
+    c = **(char *const *) 0;
     return sizeof (int *const) + (int) (const char *) 0 + c;
 }

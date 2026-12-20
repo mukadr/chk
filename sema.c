@@ -957,6 +957,55 @@ static enum token_kind assigned_operator(enum token_kind op)
     }
 }
 
+/* The name of a qualifier in quals, the first of const, volatile and restrict there. */
+static const char *qualifier_name(int quals)
+{
+    if (quals & Q_CONST)
+        return "const";
+    return quals & Q_VOLATILE ? "volatile" : "restrict";
+}
+
+/*
+ * Can the expression from be converted to the type to, unqualified, as if by
+ * assignment (C99 6.5.16.1)? what is the conversion's part in the program,
+ * such as "the assignment", for the error, which is at where. Two numbers
+ * convert, and two compatible structs or unions; a pointer takes a null
+ * pointer constant, or a pointer to a compatible type, or one with void *,
+ * if what it points to has every qualifier of what from points to; and a
+ * _Bool takes a pointer. See ROADMAP.md, "Assignment conversion design".
+ */
+static void check_assignable(struct sema *s, struct token where, const char *what, struct type *to,
+    struct node *from)
+{
+    struct type *t;
+    int dropped;
+
+    if (to == NULL || from->etype == NULL)
+        return;
+    t = converted(from->etype);
+    if (t->kind == TY_VOID)
+        error_at(where, "%s uses the value of a void expression, which has none", what);
+    if (is_arithmetic(to) && is_arithmetic(t))
+        return;
+    if ((to->kind == TY_STRUCT || to->kind == TY_UNION) && compatible(to, t))
+        return;
+    if (to->kind == TY_BOOL && t->kind == TY_PTR)
+        return;
+    if (to->kind == TY_PTR && is_null_pointer_constant(s, from))
+        return;
+    if (to->kind == TY_PTR && is_integer(t))
+        error_at(where, "%s makes a pointer from an integer that is no null pointer constant", what);
+    if (is_integer(to) && t->kind == TY_PTR)
+        error_at(where, "%s makes an integer from a pointer", what);
+    if (to->kind != TY_PTR || t->kind != TY_PTR)
+        error_at(where, "%s mixes types that don't convert to each other", what);
+    if (!same_target(to, t) && !is_void_pointer_pair(to, t))
+        error_at(where, "%s mixes pointers to different types", what);
+    dropped = t->base->quals & ~to->base->quals;
+    if (dropped != 0)
+        error_at(where, "%s drops the '%s' of what the pointer points to", what, qualifier_name(dropped));
+}
+
 /*
  * The type of the assignment n (C99 6.5.16): its left operand's, without its
  * qualifiers, as the value it stores. A compound assignment such as %= takes
@@ -974,6 +1023,8 @@ static struct type *assignment_type(struct sema *s, struct node *n)
         return NULL;
     op = *n;
     op.tok.kind = assigned_operator(n->tok.kind);
+    if (n->tok.kind == TOK_ASSIGN)
+        check_assignable(s, n->tok, "the assignment", unqualified(n->lhs->etype), n->rhs);
     if (op.tok.kind != TOK_EOF && n->rhs->etype != NULL) {
         if ((op.tok.kind == TOK_PLUS || op.tok.kind == TOK_MINUS) && converted(n->rhs->etype)->kind == TY_PTR)
             error_at(n->tok, "'%.*s' needs numbers, or a pointer and an integer", n->tok.len, n->tok.start);

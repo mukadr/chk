@@ -17,9 +17,10 @@ unit
       expr
         assign = : char
           ident c -> var 15:10 : char
-          unary * : char *const
-            cast char *const * : char *const *
-              number 0 : int
+          unary * : char
+            unary * : char *const
+              cast char *const * : char *const *
+                number 0 : int
       return
         binary + : unsigned long
           binary + : unsigned long

@@ -1188,7 +1188,12 @@ as 0, so no valid program is rejected. `?:` (172g) has the converted operands' c
 numbers', a struct's, `void`; with a pointer, a null pointer constant takes the pointer's type, two
 compatible pointers make one to their composite type, `int (*)[3]` from `int (*)[]` and it, and a
 `void *` with an object pointer makes a `void *`, each pointing to a type with both sides'
-qualifiers. In a constant expression, its value is the operand it takes, converted to its type.
+qualifiers. In a constant expression, its value is the operand it takes, converted to its type. The
+right operand of `=` (174a) is converted as if by assignment, as C99 6.5.16.1 allows: two numbers,
+two compatible structs, a null pointer constant to a pointer, two pointers to compatible types or
+one with a `void *` where what the left one points to has every qualifier of what the right one
+does, and a pointer to a `_Bool`. An error names the conversion's part, `the assignment`, and the
+mismatch, as chk only spells basic types in a message.
 `check()` runs after `parse()`, so `--dump-ast` and plain `chk` report its errors alike.
 
 A pass over the tree after parsing, with a symbol table (the parser's name table, grown up), a tag
@@ -1253,7 +1258,7 @@ Nothing is evaluated today; every one of these is kept as written.
   conversion design")
 - a `return` value against the function's type (174d), and a condition (`if`, `while`, `for`) of
   scalar type (174e)
-- assignments and initializers between types that don't convert (174a, 174b)
+- initializers between types that don't convert (174b)
 
 ### Safe C checks (later)
 
