@@ -49,3 +49,15 @@ ldbl_max_10_exp: 4932
 ldbl_max: 1.18973149535723176502e+4932L
 ldbl_epsilon: 1.08420217248550443401e-19L
 ldbl_min: 3.36210314311209350626e-4932L
+sizeof_short: 2
+sizeof_int: 4
+sizeof_long: 8
+sizeof_long_long: 8
+sizeof_float: 4
+sizeof_double: 8
+sizeof_long_double: 16
+sizeof_pointer: 8
+sizeof_size_t: 8
+sizeof_ptrdiff_t: 8
+sizeof_wchar_t: 4
+byte_order: 1234 1234 4321 3412

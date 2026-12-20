@@ -782,6 +782,37 @@ static void predefine_float(struct pp *pp, const char *name, const struct float_
 }
 
 /*
+ * Predefine GCC's macros for the target's sizes, in bytes, and its byte order.
+ * Every target chk knows is little-endian. __SIZEOF_INT128__ waits for chk to
+ * have __int128, as it says there is one (ROADMAP.md, "Linux kernel design").
+ */
+static void predefine_sizes(struct pp *pp, const struct target *target)
+{
+    static const struct {
+        const char *name;
+        enum type_kind kind;
+    } sizes[] = {
+        { "__SIZEOF_SHORT__", TY_SHORT }, { "__SIZEOF_INT__", TY_INT }, { "__SIZEOF_LONG__", TY_LONG },
+        { "__SIZEOF_LONG_LONG__", TY_LLONG }, { "__SIZEOF_FLOAT__", TY_FLOAT }, { "__SIZEOF_DOUBLE__", TY_DOUBLE },
+        { "__SIZEOF_LONG_DOUBLE__", TY_LDOUBLE }
+    };
+    size_t i;
+
+    for (i = 0; i < ARRAY_SIZE(sizes); i++)
+        predefinef(pp, strlen(sizes[i].name) + 4, "%s %d", sizes[i].name, basic_size(target, sizes[i].kind));
+    predefinef(pp, 24, "__SIZEOF_POINTER__ %d", target->pointers.size);
+    predefinef(pp, 24, "__SIZEOF_SIZE_T__ %d", basic_size(target, target->size_type));
+    predefinef(pp, 24, "__SIZEOF_PTRDIFF_T__ %d", basic_size(target, target->ptrdiff_type));
+    predefinef(pp, 24, "__SIZEOF_WCHAR_T__ %d", basic_size(target, target->wchar_type));
+    predefine(pp, "__ORDER_LITTLE_ENDIAN__ 1234", 0);
+    predefine(pp, "__ORDER_BIG_ENDIAN__ 4321", 0);
+    predefine(pp, "__ORDER_PDP_ENDIAN__ 3412", 0);
+    predefine(pp, "__BYTE_ORDER__ __ORDER_LITTLE_ENDIAN__", 0);
+    if (!target->clang_limits)
+        predefine(pp, "__FLOAT_WORD_ORDER__ __ORDER_LITTLE_ENDIAN__", 0);   /* Clang has none */
+}
+
+/*
  * Predefine the macros, GCC's, that its <float.h> is made of: it defines
  * DBL_MAX as __DBL_MAX__, and so on for each of float, double and long double
  * (C99 5.2.4.2.2). DECIMAL_DIG is for the widest type, long double.
@@ -822,6 +853,7 @@ static void predefine_target(struct pp *pp, const struct target *target)
     if (!target->char_signed)
         predefine(pp, "__CHAR_UNSIGNED__ 1", 0);
     predefine_limits(pp, target);
+    predefine_sizes(pp, target);
     predefine_floats(pp, target);
 }
 

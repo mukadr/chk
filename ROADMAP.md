@@ -715,6 +715,11 @@ Steps, in order:
    built-in then doesn't use one chk would reject. The table grows as the builtins step does. A
    named `...` (207), `#define f(fmt, args...)`, is the GNU spelling of C99's: the name takes the
    rest of the call, and `__VA_ARGS__` is nothing in such a body, which GCC only warns about.
+   GCC's `__SIZEOF_*__` and byte order macros (208) are predefined in C as in GNU C, as the limits
+   are: the kernel checks `__CHAR_BIT__ * __SIZEOF_LONG__` against its word size with `#error`.
+   `__SIZEOF_INT128__` waits for `__int128`, as it says there is one; OpenBSD's Clang, like
+   any Clang, has no `__FLOAT_WORD_ORDER__`. Of the 351 macros GCC 16 predefines and chk didn't,
+   the kernel uses about 30; `__ATOMIC_*` will come with the `__atomic` built-ins.
 10. **The semantic phase under GNU C** (milestone 2): the relaxed rules, the builtins' types,
     struct layout and attributes, the GNU expressions' types.
 

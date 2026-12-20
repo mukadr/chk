@@ -116,3 +116,18 @@ ldbl_max_10_exp: __LDBL_MAX_10_EXP__
 ldbl_max: __LDBL_MAX__
 ldbl_epsilon: __LDBL_EPSILON__
 ldbl_min: __LDBL_MIN__
+sizeof_short: __SIZEOF_SHORT__
+sizeof_int: __SIZEOF_INT__
+sizeof_long: __SIZEOF_LONG__
+sizeof_long_long: __SIZEOF_LONG_LONG__
+sizeof_float: __SIZEOF_FLOAT__
+sizeof_double: __SIZEOF_DOUBLE__
+sizeof_long_double: __SIZEOF_LONG_DOUBLE__
+sizeof_pointer: __SIZEOF_POINTER__
+sizeof_size_t: __SIZEOF_SIZE_T__
+sizeof_ptrdiff_t: __SIZEOF_PTRDIFF_T__
+sizeof_wchar_t: __SIZEOF_WCHAR_T__
+byte_order: __BYTE_ORDER__ __ORDER_LITTLE_ENDIAN__ __ORDER_BIG_ENDIAN__ __ORDER_PDP_ENDIAN__
+#ifdef __FLOAT_WORD_ORDER__
+have_FLOAT_WORD_ORDER: __FLOAT_WORD_ORDER__
+#endif
