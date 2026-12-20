@@ -47,6 +47,9 @@ have_linux: __linux
 #ifdef __gnu_linux__
 have_gnu_linux: __gnu_linux__
 #endif
+#ifdef __OpenBSD__
+have_OpenBSD: __OpenBSD__
+#endif
 #ifdef __unix__
 have_unix: __unix__
 #endif

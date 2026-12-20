@@ -15,6 +15,13 @@ static const char *const x86_64_linux_macros[] = {
     NULL
 };
 
+/* as Clang, OpenBSD's compiler, has them there: unix and ELF, but nothing of Linux */
+static const char *const x86_64_openbsd_macros[] = {
+    "__x86_64__ 1", "__x86_64 1", "__amd64__ 1", "__amd64 1", "__LP64__ 1", "_LP64 1",
+    "__OpenBSD__ 1", "__unix__ 1", "__unix 1", "__ELF__ 1",
+    NULL
+};
+
 static const char *const i386_linux_macros[] = {
     "__i386__ 1", "__i386 1", "__ILP32__ 1", "_ILP32 1",
     "__linux__ 1", "__linux 1", "__gnu_linux__ 1", "__unix__ 1", "__unix 1", "__ELF__ 1",
@@ -71,6 +78,14 @@ static const struct target targets[] = {
         1, TY_ULONG, TY_LONG, TY_INT,
         &ieee_single, &ieee_double, &x87_extended, 0,
         x86_64_linux_macros
+    },
+    {
+        /* laid out as x86_64-linux: OpenBSD's amd64 has the same ABI, and differs in its macros */
+        "x86_64-openbsd",
+        { 2, 2 }, { 4, 4 }, { 8, 8 }, { 8, 8 }, { 8, 8 }, { 4, 4 }, { 8, 8 }, { 16, 16 }, { 24, 8 },
+        1, TY_ULONG, TY_LONG, TY_INT,
+        &ieee_single, &ieee_double, &x87_extended, 0,
+        x86_64_openbsd_macros
     },
     {
         /*
@@ -160,6 +175,8 @@ const struct target *default_target(void)
 {
 #if defined(__x86_64__) && defined(__linux__)
     return find_target("x86_64-linux");
+#elif defined(__x86_64__) && defined(__OpenBSD__)
+    return find_target("x86_64-openbsd");
 #elif defined(__i386__) && defined(__linux__)
     return find_target("i386-linux");
 #elif defined(__aarch64__) && defined(__linux__)

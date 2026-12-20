@@ -660,6 +660,10 @@ target as an option instead of taking the machine it runs on.
 
   `_Bool` and `char` are 1, `short` 2, `int` and `float` 4 everywhere. Another target is a new
   entry, for example an LLP64 one, where `long` is 4 and a pointer 8.
+- **`x86_64-openbsd`** (step 181) lays out its types as `x86_64-linux` does, as OpenBSD's amd64
+  has the same ABI, and predefines what Clang, OpenBSD's compiler, does there: `__OpenBSD__`,
+  `__unix__`, `__unix` and `__ELF__`, with the x86_64 ones, and none of Linux's. Clang also defines
+  `__FLOAT128__`, which chk leaves out: it promises a `__float128` that chk doesn't parse.
 - **`--target=NAME` picks one.** Without it, chk takes the entry for the machine it was built on,
   chosen by `#ifdef` in `target.c`; on a machine with no entry, chk asks for `--target`. The
   system headers are the build machine's, so `make selfcheck` keeps the default.
