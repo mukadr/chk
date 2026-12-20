@@ -891,7 +891,7 @@ struct token next_token(struct scanner *s)
             t.kind = match(s, '#') ? TOK_HASHHASH : TOK_HASH;
             break;
         default:
-            scan_error(s, t.line, t.col, "unexpected character '%c'", c);
+            t.kind = TOK_OTHER;     /* a preprocessing token, as in a macro for the assembler */
         }
     }
 
@@ -1135,6 +1135,8 @@ const char *token_name(enum token_kind kind)
         return "'##'";
     case TOK_HEADER_NAME:
         return "header name";
+    case TOK_OTHER:
+        return "character";
     case TOK_PIPE_ASSIGN:
         return "'|='";
     case TOK_SHL_ASSIGN:

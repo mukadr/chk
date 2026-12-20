@@ -102,7 +102,8 @@ enum token_kind {
     TOK_OROR,
     TOK_HASH,       /* # and ##, which only the preprocessor reads */
     TOK_HASHHASH,
-    TOK_HEADER_NAME /* <stdio.h>, only after #include: see next_header_name */
+    TOK_HEADER_NAME,    /* <stdio.h>, only after #include: see next_header_name */
+    TOK_OTHER           /* a character that is no other token, such as @ (C99 6.4): the parser rejects it */
 };
 
 struct token {

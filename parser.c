@@ -54,10 +54,13 @@ struct parser {
     struct symbol *buckets[SYMBOL_BUCKETS];     /* the same symbols, by the hash of their names */
 };
 
+static void error_at(struct parser *p, struct token t, const char *fmt, ...);
+
 /*
  * The preprocessor's next token, as the parser takes it: a pp-number becomes
- * the constant it is, or is reported (C99 5.1.1.2, phase 7). In GNU C, a name
- * may be one of GCC's other spellings of a keyword, such as __inline__.
+ * the constant it is, or is reported (C99 5.1.1.2, phase 7), and so is a
+ * character that is no token of C, such as @. In GNU C, a name may be one of
+ * GCC's other spellings of a keyword, such as __inline__.
  */
 static struct token next_from_pp(struct parser *p)
 {
@@ -65,6 +68,8 @@ static struct token next_from_pp(struct parser *p)
 
     if (t.kind == TOK_PPNUMBER)
         t.kind = number_kind(&t);
+    if (t.kind == TOK_OTHER)
+        error_at(p, t, "unexpected character '%.*s'", t.len, t.start);
     if (t.kind == TOK_IDENT && p->pp.options->gnu)
         t.kind = gnu_keyword(&t);
     return t;
@@ -110,6 +115,16 @@ static void error(struct parser *p, const char *fmt, ...)
 
     va_start(ap, fmt);
     verror_at(p, p->tok, fmt, ap);
+    va_end(ap);
+}
+
+/* Report an error at the token t and stop. */
+static void error_at(struct parser *p, struct token t, const char *fmt, ...)
+{
+    va_list ap;
+
+    va_start(ap, fmt);
+    verror_at(p, t, fmt, ap);
     va_end(ap);
 }
 
