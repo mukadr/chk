@@ -960,6 +960,12 @@ Steps, in order:
     `void *` if it has none, which the kernel's `__set_flex_counter` tells apart with `_Generic`.
     The value isn't worked out, so the call is no constant, where GCC folds the `void *` to a
     null pointer.
+    An operand of a constant that isn't evaluated may be anything (272), the arm `?:` doesn't
+    take or the right one of `0 && x`, as GCC folds it away: the kernel's `_IOC_TYPECHECK`
+    names a variable in one, in a case value. Not in an array size, which GCC makes variable
+    then. When the condition waits for a struct's layout, so does the result unless neither arm
+    is a constant: chk can't tell which is taken, so `sizeof (struct S) == 12 && g` is
+    accepted, where GCC, knowing the layout, may reject it.
 
 Each is several steps; the survey's first errors pick the order within them. Some steps fix what the
 survey shows chk did wrong all along: pp-numbers (202), which the scanner read as constants, so

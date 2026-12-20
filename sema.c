@@ -60,6 +60,7 @@ struct sema {
     size_t ncases;
     int unevaluated;    /* above 0 in an operand of a constant that is not evaluated, as in 0 && x */
     int quiet;          /* above 0 while a value is evaluated only to learn whether it is a constant */
+    int array_size;     /* above 0 while an array size is evaluated, for GNU C: see unevaluated_allowed */
     int failed;         /* 1 once a value C doesn't allow has been met quietly: see evaluate_quietly */
     int constant_init;  /* 1 while the initializer of an object of static storage duration is checked */
     struct node **labels;           /* the labels of the function so far, in a list that grow keeps */
@@ -2993,13 +2994,17 @@ static enum constness evaluate_truth(struct sema *s, const struct node *n, int *
  * Evaluate the operand n of a constant that is not evaluated, the right one
  * of 0 && x or the arm ?: doesn't take: it must still be built of constants
  * (C99 6.6p6), but its value is no matter, so a division by zero in it is
- * fine, and so is a comma (C99 6.6p3).
+ * fine, and so is a comma (C99 6.6p3). In GNU C it may be anything, as GCC
+ * folds it away, so 1 ? 4 : x is 4, as the kernel's _IOC_TYPECHECK has it in
+ * a case value; though not in an array size, which GCC makes variable then.
  */
 static enum constness evaluate_unevaluated(struct sema *s, const struct node *n)
 {
     struct u64 v;
     enum constness c;
 
+    if (s->gnu && s->array_size == 0)
+        return CONSTANT;
     s->unevaluated++;
     c = evaluate(s, n, &v);
     s->unevaluated--;
@@ -3119,6 +3124,8 @@ static enum constness evaluate(struct sema *s, const struct node *n, struct u64 
                 return evaluate_unevaluated(s, n->rhs) == NOT_CONSTANT ? NOT_CONSTANT : CONSTANT;
             }
             cb = evaluate_truth(s, n->rhs, &truth);
+            if (cb == NOT_CONSTANT && ca == CONSTANT_LATER && s->gnu && s->array_size == 0)
+                return CONSTANT_LATER;      /* GNU C: the left operand's value may leave x unevaluated */
             if (cb == NOT_CONSTANT || ca == CONSTANT_LATER || cb == CONSTANT_LATER)
                 return cb == NOT_CONSTANT ? NOT_CONSTANT : CONSTANT_LATER;
             *v = u64_from(truth);
@@ -3163,9 +3170,12 @@ static enum constness evaluate(struct sema *s, const struct node *n, struct u64 
                 *v = converted_value(s, a, n->etype);
             return cb;
         }
-        if (evaluate(s, middle(n), &a) == NOT_CONSTANT || evaluate(s, n->els, &b) == NOT_CONSTANT)
-            return NOT_CONSTANT;
-        return CONSTANT_LATER;
+        ca = evaluate(s, middle(n), &a);
+        cb = evaluate(s, n->els, &b);
+        /* GNU C: the arm not taken may be anything, and which is taken waits for the layout */
+        if (s->gnu && s->array_size == 0)
+            return ca == NOT_CONSTANT && cb == NOT_CONSTANT ? NOT_CONSTANT : CONSTANT_LATER;
+        return ca == NOT_CONSTANT || cb == NOT_CONSTANT ? NOT_CONSTANT : CONSTANT_LATER;
     case NODE_CALL:     /* GNU C: one of the built-ins GCC folds */
         if (is_builtin_call(n, "__builtin_constant_p") && n->rhs != NULL) {
             *v = u64_from(n->rhs->kind == NODE_STRING || init_constant(s, n->rhs) == ARITHMETIC_CONSTANT);
@@ -3531,7 +3541,9 @@ static void check_array_size(struct sema *s, struct node *size)
         return;
     if (!is_integer(converted(size->etype)))
         error_at(size->tok, "an array size must be an integer");
+    s->array_size++;
     c = evaluate_quietly(s, size, &v);
+    s->array_size--;
     if (c != CONSTANT)
         return;
     if (is_negative_value(s, v, converted(size->etype)) && s->gnu) {
@@ -3554,7 +3566,9 @@ static int is_variable_size(struct sema *s, const struct node *size)
 
     if (size == NULL || size->value_known)
         return 0;
+    s->array_size++;
     c = evaluate_quietly(s, size, &v);
+    s->array_size--;
     return c == NOT_CONSTANT;
 }
 

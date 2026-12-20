@@ -1,0 +1,118 @@
+unit
+  var extern unsigned int __invalid_size_argument_for_IOC
+  var int g
+  func int f
+    param void
+  struct S
+    field int a[3]
+  enum
+    enumerator TAKEN = 4
+      cond : int
+        number 1 : int
+        number 4 : int
+        ident g -> var 6:5 : int
+    enumerator OTHER = 5
+      cond : int
+        number 0 : int
+        call : int
+          ident f -> func 7:5 : int (void)
+        number 5 : int
+    enumerator AND = 0
+      binary && : int
+        number 0 : int
+        call : int
+          ident f -> func 7:5 : int (void)
+    enumerator OR = 1
+      binary || : int
+        number 1 : int
+        ident g -> var 6:5 : int
+  struct B
+    field int b
+      cond : int
+        number 1 : int
+        number 3 : int
+        ident g -> var 6:5 : int
+  static_assert
+    cond : int
+      number 1 : int
+      number 1 : int
+      ident g -> var 6:5 : int
+    string ""
+  static_assert
+    binary || : int
+      binary == : int
+        unary sizeof : unsigned long
+          type struct S@8:8
+        number 12 : int
+      ident g -> var 6:5 : int
+    string ""
+  func int ioctl
+    param unsigned int cmd
+    block
+      switch
+        ident cmd -> param 18:20 : unsigned int
+        block
+          case
+            binary | : unsigned long
+              binary | : unsigned int
+                binary | : unsigned int
+                  binary << : unsigned int
+                    number 2U : unsigned int
+                    number 30 : int
+                  binary << : int
+                    char 'H' : int
+                    number 8 : int
+                number 0x10 : int
+              binary << : unsigned long
+                cond : unsigned long
+                  binary && : int
+                    binary == : int
+                      unary sizeof : unsigned long
+                        type int
+                      unary sizeof : unsigned long
+                        type int [1]
+                    binary < : int
+                      unary sizeof : unsigned long
+                        type int
+                      binary << : int
+                        number 1 : int
+                        number 14 : int
+                  unary sizeof : unsigned long
+                    type int
+                  ident __invalid_size_argument_for_IOC -> var 3:21 : unsigned int
+                number 16 : int
+            return
+              number 1 : int
+          case
+            binary | : unsigned long
+              binary | : unsigned int
+                binary | : unsigned int
+                  binary << : unsigned int
+                    number 2U : unsigned int
+                    number 30 : int
+                  binary << : int
+                    char 'H' : int
+                    number 8 : int
+                number 0x11 : int
+              binary << : unsigned long
+                cond : unsigned long
+                  binary && : int
+                    binary == : int
+                      unary sizeof : unsigned long
+                        type struct S@8:8
+                      unary sizeof : unsigned long
+                        type struct S@8:8 [1]
+                    binary < : int
+                      unary sizeof : unsigned long
+                        type struct S@8:8
+                      binary << : int
+                        number 1 : int
+                        number 14 : int
+                  unary sizeof : unsigned long
+                    type struct S@8:8
+                  ident __invalid_size_argument_for_IOC -> var 3:21 : unsigned int
+                number 16 : int
+            return
+              number 2 : int
+      return
+        number 0 : int
