@@ -623,15 +623,88 @@ Not done yet, each a step when we want it:
 
 ## Planned
 
-The semantic phase comes next, starting with the target (see "Target design"). Newer standards
-wait, and so do the Safe C checks, which come after the semantic phase.
+The semantic phase is done (see "Semantic phase"). Next is the Linux kernel: chk accepts its
+source tree, first through the parser, then through the semantic phase (see "Linux kernel
+design"). The Safe C checks wait.
+
+### Linux kernel design
+
+The goal is that chk accepts every C file of the Linux kernel that `make defconfig` builds for
+x86-64, with the flags each one is compiled with. A survey of Linux 7.4-rc5 (Dec 2026) planned
+it: built out of tree with GCC 16, defconfig compiles 3104 C files, `-std=gnu11 -fms-extensions
+-funsigned-char -fshort-wchar`.
+
+- **GNU C is a dialect, and C stays the default.** The kernel is written in GNU C, and every file
+  needs nearly all of it through the common headers: in a sample of 310 files preprocessed by
+  GCC, over 280 use each of `__attribute__`, `asm` and `asm goto`, `typeof`, `__auto_type`,
+  statement expressions, `__builtin_*` functions, `_Generic`, `__int128`, case ranges, `?:` with
+  no middle operand, `__seg_gs`, and the spellings `__inline__`, `__volatile__` and `__signed__`.
+  `-std=gnu11` (or `gnu99`, `gnu17`) turns GNU C on: it defines `__GNUC__`, so headers take their
+  GCC branches; adds the syntax; and relaxes what GCC relaxes, such as `int a[0]`, `sizeof (void)`,
+  arithmetic on `void *`, and `char *` against `unsigned char *` (`-Wno-pointer-sign`). Without
+  it chk accepts C as before, and the scope decision in AGENTS.md says so. C11's own features
+  (`_Static_assert`, `_Alignof`, `_Alignas`, `_Generic`, `_Noreturn`, `_Thread_local`) join the
+  one language, as C99's did.
+- **Parse first, then check.** Milestone 1 is every defconfig file through the preprocessor and
+  the parser; `--parse-only` stops chk there. Milestone 2 is the semantic phase, which needs more:
+  the types of the builtins, struct layout with `packed` and `aligned` (the kernel's
+  `_Static_assert` and `BUILD_BUG_ON` compare `sizeof` of structs), and `__builtin_constant_p`
+  and its kind in constant expressions.
+- **Attributes are parsed, and mostly ignored.** GCC takes `__attribute__((...))` in many places:
+  after a declaration's specifiers, a declarator, a member, a struct's keyword or its body, a
+  label, a statement (`__attribute__((fallthrough));`). Its arguments are expressions or names.
+  The parser reads them where GCC allows them and keeps them on the node; the semantic phase reads
+  only those that change what it checks, `packed` and `aligned` first.
+- **`asm` is kept as text and operands.** Basic `asm("...")`, extended asm with outputs, inputs,
+  clobbers and `goto` labels, an asm label on a declarator (`int f(void) asm("g")`), and asm at
+  file scope. The operands are expressions the semantic phase checks; the template is a string.
+- **The builtins.** Those that take a type are keywords, as `__builtin_va_arg` and
+  `__builtin_offsetof` are: `__builtin_types_compatible_p`, `__builtin_choose_expr` (whose
+  constant first operand picks the type). The rest are functions the parser knows before any
+  file, as `__builtin_va_start` is; the semantic phase gives each its type from a table.
+- **The preprocessor:** the options `-D`, `-U`, `-include`, `-isystem` and `-nostdinc`; with GNU
+  C, `__has_attribute`, `__has_builtin`, `__has_include`, `__COUNTER__`, `, ## __VA_ARGS__` and
+  `__VA_OPT__`; `#include MACRO`, which the trace events use; and the GCC version macros of the
+  compiler chk names. `-funsigned-char` and `-fshort-wchar` change the target's `char` and
+  `wchar_t`.
+- **Measured, not in the corpus.** The kernel isn't test input: each step's tests are small
+  files, checked against `gcc -std=gnu11 -pedantic-errors` where GCC has an opinion.
+  `tests/linux.sh BUILD` runs chk on every file of a kernel built in `BUILD` with its own
+  options, from `compile_commands.json`, and counts what it accepts and the first error of the
+  rest; `--gcc-cpp` has GCC preprocess instead, so the parser can be measured before the
+  preprocessor is ready. The count goes in this section as it grows.
+
+Steps, in order:
+
+1. **Measuring:** `--parse-only`; `tests/linux.sh`.
+2. **The driver:** `-D`, `-U`, `-include`, `-isystem`, `-nostdinc`, `-std=`, `-funsigned-char`,
+   `-fshort-wchar`, `-fms-extensions`.
+3. **C11:** `_Static_assert` (as a declaration, a member and a statement), `_Alignof` and
+   `_Alignas`, `_Noreturn`, `_Thread_local`, `_Generic`.
+4. **GNU spellings and types:** `__inline__`, `__volatile__`, `__const__`, `__signed__`,
+   `__restrict__`, `__alignof__`, `__thread`, `__int128`, the address spaces `__seg_gs` and
+   `__seg_fs`.
+5. **Attributes**, in every position.
+6. **`asm`**, in every form.
+7. **GNU expressions and statements:** `typeof` and `__auto_type`, statement expressions, `?:`
+   with no middle, case ranges, designator ranges `[a ... b]`, labels as values and `goto *p`,
+   `__label__`, casts to a union, Microsoft's anonymous members through a typedef.
+8. **The builtins**, as keywords and as known functions.
+9. **The preprocessor's GNU parts**, and `#include MACRO`.
+10. **The semantic phase under GNU C** (milestone 2): the relaxed rules, the builtins' types,
+    struct layout and attributes, the GNU expressions' types.
+
+Each is several steps; the survey's first errors pick the order within them.
+
+Survey so far: with GCC's preprocessor, 6 of 3104 files get through, and the rest stop at the
+first GNU or C11 construct.
 
 ### Newer standards
 
-C99 is parsed (Phase 19, see "C99 design"). C11 would be next, when we choose to: `_Static_assert`,
-`_Noreturn`, `_Alignas` and `_Alignof`, `_Generic`, anonymous structs and unions, `_Atomic`,
-`_Thread_local`, and the `u`, `U` and `u8` prefixes of character constants and strings. Not
-planned yet.
+C99 is parsed (Phase 19, see "C99 design"). The C11 features the kernel needs are planned in
+"Linux kernel design": `_Static_assert`, `_Noreturn`, `_Alignas` and `_Alignof`, `_Generic` and
+`_Thread_local`; anonymous structs and unions are done (step 138). `_Atomic` and the `u`, `U` and
+`u8` prefixes of character constants and strings are not planned yet.
 
 ### Target design
 
