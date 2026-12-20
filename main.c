@@ -37,7 +37,7 @@ static void print_tokens(const char *path, const char *src, const struct options
 static int usage(void)
 {
     fprintf(stderr, "usage: chk [--dump-ast | -E] [--parse-only] [--target=NAME] [-I dir]... [-D name[=value]]...\n"
-        "           [-U name]... [-include file]... <file>\n");
+        "           [-U name]... [-include file]... [-nostdinc] <file>\n");
     return 1;
 }
 
@@ -48,7 +48,9 @@ static int usage(void)
  * takes the machine it was built on. -D name, -D name=value and -U name define
  * and undefine macros as GCC's do, in order, after the predefined ones; each
  * may be written with no space, -Dname. -include file reads the file first, as
- * if it were #include'd at the top. --parse-only stops after the parser: the
+ * if it were #include'd at the top. -nostdinc, which tells GCC not to look in
+ * the system's directories, changes nothing: chk only looks in the -I ones.
+ * --parse-only stops after the parser: the
  * semantic phase doesn't run, and --dump-ast prints the tree with no types. -E
  * stops before the parser, so the two don't go together.
  */
@@ -96,6 +98,8 @@ int main(int argc, char **argv)
             macros[nmacros++] = macro;
         } else if ((strncmp(argv[i], "-D", 2) == 0 || strncmp(argv[i], "-U", 2) == 0) && argv[i][2] != '\0')
             macros[nmacros++] = argv[i] + 1;
+        else if (strcmp(argv[i], "-nostdinc") == 0)
+            ;
         else if (strcmp(argv[i], "-include") == 0 && i + 1 < argc)
             forced[nforced++] = argv[++i];
         else if (strncmp(argv[i], "--target=", 9) == 0 && target_name == NULL)

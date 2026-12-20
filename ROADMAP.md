@@ -662,7 +662,7 @@ it: built out of tree with GCC 16, defconfig compiles 3032 C files (and 72 assem
   `__builtin_offsetof` are: `__builtin_types_compatible_p`, `__builtin_choose_expr` (whose
   constant first operand picks the type). The rest are functions the parser knows before any
   file, as `__builtin_va_start` is; the semantic phase gives each its type from a table.
-- **The preprocessor:** the options `-D`, `-U`, `-include`, `-isystem` and `-nostdinc`; with GNU
+- **The preprocessor:** the options `-D`, `-U`, `-include` and `-nostdinc`; with GNU
   C, `__has_attribute`, `__has_builtin`, `__has_include`, `__COUNTER__`, `, ## __VA_ARGS__` and
   `__VA_OPT__`; `#include MACRO`, which the trace events use; and the GCC version macros of the
   compiler chk names. `-funsigned-char` and `-fshort-wchar` change the target's `char` and
@@ -682,8 +682,9 @@ Steps, in order:
 2. **The driver:** the options in one struct (step 193); `-D` and `-U` (194), in order after the
    predefined macros, by the rules of `#define` and `#undef`, so a different redefinition is an
    error where GCC warns; `-include` (195), each file read in order before the file, looked for
-   from the working directory, then the `-I` ones; `-isystem`, `-nostdinc`, `-std=`,
-   `-funsigned-char`, `-fshort-wchar`, `-fms-extensions`.
+   from the working directory, then the `-I` ones; `-nostdinc` (196), which changes nothing, as
+   chk looks only in the `-I` directories; `-ffreestanding`, `-std=`, `-funsigned-char`,
+   `-fshort-wchar`, `-fms-extensions`. The kernel's C files use no `-isystem` and no `-U`.
 3. **C11:** `_Static_assert` (as a declaration, a member and a statement), `_Alignof` and
    `_Alignas`, `_Noreturn`, `_Thread_local`, `_Generic`.
 4. **GNU spellings and types:** `__inline__`, `__volatile__`, `__const__`, `__signed__`,

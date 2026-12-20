@@ -9,7 +9,7 @@ design"). It is a measure, not a test: make test doesn't run it.
 BUILD is a kernel's output directory, built with make O=BUILD and given a
 compile_commands.json by the kernel's scripts/clang-tools/gen_compile_commands.py.
 Of each compile command chk gets what it knows: -I, -D, -U, -include,
--isystem, -nostdinc, -std= and the -f options that change the language.
+-nostdinc, -std= and the -f options that change the language.
 --gcc-cpp has the command's own compiler preprocess the file instead, with
 -E -P, so the parser can be measured before chk's preprocessor is ready.
 --parse-only is passed on to chk. MATCH keeps only the files whose path
@@ -31,8 +31,8 @@ from concurrent.futures import ThreadPoolExecutor
 CHK = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'chk')
 
 # Options of a compile command that chk takes, those with a separate argument first.
-WITH_ARGUMENT = ('-I', '-D', '-U', '-include', '-isystem')
-FLAGS = ('-nostdinc', '-funsigned-char', '-fsigned-char', '-fshort-wchar', '-fms-extensions')
+WITH_ARGUMENT = ('-I', '-D', '-U', '-include')
+FLAGS = ('-nostdinc', '-ffreestanding', '-funsigned-char', '-fsigned-char', '-fshort-wchar', '-fms-extensions')
 
 
 def chk_options(args):
