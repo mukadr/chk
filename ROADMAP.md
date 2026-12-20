@@ -1264,7 +1264,12 @@ runs the corpus and chk's own source files through chk built with Clang's Memory
 of memory never set fails at the step that makes it. A `return` (174f) has no value in a function
 returning `void`, not even a `void` one, and has one in any other, converted as if by assignment to
 the return type: `the return`. The condition of `if`, `while`, `do` and `for` (174g) is a scalar,
-converted first, so an array counts; a `for` with no condition needs none.
+converted first, so an array counts; a `for` with no condition needs none. A brace list (175a) fills
+its object item by item, an aggregate's braces left out or not, as "Initializer checking design" has
+it: each scalar is checked as if by assignment, an item past the object is an error (`has more items
+than the object takes`), and so are braces inside a scalar's. An `init` node's type is the object it
+fills; an array of unknown size shows as `int []` until 175d. A list holding a designation isn't
+checked until 175c, nor is a string's fit until 175b.
 `check()` runs after `parse()`, so `--dump-ast` and plain `chk` report its errors alike.
 
 A pass over the tree after parsing, with a symbol table (the parser's name table, grown up), a tag
@@ -1316,8 +1321,8 @@ Nothing is evaluated today; every one of these is kept as written.
 
 **Initializers** ("Initializer checking design")
 
-- brace lists matched to their types (175a), strings (175b), designators (175c), the size of an
-  array of unknown size (175d), constant initializers (175e), and variable length arrays (175f)
+- strings (175b), designators (175c), the size of an array of unknown size (175d), constant
+  initializers (175e), and variable length arrays (175f)
 
 ### Safe C checks (later)
 

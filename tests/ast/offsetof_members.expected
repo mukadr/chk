@@ -15,7 +15,7 @@ unit
     field int w
       number 3 : int
   var unsigned long offsets[]
-    init
+    init : unsigned long []
       offsetof struct T@3:8 : unsigned long
         designator pts -> field 5:14
         designator

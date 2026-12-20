@@ -3,43 +3,43 @@ unit
     field int x
     field int y
   var int a[3]
-    init
+    init : int [3]
       number 1 : int
       number 2 : int
       number 3 : int
   var int m[2][2]
-    init
-      init
+    init : int [2][2]
+      init : int [2]
         number 1 : int
         number 2 : int
-      init
+      init : int [2]
         number 3 : int
         number 4 : int
   var int flat[2][2]
-    init
+    init : int [2][2]
       number 1 : int
       number 2 : int
       number 3 : int
       number 4 : int
   var struct Point@2:8 origin
-    init
+    init : struct Point@2:8
       number 0 : int
       number 0 : int
   var struct Point@2:8 path[2]
-    init
-      init
+    init : struct Point@2:8 [2]
+      init : struct Point@2:8
         number 0 : int
         number 0 : int
-      init
+      init : struct Point@2:8
         number 1 : int
         number 1 : int
   var int scalar
-    init
+    init : int
       number 7 : int
   var char word[]
     string "abc" : char [4]
   var char letters[]
-    init
+    init : char []
       char 'a' : int
       char 'b' : int
       char 'c' : int
@@ -49,7 +49,7 @@ unit
       var int x
         number 1 : int
       var int v[3]
-        init
+        init : int [3]
           binary + : int
             ident x -> var 14:9 : int
             number 1 : int
@@ -59,7 +59,7 @@ unit
             ident x -> var 14:9 : int
             number 2 : int
       var struct Point@2:8 p
-        init
+        init : struct Point@2:8
           ident x -> var 14:9 : int
           unary - : int
             ident x -> var 14:9 : int

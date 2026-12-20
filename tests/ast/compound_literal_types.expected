@@ -11,7 +11,7 @@ unit
         assign = : int *
           ident p -> var 6:10 : int *
           compound int [3] : int [3]
-            init
+            init : int [3]
               number 1 : int
               number 2 : int
               number 3 : int
@@ -20,14 +20,14 @@ unit
           ident cp -> var 7:21 : const struct P@2:8 *
           unary & : const struct P@2:8 *
             compound const struct P@2:8 : const struct P@2:8
-              init
+              init : const struct P@2:8
                 number 1 : int
                 number 2 : int
       expr
         assign = : int *
           ident p -> var 6:10 : int *
           compound int []
-            init
+            init : int []
               number 1 : int
               number 2 : int
       expr
@@ -35,5 +35,5 @@ unit
           ident p -> var 6:10 : int *
           unary & : int *
             compound int : int
-              init
+              init : int
                 number 0 : int

@@ -48,7 +48,7 @@ unit
             compound struct L@10:12 : struct L@10:12
               struct L -> struct 10:12
                 field int x
-              init
+              init : struct L@10:12
                 number 1 : int
       expr
         assign = : int

@@ -1970,6 +1970,7 @@ static struct node *parse_initializer(struct parser *p)
     if (!accept(p, TOK_LBRACE))
         return parse_assignment_expression(p);
     n = new_node(NODE_INIT);
+    n->tok = p->prev;       /* its '{', for the semantic phase's errors */
     tail = &n->lhs;
     do {
         *tail = parse_designated_initializer(p);

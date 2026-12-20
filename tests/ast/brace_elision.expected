@@ -1,0 +1,86 @@
+unit
+  struct P
+    field int x
+    field int y
+  struct Q
+    field struct P@3:8 p
+    field int a[2]
+  union U
+    field double d
+    field int i
+  struct B
+    field int a
+      number 3 : int
+    field int
+      number 2 : int
+    field int b
+      number 3 : int
+  var struct Q@4:8 q
+    init : struct Q@4:8
+      number 1 : int
+      number 2 : int
+      number 3 : int
+      number 4 : int
+  var struct Q@4:8 r
+    init : struct Q@4:8
+      init : struct P@3:8
+        number 1 : int
+        number 2 : int
+      number 3 : int
+      number 4 : int
+  var struct Q@4:8 t
+    init : struct Q@4:8
+      number 1 : int
+      number 2 : int
+      init : int [2]
+        number 3 : int
+  var int m[2][3]
+    init : int [2][3]
+      init : int [3]
+        number 1 : int
+      number 4 : int
+      number 5 : int
+      number 6 : int
+  var struct P@3:8 ps[2]
+    init : struct P@3:8 [2]
+      number 1 : int
+      number 2 : int
+      number 3 : int
+  var union U@5:7 u
+    init : union U@5:7
+      number 1 : int
+  var struct B@6:8 b
+    init : struct B@6:8
+      number 1 : int
+      number 2 : int
+  var int scalar
+    init : int
+      number 7 : int
+  var char words[2][4]
+    init : char [2][4]
+      string "abc" : char [4]
+      string "de" : char [3]
+  var char word[4]
+    init : char [4]
+      string "abc" : char [4]
+  func void f
+    param struct P@3:8 p
+    block
+      var struct Q@4:8 q2
+        init : struct Q@4:8
+          ident p -> param 19:17 : struct P@3:8
+          number 1 : int
+          number 2 : int
+      var struct P@3:8 *pp
+        compound struct P@3:8 []
+          init : struct P@3:8 []
+            number 1 : int
+            number 2 : int
+            number 3 : int
+            number 4 : int
+      expr
+        cast void : void
+          ident q2 -> var 21:14 : struct Q@4:8
+      expr
+        cast void : void
+          ident pp -> var 22:15 : struct P@3:8 *

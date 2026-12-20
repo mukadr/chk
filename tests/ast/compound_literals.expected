@@ -11,27 +11,27 @@ unit
     block
       var struct P@2:8 p
         compound struct P@2:8 : struct P@2:8
-          init
+          init : struct P@2:8
             number 1 : int
             number 2 : int
       var struct P@2:8 *q
         unary & : struct P@2:8 *
           compound struct P@2:8 : struct P@2:8
-            init
+            init : struct P@2:8
               designation
                 designator y
                 number 4 : int
       var int n
         index
           compound int []
-            init
+            init : int []
               number 5 : int
               number 6 : int
           number 1 : int
       expr
         assign = : int
           compound int : int
-            init
+            init : int
               number 0 : int
           number 7 : int
       expr
@@ -39,7 +39,7 @@ unit
           ident n -> var 11:9 : int
           unary ++ : int
             compound int : int
-              init
+              init : int
                 number 9 : int
       expr
         assign = : int
@@ -47,7 +47,7 @@ unit
           binary + : int
             dot x -> field 2:16 : int
               compound struct P@2:8 : struct P@2:8
-                init
+                init : struct P@2:8
                   number 3 : int
                   number 4 : int
             arrow y -> field 2:19 : int
@@ -58,7 +58,7 @@ unit
           call : int
             ident sum -> func 5:5 : int (int *a, int n)
             compound int []
-              init
+              init : int []
                 number 1 : int
                 number 2 : int
             number 2 : int
@@ -67,14 +67,14 @@ unit
           ident n -> var 11:9 : int
           unary sizeof : unsigned long
             compound int : int
-              init
+              init : int
                 number 1 : int
       expr
         assign = : int
           ident n -> var 11:9 : int
           cast long : long
             compound int : int
-              init
+              init : int
                 number 8 : int
       return
         binary + : int

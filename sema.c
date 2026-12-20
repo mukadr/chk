@@ -751,6 +751,7 @@ static struct type *pointer_arithmetic_type(struct sema *s, struct node *n, stru
 }
 
 static int is_null_pointer_constant(struct sema *s, const struct node *n);
+static void fill_braced(struct sema *s, struct type *t, struct node *list, const struct node *var);
 
 /*
  * The type of the comparison or logical operator n (C99 6.5.8, 6.5.9, 6.5.13,
@@ -2256,6 +2257,8 @@ static void check_expression(struct sema *s, struct node *n)
             n->etype = cast_type(n);
         else if (n->kind == NODE_COMPOUND)
             n->etype = compound_type(s, n);
+        if (n->kind == NODE_COMPOUND)
+            fill_braced(s, n->type, n->lhs, NULL);
         else if (n->kind == NODE_VA_ARG)
             n->etype = va_arg_type(s, n);
         else if (n->kind == NODE_OFFSETOF)
@@ -2525,6 +2528,131 @@ static void check_bit_field(struct sema *s, struct node *n)
     width->value = v;
 }
 
+/* An error at where about the initializer of var, or of a compound literal if var is NULL. */
+static void initializer_error(const struct node *var, struct token where, const char *what)
+{
+    if (var != NULL)
+        error_at(where, "the initialization of '%.*s' %s", var->tok.len, var->tok.start, what);
+    error_at(where, "the initialization of a compound literal %s", what);
+}
+
+static int is_aggregate(const struct type *t)
+{
+    return t->kind == TY_ARRAY || t->kind == TY_STRUCT || t->kind == TY_UNION;
+}
+
+/* Whether the array t is full with count elements; never, if its size isn't known. */
+static int is_full(const struct type *t, unsigned long count)
+{
+    return t->size != NULL && t->size->value_known && u64_cmp(u64_from(count), t->size->value) >= 0;
+}
+
+/*
+ * Whether the item n is a string literal that fills the array t whole, an
+ * array of an integer type: whether the types agree is checked in 175b.
+ */
+static int is_string_for(const struct type *t, const struct node *n)
+{
+    return n->kind == NODE_STRING && t->kind == TY_ARRAY && is_integer(unqualified(t->base));
+}
+
+/* The scalar of type t that the item n initializes, as if by assignment. */
+static void fill_scalar(struct sema *s, struct type *t, struct node *n, const struct node *var)
+{
+    const char *mismatch = assignment_mismatch(s, unqualified(t), n);
+
+    if (mismatch != NULL)
+        initializer_error(var, n->tok, mismatch);
+}
+
+static void fill_object(struct sema *s, struct type *t, struct node **item, const struct node *var);
+
+/*
+ * The aggregate of type t, filled from the items at *item, which moves past
+ * those it takes: an array's elements in order, as many as it has, a struct's
+ * members in order but an unnamed bit-field, a union's first member.
+ */
+static void fill_aggregate(struct sema *s, struct type *t, struct node **item, const struct node *var)
+{
+    struct node *body, *field;
+    unsigned long count;
+
+    if (t->kind == TY_ARRAY) {
+        for (count = 0; *item != NULL && !is_full(t, count); count++)
+            fill_object(s, t->base, item, var);
+        return;
+    }
+    body = body_of(s, t->decl);
+    if (body == NULL)           /* an incomplete struct, already reported */
+        return;
+    for (field = body->lhs; *item != NULL && field != NULL; field = field->next) {
+        if (field->kind != NODE_FIELD || (field->tok.len == 0 && field->lhs != NULL))
+            continue;           /* an unnamed bit-field takes no initializer */
+        fill_object(s, field->type, item, var);
+        if (t->kind == TY_UNION)
+            break;
+    }
+}
+
+/*
+ * The object of type t, an element or member, filled from the items at *item
+ * (C99 6.7.8p17-20). A brace list fills it whole; so does a string, if it is
+ * an array of an integer type, and an expression of its own struct or union
+ * type. Any other item fills its first scalar, the braces of an aggregate
+ * being left out: so the items after it fill the rest of the aggregate.
+ */
+static void fill_object(struct sema *s, struct type *t, struct node **item, const struct node *var)
+{
+    struct node *n = *item;
+
+    if (n->kind == NODE_INIT) {
+        fill_braced(s, t, n, var);
+    } else if (is_string_for(t, n)) {
+        ;
+    } else if ((t->kind == TY_STRUCT || t->kind == TY_UNION) && n->etype != NULL &&
+        compatible(unqualified(t), unqualified(n->etype))) {
+        ;
+    } else if (is_aggregate(t)) {
+        fill_aggregate(s, t, item, var);
+        return;
+    } else {
+        fill_scalar(s, t, n, var);
+    }
+    *item = n->next;
+}
+
+/*
+ * The brace list list, which initializes an object of type t, the variable
+ * var or a compound literal (C99 6.7.8): its init node is given type t. A
+ * scalar's braces hold one item, which has no braces of its own; an
+ * aggregate's hold no more items than it takes. A list with a designation is
+ * checked in 175c.
+ */
+static void fill_braced(struct sema *s, struct type *t, struct node *list, const struct node *var)
+{
+    struct node *item;
+
+    list->etype = t;
+    for (item = list->lhs; item != NULL; item = item->next) {
+        if (item->kind == NODE_DESIGNATION)
+            return;
+    }
+    item = list->lhs;
+    if (is_aggregate(t)) {
+        if (is_string_for(t, item))
+            item = item->next;
+        else
+            fill_aggregate(s, t, &item, var);
+    } else {
+        if (item->kind == NODE_INIT)
+            initializer_error(var, item->tok, "has braces inside the braces of a scalar");
+        fill_scalar(s, t, item, var);
+        item = item->next;
+    }
+    if (item != NULL)
+        initializer_error(var, item->tok, "has more items than the object takes");
+}
+
 /*
  * The initializer of the variable n (C99 6.7.8p11): a scalar, struct or union
  * given an expression takes it as if by assignment. Arrays are for
@@ -2534,6 +2662,10 @@ static void check_initializer(struct sema *s, struct node *n)
 {
     const char *mismatch;
 
+    if (n->lhs->kind == NODE_INIT) {
+        fill_braced(s, n->type, n->lhs, n);
+        return;
+    }
     if (n->type->kind == TY_ARRAY)
         return;
     mismatch = assignment_mismatch(s, unqualified(n->type), n->lhs);

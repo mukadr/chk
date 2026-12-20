@@ -6,12 +6,12 @@ unit
     field struct Point@2:8 a[2]
     field int width
   var struct Point@2:8 p
-    init
+    init : struct Point@2:8
       designation
         designator y
         number 1 : int
   var int squares[4]
-    init
+    init : int [4]
       designation
         designator
           number 1 : int
@@ -21,17 +21,17 @@ unit
           number 3 : int
         number 9 : int
   var int m[2][2]
-    init
-      init
+    init : int [2][2]
+      init : int [2]
         number 1 : int
         number 2 : int
-      init
+      init : int [2]
         designation
           designator
             number 1 : int
           number 4 : int
   var struct Line@3:8 l
-    init
+    init : struct Line@3:8
       designation
         designator a
         designator
@@ -42,7 +42,7 @@ unit
         designator width
         number 2 : int
   var struct Point@2:8 mixed[2]
-    init
+    init : struct Point@2:8 [2]
       init
         number 1 : int
         number 2 : int
@@ -54,14 +54,14 @@ unit
             designator x
             number 3 : int
   var int next[3]
-    init
+    init : int [3]
       designation
         designator
           number 1 : int
         number 1 : int
       number 2 : int
   var int sized[]
-    init
+    init : int []
       designation
         designator
           binary + : int
@@ -72,7 +72,7 @@ unit
     param void
     block
       var struct Point@2:8 q
-        init
+        init : struct Point@2:8
           designation
             designator x
             dot y -> field 2:23 : int
