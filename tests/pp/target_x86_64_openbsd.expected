@@ -15,7 +15,7 @@ int_max: 2147483647
 long_max: 9223372036854775807L
 long_long_max: 9223372036854775807LL
 wchar_max: 2147483647
-wchar_min: (-2147483647 - 1)
+wchar_min: __WCHAR_MIN__
 size_type: long unsigned int
 ptrdiff_type: long int
 wchar_type: int

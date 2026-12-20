@@ -553,7 +553,9 @@ static void predefine_limits(struct pp *pp, const struct target *target)
     predefine_max(pp, target, "__LONG_MAX__", TY_LONG);
     predefine_max(pp, target, "__LONG_LONG_MAX__", TY_LLONG);
     predefine_max(pp, target, "__WCHAR_MAX__", target->wchar_type);
-    if (is_unsigned_kind(target->wchar_type))
+    if (target->clang_limits)
+        ;   /* OpenBSD's Clang defines no __WCHAR_MIN__, as newer Clangs do: its <stdint.h> has its own */
+    else if (is_unsigned_kind(target->wchar_type))
         predefine(pp, "__WCHAR_MIN__ 0U", 0);
     else
         predefine(pp, "__WCHAR_MIN__ (-__WCHAR_MAX__ - 1)", 0);

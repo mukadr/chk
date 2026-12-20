@@ -667,7 +667,9 @@ target as an option instead of taking the machine it runs on.
   writes the limits as Clang does too (step 184), so that `tests/target/macros.c` agrees with
   OpenBSD's `cc`: the same values, the integer ones in decimal, `2147483647` for `0x7fffffff`, and
   the floating ones rounded to their type's `DECIMAL_DIG` digits, `3.40282347e+38F`, with no
-  `(double)` cast. The entry's `clang_limits` says so; chk rounds GCC's 36 digits as text.
+  `(double)` cast. The entry's `clang_limits` says so; chk rounds GCC's 36 digits as text. And it
+  leaves `__WCHAR_MIN__` undefined (step 185), as the Clang OpenBSD ships does, though newer ones
+  define it: OpenBSD's `<stdint.h>` gives `WCHAR_MIN` from its own headers.
 - **`--target=NAME` picks one.** Without it, chk takes the entry for the machine it was built on,
   chosen by `#ifdef` in `target.c`; on a machine with no entry, chk asks for `--target`. The
   system headers are the build machine's, so `make selfcheck` keeps the default.
