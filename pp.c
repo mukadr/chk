@@ -33,6 +33,7 @@ void pp_init(struct pp *pp, const char *filename, const char *src, const struct 
     int i;
 
     scanner_init(&pp->sc, filename, src);
+    pp->sc.gnu = options->gnu;
     pp->path = filename;
     pp->dir = -1;
     pp->options = options;
@@ -484,6 +485,7 @@ static void predefine(struct pp *pp, const char *definition, int is_standard)
     struct token directive;
 
     scanner_init(&pp->sc, "<built-in>", definition);
+    pp->sc.gnu = pp->options->gnu;
     memset(&directive, 0, sizeof(directive));
     directive.kind = TOK_IDENT;
     directive.start = "define";
@@ -514,6 +516,7 @@ static void command_line_macro(struct pp *pp, const char *option)
     else if (option[0] == 'D')
         memcpy(text + len, " 1", 3);
     scanner_init(&pp->sc, "<command line>", text);
+    pp->sc.gnu = pp->options->gnu;
     memset(&directive, 0, sizeof(directive));
     directive.kind = TOK_IDENT;
     directive.start = option[0] == 'D' ? "define" : "undef";
@@ -1584,6 +1587,7 @@ static void enter_file(struct pp *pp, char *path, char *src, int dir)
     inc->dir = pp->dir;
     inc->nifs = pp->nifs;
     scanner_init(&pp->sc, path, src);
+    pp->sc.gnu = pp->options->gnu;
     pp->path = path;
     pp->dir = dir;
 }
@@ -2129,6 +2133,7 @@ static struct token paste(struct pp *pp, struct token name, struct token left, s
     text[len] = '\0';
     scanner_init(&sc, name.file, text);
     sc.origin = &name;
+    sc.gnu = pp->options->gnu;
     t.len = 0;
     if (left.kind != TOK_SLASH || right.start[0] != '*')    /* not the start of a comment */
         t = next_token(&sc);

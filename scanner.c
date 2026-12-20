@@ -108,6 +108,7 @@ void scanner_init(struct scanner *s, const char *filename, const char *src)
     s->at_start = 1;
     s->spliced = 0;
     s->origin = NULL;
+    s->gnu = 0;
     skip_splices(s);
 }
 
@@ -560,6 +561,8 @@ static int is_octal_digit(char c)
  * simple-escape-sequence: one of
  *     \' \" \? \\ \a \b \f \n \r \t \v
  *
+ * GNU C has \e and \E too, the escape character.
+ *
  * An octal escape stops after three digits, a hex escape only at the first
  * non-hex character. Whether the value fits in a char is checked later.
  */
@@ -581,6 +584,12 @@ static void scan_escape(struct scanner *s)
     case 'r':
     case 't':
     case 'v':
+        next_char(s);
+        break;
+    case 'e':
+    case 'E':
+        if (!s->gnu)
+            scan_error(s, line, col, "unknown escape sequence: '\\%c'", *s->cur);
         next_char(s);
         break;
     case 'x':

@@ -1,0 +1,20 @@
+unit
+  static_assert
+    binary && : int
+      binary == : int
+        char '\e' : int
+        number 27 : int
+      binary == : int
+        char '\E' : int
+        number 27 : int
+    string "escape"
+  var char s[5]
+    string "\e[0m" : char [5]
+  static_assert
+    binary == : int
+      unary sizeof : unsigned long
+        ident s -> var 4:6 : char [5]
+      number 5 : int
+    string "one character"
+  var int esc
+    char '\e' : int

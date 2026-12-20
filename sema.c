@@ -2392,6 +2392,7 @@ static struct u64 char_value(const struct sema *s, struct token t)
             case 'r': c = 13; break;
             case 't': c = 9; break;
             case 'v': c = 11; break;
+            case 'e': case 'E': c = 27; break;  /* GNU C's escape character */
             }
             p += 2;
         }

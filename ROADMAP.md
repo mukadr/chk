@@ -741,6 +741,8 @@ Steps, in order:
    Binary constants (241), `0b101`, are scanned only in GNU C, after `0b` or `0B` and a digit,
    which must be 0 or 1; in C the `b...` is an invalid suffix. Like hex and octal ones, one too
    large for `int` may be unsigned, and `#if` reads them too.
+   The escapes `\e` and `\E` (242), GCC's escape character, 27, are GNU C's too: the scanner
+   knows the dialect wherever the preprocessor sets one up.
 5. **Attributes**, in every position. `__attribute__` (212a) is a keyword of GNU C; each attribute
    in it becomes an `attribute` node, its name as written and its arguments read as expressions
    (so `format(printf, 1, 2)` and `mode(DI)` hold names nothing declares; what each means is the
