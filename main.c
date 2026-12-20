@@ -1,6 +1,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include "alloc.h"
 #include "ast.h"
 #include "options.h"
 #include "parser.h"
@@ -35,7 +36,8 @@ static void print_tokens(const char *path, const char *src, const struct options
 
 static int usage(void)
 {
-    fprintf(stderr, "usage: chk [--dump-ast | -E] [--parse-only] [--target=NAME] [-I dir]... <file>\n");
+    fprintf(stderr, "usage: chk [--dump-ast | -E] [--parse-only] [--target=NAME] [-I dir]... [-D name[=value]]...\n"
+        "           [-U name]... <file>\n");
     return 1;
 }
 
@@ -43,7 +45,9 @@ static int usage(void)
  * The options come in any order, before or after the file. Each -I names a
  * directory to look for included files in, as -I dir or -Idir. --target names
  * the machine the program is for, from those in target.c; without it, chk
- * takes the machine it was built on. --parse-only stops after the parser: the
+ * takes the machine it was built on. -D name, -D name=value and -U name define
+ * and undefine macros as GCC's do, in order, after the predefined ones; each
+ * may be written with no space, -Dname. --parse-only stops after the parser: the
  * semantic phase doesn't run, and --dump-ast prints the tree with no types. -E
  * stops before the parser, so the two don't go together.
  */
@@ -51,9 +55,12 @@ int main(int argc, char **argv)
 {
     const char *path = NULL;
     const char **include_dirs;
+    const char **macros;
+    char *macro;
     const char *target_name = NULL;
     struct options options;
     int ndirs = 0;
+    int nmacros = 0;
     int dump = 0;
     int tokens = 0;
     int parse_only = 0;
@@ -62,7 +69,8 @@ int main(int argc, char **argv)
     int i;
 
     include_dirs = malloc(argc * sizeof(*include_dirs));     /* more than enough */
-    if (include_dirs == NULL) {
+    macros = malloc(argc * sizeof(*macros));
+    if (include_dirs == NULL || macros == NULL) {
         fprintf(stderr, "chk: out of memory\n");
         return 1;
     }
@@ -77,6 +85,13 @@ int main(int argc, char **argv)
             include_dirs[ndirs++] = argv[++i];
         else if (strncmp(argv[i], "-I", 2) == 0 && argv[i][2] != '\0')
             include_dirs[ndirs++] = argv[i] + 2;
+        else if ((strcmp(argv[i], "-D") == 0 || strcmp(argv[i], "-U") == 0) && i + 1 < argc) {
+            macro = alloc(strlen(argv[i + 1]) + 2);     /* -D name: kept as Dname, as -Dname is */
+            macro[0] = argv[i][1];
+            strcpy(macro + 1, argv[++i]);
+            macros[nmacros++] = macro;
+        } else if ((strncmp(argv[i], "-D", 2) == 0 || strncmp(argv[i], "-U", 2) == 0) && argv[i][2] != '\0')
+            macros[nmacros++] = argv[i] + 1;
         else if (strncmp(argv[i], "--target=", 9) == 0 && target_name == NULL)
             target_name = argv[i] + 9;
         else if (argv[i][0] != '-' && path == NULL)
@@ -87,7 +102,9 @@ int main(int argc, char **argv)
     if (path == NULL)
         return usage();
     include_dirs[ndirs] = NULL;
+    macros[nmacros] = NULL;
     options.include_dirs = include_dirs;
+    options.macros = macros;
     if (target_name != NULL) {
         options.target = find_target(target_name);
         if (options.target == NULL) {
@@ -111,6 +128,7 @@ int main(int argc, char **argv)
         print_tokens(path, src, &options);
         free(src);
         free(include_dirs);
+        free(macros);
         return 0;
     }
     unit = parse(path, src, &options);
@@ -120,6 +138,7 @@ int main(int argc, char **argv)
         dump_ast(unit);
     free(src);
     free(include_dirs);
+    free(macros);
 
     return 0;
 }

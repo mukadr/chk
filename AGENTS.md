@@ -17,7 +17,8 @@ toward C99 and newer standards. It has four parts:
 `chk --dump-ast file.c` also prints the syntax tree (`ast.h`, `ast.c`). `--parse-only` stops after the parser,
 without the semantic phase.
 `chk -E file.c` prints the tokens after preprocessing instead, and `-I dir` adds a directory to look for
-included files in. `--target=NAME` names the machine the program is for, one of those in `target.c`; without it,
+included files in. `-D name[=value]` and `-U name` define and undefine macros, as GCC's do.
+`--target=NAME` names the machine the program is for, one of those in `target.c`; without it,
 chk takes the machine it was built on.
 
 Scope decisions:

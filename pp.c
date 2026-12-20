@@ -10,6 +10,8 @@
 #include "pp.h"
 
 static void predefine(struct pp *pp, const char *definition, int is_standard);
+static void command_line_macro(struct pp *pp, const char *option);
+static void undef(struct pp *pp, struct token directive);
 static void predefine_date_time(struct pp *pp);
 static void predefine_target(struct pp *pp, const struct target *target);
 
@@ -19,7 +21,7 @@ static void predefine_target(struct pp *pp, const struct target *target);
  * a C99 implementation, and a hosted one, with a library, as opposed to a
  * freestanding one for a kernel. So are __DATE__ and __TIME__, fixed for the
  * run, and the macros that describe the target. __LINE__ and __FILE__ are not
- * in the table: see builtin_value.
+ * in the table: see builtin_value. The -D and -U options come last, in order.
  */
 void pp_init(struct pp *pp, const char *filename, const char *src, const struct options *options)
 {
@@ -44,6 +46,8 @@ void pp_init(struct pp *pp, const char *filename, const char *src, const struct 
     predefine(pp, "__STDC_VERSION__ 199901L", 1);
     predefine_date_time(pp);
     predefine_target(pp, options->target);
+    for (i = 0; options->macros[i] != NULL; i++)
+        command_line_macro(pp, options->macros[i]);
 }
 
 /*
@@ -390,6 +394,39 @@ static void predefine(struct pp *pp, const char *definition, int is_standard)
     directive.len = 6;
     directive.file = "<built-in>";
     define(pp, directive)->is_predefined = is_standard;
+    pp->sc = file;
+}
+
+/*
+ * Carry out a -D or a -U option, without its '-', as GCC does: Dname is
+ * #define name 1, Dname=value is #define name value, and Uname is #undef name.
+ * They follow the rules of the directives, so a -D may not redefine a macro
+ * differently, nor redefine or undefine one C predefines. Errors name the file
+ * <command line>. The text lives as long as the macro.
+ */
+static void command_line_macro(struct pp *pp, const char *option)
+{
+    struct scanner file = pp->sc;
+    struct token directive;
+    size_t len = strlen(option + 1);
+    char *text = alloc(len + 3);
+    const char *eq = strchr(option + 1, '=');
+
+    memcpy(text, option + 1, len + 1);
+    if (option[0] == 'D' && eq != NULL)
+        text[eq - (option + 1)] = ' ';
+    else if (option[0] == 'D')
+        memcpy(text + len, " 1", 3);
+    scanner_init(&pp->sc, "<command line>", text);
+    memset(&directive, 0, sizeof(directive));
+    directive.kind = TOK_IDENT;
+    directive.start = option[0] == 'D' ? "define" : "undef";
+    directive.len = (int)strlen(directive.start);
+    directive.file = "<command line>";
+    if (option[0] == 'D')
+        define(pp, directive);
+    else
+        undef(pp, directive);
     pp->sc = file;
 }
 
