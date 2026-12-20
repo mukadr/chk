@@ -2895,6 +2895,46 @@ static void check_bit_field(struct sema *s, struct node *n)
     width->value = v;
 }
 
+/*
+ * The text of the string node n, its pieces joined, without their quotes or
+ * prefixes, as written: "no" "pe" is nope. For a message.
+ */
+static char *string_text(const struct node *n)
+{
+    const struct node *piece = n->lhs != NULL ? n->lhs : n;
+    char *text = grow(NULL, 1);
+    size_t len = 0;
+    int q;
+
+    for (; piece != NULL; piece = n->lhs != NULL ? piece->next : NULL) {
+        for (q = 0; piece->tok.start[q] != '"'; q++)
+            ;   /* past a prefix, such as L */
+        text = grow(text, len + piece->tok.len + 1);
+        memcpy(text + len, piece->tok.start + q + 1, piece->tok.len - q - 2);
+        len += piece->tok.len - q - 2;
+    }
+    text[len] = '\0';
+    return text;
+}
+
+/*
+ * A _Static_assert (C11 6.7.10): its expression must be an integer constant
+ * expression, and not 0, or chk reports the message. One whose value needs
+ * what chk doesn't work out yet, such as the size of a struct, passes.
+ */
+static void check_static_assert(struct sema *s, struct node *n)
+{
+    struct u64 v;
+    enum constness c;
+
+    check_expression(s, n->lhs);
+    c = evaluate(s, n->lhs, &v);
+    if (c == NOT_CONSTANT)
+        error_at(n->lhs->tok, "the expression of '_Static_assert' must be an integer constant expression");
+    if (c == CONSTANT && u64_is_zero(v))
+        error_at(n->tok, "static assertion failed: \"%s\"", string_text(n->rhs));
+}
+
 /* An error at where about the initializer of var, or of a compound literal if var is NULL. */
 static void initializer_error(const struct node *var, struct token where, const char *what)
 {
@@ -3498,6 +3538,9 @@ static void check_declaration(struct sema *s, struct node *n)
         if (n->lhs != NULL)
             s->complete = add_node(s->complete, &s->ncomplete, tag_of(n));
         break;
+    case NODE_STATIC_ASSERT:
+        check_static_assert(s, n);
+        break;
     default:
         break;
     }
@@ -3673,6 +3716,7 @@ static void check_statement(struct sema *s, struct node *n)
     case NODE_STRUCT:
     case NODE_UNION:
     case NODE_ENUM:
+    case NODE_STATIC_ASSERT:
         check_declaration(s, n);
         break;
     case NODE_DECL:

@@ -694,7 +694,11 @@ Steps, in order:
    does, and gives such a member a place for errors. The kernel's C files use no `-isystem` and no
    `-U`.
 3. **C11:** `_Static_assert` (as a declaration, a member and a statement), `_Alignof` and
-   `_Alignas`, `_Noreturn`, `_Thread_local`, `_Generic`.
+   `_Alignas`, `_Noreturn`, `_Thread_local`, `_Generic`. `_Static_assert` (210) is a
+   declaration that declares nothing, at file scope, in a block or a `for` header, or among a
+   struct's members; not a statement, as after a label or as an `if`'s body, which C11 doesn't
+   allow and GCC rejects. Its message is required, as in C11. The semantic phase evaluates it as
+   a case value; one that needs `sizeof`, which waits for the sizes of types, passes for now.
 4. **GNU spellings and types:** `__inline__`, `__volatile__`, `__const__`, `__signed__`,
    `__restrict__`, `__alignof__`, `__thread`, `__int128`, the address spaces `__seg_gs` and
    `__seg_fs`.

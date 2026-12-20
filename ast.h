@@ -34,6 +34,8 @@
  *             tok: the name; lhs: the value, or NULL
  *     field   type, tok: the name, or len 0 for an unnamed bit-field or an anonymous struct or
  *             union (C11); lhs: a bit-field's width, or NULL
+ *     static_assert
+ *             tok: the keyword, for errors; lhs: the expression; rhs: the message, a string (C11)
  *     type    type: the type a type-name names, e.g. in sizeof (int *)
  *     block   lhs: declarations, then statements
  *     empty   (the statement ';')
@@ -116,6 +118,7 @@ enum node_kind {
     NODE_PARAM,
     NODE_POSTFIX,
     NODE_RETURN,
+    NODE_STATIC_ASSERT,
     NODE_STRING,
     NODE_STRUCT,
     NODE_SWITCH,

@@ -463,7 +463,7 @@ static int is_declaration_start(struct parser *p)
 {
     if (typedef_type(p) != NULL && peek(p).kind == TOK_COLON)
         return 0;
-    return is_storage_or_inline(p->tok.kind) || is_type_start(p);
+    return p->tok.kind == TOK_STATIC_ASSERT || is_storage_or_inline(p->tok.kind) || is_type_start(p);
 }
 
 /* The type a set of specifiers names, or NULL if C doesn't allow that set. */
@@ -902,9 +902,13 @@ static struct node *parse_struct_declaration(struct parser *p)
     return with_definition(def, first);
 }
 
+static struct node *parse_static_assert(struct parser *p);
+
 /*
- * The body of a struct or union, between its braces: (extension struct-declaration)+.
- * Returns the list of fields, and of the structs defined among them.
+ * The body of a struct or union, between its braces:
+ *     (extension (struct-declaration | static-assert-declaration))+
+ * Returns the list of fields, and of the structs defined and the assertions
+ * among them.
  */
 static struct node *parse_struct_body(struct parser *p)
 {
@@ -914,7 +918,10 @@ static struct node *parse_struct_body(struct parser *p)
     tail = &first;
     do {
         skip_extension(p);
-        *tail = parse_struct_declaration(p);
+        if (p->tok.kind == TOK_STATIC_ASSERT)
+            *tail = parse_static_assert(p);
+        else
+            *tail = parse_struct_declaration(p);
         while (*tail != NULL)
             tail = &(*tail)->next;
     } while (p->tok.kind != TOK_RBRACE && p->tok.kind != TOK_EOF);   /* C89 wants at least one */
@@ -2053,9 +2060,38 @@ static struct node *parse_init_declarator(struct parser *p, struct type *base, s
 }
 
 /*
+ * static-assert-declaration:
+ *     '_Static_assert' '(' constant-expression ',' string ')' ';'
+ *
+ * C11's assertion, which the semantic phase checks: a static_assert node.
+ * It is a declaration that declares nothing, so it goes wherever one may: at
+ * file scope, in a block or a for header, and among the members of a struct or
+ * union (C11 6.7, 6.7.2.1). C23 and GNU C may leave out the message; C11 may
+ * not, and nor does chk.
+ */
+static struct node *parse_static_assert(struct parser *p)
+{
+    struct node *n;
+
+    expect(p, TOK_STATIC_ASSERT);
+    n = new_node(NODE_STATIC_ASSERT);
+    n->tok = p->prev;
+    expect(p, TOK_LPAREN);
+    n->lhs = parse_conditional_expression(p);
+    expect(p, TOK_COMMA);
+    if (p->tok.kind != TOK_STRING)
+        expected(p, "a string literal, the message of '_Static_assert'");
+    n->rhs = parse_string(p);
+    expect(p, TOK_RPAREN);
+    expect(p, TOK_SEMI);
+    return n;
+}
+
+/*
  * declaration:
  *     type-specifiers init-declarator (',' init-declarator)* ';'
  *     type-specifiers ';'
+ *     static-assert-declaration
  *
  * The specifiers include the storage class. A lone tag is looked for first,
  * typedef or not, as typedef struct S; declares only S; then a typedef is read
@@ -2076,6 +2112,8 @@ static struct node *parse_declaration(struct parser *p)
     struct token storage;
     int is_inline;
 
+    if (p->tok.kind == TOK_STATIC_ASSERT)
+        return parse_static_assert(p);
     base = parse_type_specifiers(p, &def, &storage, &is_inline);
     first = parse_tag_declaration(p, base, def);
     if (first != NULL)
@@ -2210,6 +2248,7 @@ static void declare_func_name(struct parser *p)
  *     extension type-specifiers declarator compound-statement
  *     extension type-specifiers init-declarator (',' init-declarator)* ';'
  *     extension type-specifiers ';'
+ *     extension static-assert-declaration
  *
  * Returns a list of var, func or typedef nodes, or the node for a tag. A
  * typedef is read as in a block, by parse_typedef_declarators.
@@ -2234,6 +2273,8 @@ static struct node *parse_external_declaration(struct parser *p)
     struct symbol *outer;   /* the symbols visible before the parameters */
 
     skip_extension(p);
+    if (p->tok.kind == TOK_STATIC_ASSERT)
+        return parse_static_assert(p);
     base = parse_type_specifiers(p, &def, &storage, &is_inline);
     first = parse_tag_declaration(p, base, def);
     if (first != NULL)

@@ -1,0 +1,31 @@
+unit
+  static_assert
+    number 1 : int
+    string "at file scope"
+  struct S
+    field int a
+    static_assert
+      binary == : int
+        unary sizeof : unsigned long
+          type int
+        number 4 : int
+      string
+        string "among"
+        string " members"
+    field char b
+  func void f
+    param void
+    block
+      static_assert
+        binary != : int
+          char 'a' : int
+          number 0 : int
+        string L"in a block"
+      for
+        decl
+          static_assert
+            number 2 : int
+            string "in a for header"
+        empty
+        empty
+        break
