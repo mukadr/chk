@@ -1193,7 +1193,9 @@ right operand of `=` (174a) is converted as if by assignment, as C99 6.5.16.1 al
 two compatible structs, a null pointer constant to a pointer, two pointers to compatible types or
 one with a `void *` where what the left one points to has every qualifier of what the right one
 does, and a pointer to a `_Bool`. An error names the conversion's part, `the assignment`, and the
-mismatch, as chk only spells basic types in a message.
+mismatch, as chk only spells basic types in a message. So is a scalar's, struct's or union's
+initializer that isn't a brace list (174b): `the initialization of 'p'`; the variable's own
+qualifiers don't count.
 `check()` runs after `parse()`, so `--dump-ast` and plain `chk` report its errors alike.
 
 A pass over the tree after parsing, with a symbol table (the parser's name table, grown up), a tag
@@ -1258,7 +1260,6 @@ Nothing is evaluated today; every one of these is kept as written.
   conversion design")
 - a `return` value against the function's type (174d), and a condition (`if`, `while`, `for`) of
   scalar type (174e)
-- initializers between types that don't convert (174b)
 
 ### Safe C checks (later)
 

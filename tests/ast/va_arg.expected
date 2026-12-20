@@ -13,7 +13,7 @@ unit
           va_arg double : double
             ident ap -> var 5:13 : __builtin_va_list
           number 2 : int
-      var char *s
+      var const char *s
         va_arg const char * : const char *
           ident ap -> var 5:13 : __builtin_va_list
       var int a[sizeof (__builtin_va_arg(ap, long))]

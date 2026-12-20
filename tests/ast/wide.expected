@@ -3,9 +3,9 @@ unit
     char L'x' : int
   var int n
     char L'\n' : int
-  var char *s
+  var void *s
     string L"wide" : int [5]
-  var char *t
+  var void *t
     string : int [11]
       string "narrow"
       string L"wide"
