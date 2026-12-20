@@ -646,7 +646,9 @@ it: built out of tree with GCC 16, defconfig compiles 3032 C files (and 72 assem
   (`_Static_assert`, `_Alignof`, `_Alignas`, `_Generic`, `_Noreturn`, `_Thread_local`) join the
   one language, as C99's did.
 - **Parse first, then check.** Milestone 1 is every defconfig file through the preprocessor and
-  the parser; `--parse-only` stops chk there. Milestone 2 is the semantic phase, which needs more:
+  the parser; `--parse-only` stops chk there. It was reached with step 248: all 3032 files of
+  Linux 7.4-rc5's x86_64 defconfig, each with its own flags. Milestone 2 is the semantic phase,
+  which needs more:
   the types of the builtins, struct layout with `packed` and `aligned` (the kernel's
   `_Static_assert` and `BUILD_BUG_ON` compare `sizeof` of structs), and `__builtin_constant_p`
   and its kind in constant expressions.
