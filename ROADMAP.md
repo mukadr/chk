@@ -1116,7 +1116,8 @@ Steps:
 
 - **175a:** brace lists matched to their types: the current object, brace elision, each scalar
   checked, too many items, braces around a scalar; `init` nodes typed.
-- **175b:** strings initializing arrays of character type.
+- **175b:** strings initializing arrays of character type, and an array given neither a brace list
+  nor a string.
 - **175c:** designators.
 - **175d:** the size of an array of unknown size, from its initializer, and of `(int []) { ... }`.
 - **175e:** constant initializers for objects of static storage duration.
@@ -1269,7 +1270,10 @@ its object item by item, an aggregate's braces left out or not, as "Initializer 
 it: each scalar is checked as if by assignment, an item past the object is an error (`has more items
 than the object takes`), and so are braces inside a scalar's. An `init` node's type is the object it
 fills; an array of unknown size shows as `int []` until 175d. A list holding a designation isn't
-checked until 175c, nor is a string's fit until 175b.
+checked until 175c. A string (175b) initializes an array of any character type if it is `"..."`, of
+`wchar_t`'s type if `L"..."`, braces around it or not, and may fill it exactly, its `'\0'` left out;
+an array given neither a brace list nor a string is an error. chk makes no node for parentheses, so
+`char c[] = ("abc")`, which GCC rejects only under `-pedantic`, is accepted.
 `check()` runs after `parse()`, so `--dump-ast` and plain `chk` report its errors alike.
 
 A pass over the tree after parsing, with a symbol table (the parser's name table, grown up), a tag
@@ -1321,8 +1325,8 @@ Nothing is evaluated today; every one of these is kept as written.
 
 **Initializers** ("Initializer checking design")
 
-- strings (175b), designators (175c), the size of an array of unknown size (175d), constant
-  initializers (175e), and variable length arrays (175f)
+- designators (175c), the size of an array of unknown size (175d), constant initializers (175e),
+  and variable length arrays (175f)
 
 ### Safe C checks (later)
 

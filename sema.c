@@ -1724,6 +1724,7 @@ static struct type *string_type(struct sema *s, struct node *n)
 {
     struct node *part, *parts = n->lhs != NULL ? n->lhs : n;
     struct token size;
+    struct node *count;
     size_t chars = 1;   /* the '\0' */
     int wide = 0;
     char *text;
@@ -1740,7 +1741,10 @@ static struct type *string_type(struct sema *s, struct node *n)
     size.kind = TOK_NUMBER;
     size.start = text;
     size.len = (int)strlen(text);
-    return array_of(type_basic(wide ? s->target->wchar_type : TY_CHAR), new_leaf(NODE_NUMBER, size));
+    count = new_leaf(NODE_NUMBER, size);
+    count->value_known = 1;     /* as an array size has, for an array it initializes */
+    count->value = u64_from((unsigned long)chars);
+    return array_of(type_basic(wide ? s->target->wchar_type : TY_CHAR), count);
 }
 
 /*
@@ -2549,11 +2553,39 @@ static int is_full(const struct type *t, unsigned long count)
 
 /*
  * Whether the item n is a string literal that fills the array t whole, an
- * array of an integer type: whether the types agree is checked in 175b.
+ * array of an integer type: check_string says whether it may.
  */
 static int is_string_for(const struct type *t, const struct node *n)
 {
     return n->kind == NODE_STRING && t->kind == TY_ARRAY && is_integer(unqualified(t->base));
+}
+
+static int is_character(const struct type *t)
+{
+    return t->kind == TY_CHAR || t->kind == TY_SCHAR || t->kind == TY_UCHAR;
+}
+
+/*
+ * The string literal n, initializing the array t (C99 6.7.8p14-15): "..." an
+ * array of any character type, L"..." one of wchar_t's type; and its
+ * characters, the '\0' aside, no more than the array has room for.
+ */
+static void check_string(const struct type *t, const struct node *n, const struct node *var)
+{
+    struct type *elem = unqualified(t->base), *chars = n->etype->base;
+    struct u64 len = u64_sub(n->etype->size->value, u64_from(1));
+    char what[160], len_text[24], size_text[24];
+
+    if (chars->kind == TY_CHAR ? !is_character(elem) : elem->kind != chars->kind) {
+        sprintf(what, "gives an array of '%s' a string of '%s'", type_name(elem), type_name(chars));
+        initializer_error(var, n->tok, what);
+    }
+    if (t->size != NULL && t->size->value_known && u64_cmp(len, t->size->value) > 0) {
+        u64_format(len, 0, len_text);
+        u64_format(t->size->value, 0, size_text);
+        sprintf(what, "has a string of %s characters and a '\\0', for an array of %s", len_text, size_text);
+        initializer_error(var, n->tok, what);
+    }
 }
 
 /* The scalar of type t that the item n initializes, as if by assignment. */
@@ -2608,7 +2640,7 @@ static void fill_object(struct sema *s, struct type *t, struct node **item, cons
     if (n->kind == NODE_INIT) {
         fill_braced(s, t, n, var);
     } else if (is_string_for(t, n)) {
-        ;
+        check_string(t, n, var);
     } else if ((t->kind == TY_STRUCT || t->kind == TY_UNION) && n->etype != NULL &&
         compatible(unqualified(t), unqualified(n->etype))) {
         ;
@@ -2639,9 +2671,10 @@ static void fill_braced(struct sema *s, struct type *t, struct node *list, const
     }
     item = list->lhs;
     if (is_aggregate(t)) {
-        if (is_string_for(t, item))
+        if (is_string_for(t, item)) {
+            check_string(t, item, var);
             item = item->next;
-        else
+        } else
             fill_aggregate(s, t, &item, var);
     } else {
         if (item->kind == NODE_INIT)
@@ -2666,8 +2699,12 @@ static void check_initializer(struct sema *s, struct node *n)
         fill_braced(s, n->type, n->lhs, n);
         return;
     }
-    if (n->type->kind == TY_ARRAY)
+    if (n->type->kind == TY_ARRAY) {
+        if (!is_string_for(n->type, n->lhs))
+            initializer_error(n, n->tok, "gives an array neither a brace list nor a string");
+        check_string(n->type, n->lhs, n);
         return;
+    }
     mismatch = assignment_mismatch(s, unqualified(n->type), n->lhs);
     if (mismatch != NULL)
         error_at(n->tok, "the initialization of '%.*s' %s", n->tok.len, n->tok.start, mismatch);
