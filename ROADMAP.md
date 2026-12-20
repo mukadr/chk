@@ -940,6 +940,8 @@ Steps, in order:
     A left shift of a signed value moves its bits in GNU C (265), as GCC's manual defines it:
     `1 << 31` is the least `int`, as the kernel's flags have it, and `-1 << 1` is `-2`. A count
     that is negative or not below the width is still no constant.
+    A struct or union may be cast to its own type in GNU C (266), as the kernel's `(sockptr_t) dst`
+    is; GCC's cast to a union from one of its members' types is not there yet.
 
 Each is several steps; the survey's first errors pick the order within them. Some steps fix what the
 survey shows chk did wrong all along: pp-numbers (202), which the scanner read as constants, so

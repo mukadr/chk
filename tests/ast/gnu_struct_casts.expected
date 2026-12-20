@@ -1,0 +1,29 @@
+unit
+  struct
+    field void *kernel
+    field int is_kernel
+  typedef struct (anonymous)@3:16 sockptr_t
+  typedef struct (anonymous)@3:16 bpfptr_t
+  union U
+    field int i
+    field double d
+  var union U@5:7 u
+  var const struct (anonymous)@3:16 fixed
+  func int copy
+    param struct (anonymous)@3:16 p
+  func int f
+    param struct (anonymous)@3:16 dst
+    block
+      expr
+        assign = : union U@5:7
+          ident u -> var 5:30 : union U@5:7
+          cast const union U@5:7 : union U@5:7
+            ident u -> var 5:30 : union U@5:7
+      expr
+        cast struct (anonymous)@3:16 : struct (anonymous)@3:16
+          ident fixed -> var 6:17 : const struct (anonymous)@3:16
+      return
+        call : int
+          ident copy -> func 7:5 : int (struct (anonymous)@3:16 p)
+          cast struct (anonymous)@3:16 : struct (anonymous)@3:16
+            ident dst -> param 8:16 : struct (anonymous)@3:16

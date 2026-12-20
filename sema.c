@@ -1977,14 +1977,18 @@ static int is_floating(const struct type *t)
  * scalar to a scalar: an array or a function operand is converted to a
  * pointer first, but a struct is no scalar, nor void, which has no value. A
  * pointer and a floating number can't be cast to each other, as an integer
- * can be cast to a pointer and back.
+ * can be cast to a pointer and back. GNU C casts a struct or union to its own
+ * type too, as GCC has it, which the kernel's (sockptr_t) dst does.
  */
-static struct type *cast_type(struct node *n)
+static struct type *cast_type(const struct sema *s, struct node *n)
 {
     struct type *to = unqualified(n->type);
     struct type *from;
 
     if (to->kind == TY_VOID)
+        return to;
+    if (s->gnu && (to->kind == TY_STRUCT || to->kind == TY_UNION) && n->lhs->etype != NULL &&
+        compatible(to, unqualified(n->lhs->etype)))
         return to;
     if (!is_scalar(to))
         error_at(n->tok, "a cast must be to void or to a scalar type: a number or a pointer");
@@ -3149,7 +3153,7 @@ static void check_expression(struct sema *s, struct node *n)
         if (n->lhs != NULL)
             check_expressions(s, n->lhs);
         if (n->kind == NODE_CAST)
-            n->etype = cast_type(n);
+            n->etype = cast_type(s, n);
         else if (n->kind == NODE_COMPOUND)
             n->etype = compound_type(s, n);
         if (n->kind == NODE_COMPOUND) {
