@@ -2711,6 +2711,16 @@ static void check_return(struct sema *s, struct node *n)
 }
 
 /*
+ * The controlling expression of the statement keyword, if, while, do or for:
+ * a scalar, a number or a pointer, compared with 0 (C99 6.8.4.1, 6.8.5).
+ */
+static void check_condition(const struct node *n, const char *keyword)
+{
+    if (n->etype != NULL && !is_scalar(converted(n->etype)))
+        error_at(n->tok, "the condition of '%s' must be a scalar: a number or a pointer", keyword);
+}
+
+/*
  * A statement, and the statements, declarations and expressions inside it.
  * A declaration has no statement inside it, and nor has an expression.
  */
@@ -2749,23 +2759,28 @@ static void check_statement(struct sema *s, struct node *n)
         break;
     case NODE_IF:
         check_expression(s, n->lhs);
+        check_condition(n->lhs, "if");
         check_statement(s, n->rhs);
         if (n->els != NULL)
             check_statement(s, n->els);
         break;
     case NODE_WHILE:
         check_expression(s, n->lhs);
+        check_condition(n->lhs, "while");
         check_loop_body(s, n->rhs);
         break;
     case NODE_FOR:
         /* the header's three parts, each a declaration, an expression or empty */
         for (item = n->lhs; item != NULL; item = item->next)
             check_statement(s, item);
+        if (n->lhs->next->kind == NODE_EXPR)    /* no condition is as good as 1 */
+            check_condition(n->lhs->next->lhs, "for");
         check_loop_body(s, n->rhs);
         break;
     case NODE_DO:
         check_loop_body(s, n->lhs);
         check_expression(s, n->rhs);
+        check_condition(n->rhs, "do");
         break;
     case NODE_SWITCH:
         check_expression(s, n->lhs);

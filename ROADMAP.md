@@ -1207,7 +1207,8 @@ set, so a value error could go unreported by chance, as MemorySanitizer showed. 
 runs the corpus and chk's own source files through chk built with Clang's MemorySanitizer, so a read
 of memory never set fails at the step that makes it. A `return` (174f) has no value in a function
 returning `void`, not even a `void` one, and has one in any other, converted as if by assignment to
-the return type: `the return`.
+the return type: `the return`. The condition of `if`, `while`, `do` and `for` (174g) is a scalar,
+converted first, so an array counts; a `for` with no condition needs none.
 `check()` runs after `parse()`, so `--dump-ast` and plain `chk` report its errors alike.
 
 A pass over the tree after parsing, with a symbol table (the parser's name table, grown up), a tag
@@ -1265,10 +1266,6 @@ Nothing is evaluated today; every one of these is kept as written.
 - a compound literal (C99) of a variable length array; and at file scope its initializers must
   be constant, as a global's are. A function or incomplete type, `(void) { 0 }`, is checked
   (170c); the size of `(int []) { 1, 2 }`, which has no type until then, is counted here
-
-**Types**
-
-- a condition (`if`, `while`, `do`, `for`) of scalar type (174g)
 
 ### Safe C checks (later)
 
