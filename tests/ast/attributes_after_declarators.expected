@@ -1,0 +1,42 @@
+unit
+  var static int x
+    attribute aligned
+      number 8
+    number 1 : int
+  var static int y
+    attribute unused
+    attribute used
+  func extern int remove
+    attribute __nothrow__
+    attribute __leaf__
+    param const char *p
+  func void f
+    attribute cold
+    attribute noreturn
+    param void
+  func void g
+    attribute cold
+    param void
+  typedef int T
+    attribute aligned
+      number 16
+  typedef int U
+    attribute may_alias
+  struct S
+    field long a
+      attribute aligned
+        number 8
+    field int b
+      attribute packed
+      number 3 : int
+  func static void drop
+    param int *p
+  func void h
+    param int a
+      attribute unused
+    param int (*cb)(int b)
+    block
+      var int z
+        attribute cleanup
+          ident drop -> func 11:13
+        number 0 : int

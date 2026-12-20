@@ -604,24 +604,40 @@ static struct node *parse_attributes(struct parser *p)
 
 /*
  * Give each node of list that a declaration declares a copy of the attribute
- * nodes attrs, after those it has: the attributes of the specifiers apply to
- * every declarator, each of which may have its own.
+ * nodes attrs, before those it has: the attributes of the specifiers apply to
+ * every declarator, and come before a declarator's own (see
+ * parse_declarator_attributes), as in the source.
  */
 static void add_attributes(struct node *list, struct node *attrs)
 {
-    struct node *n, *a, **tail;
+    struct node *n, *a, *own, **tail;
 
     for (n = list; n != NULL; n = n->next) {
         if (n->kind == NODE_STRUCT || n->kind == NODE_UNION || n->kind == NODE_ENUM)
             continue;   /* a body written in the specifiers, before the declarators */
-        for (tail = &n->attrs; *tail != NULL; tail = &(*tail)->next)
-            ;
+        own = n->attrs;
+        tail = &n->attrs;
         for (a = attrs; a != NULL; a = a->next) {
             *tail = new_leaf(NODE_ATTRIBUTE, a->tok);
             (*tail)->lhs = a->lhs;
             tail = &(*tail)->next;
         }
+        *tail = own;
     }
+}
+
+/*
+ * declarator-attributes:
+ *     attributes?
+ *
+ * GNU C: the attributes after a declarator are its own, as in int x
+ * __attribute__((aligned(8))) = 1, or a member's after its width. n is the
+ * node it declares.
+ */
+static void parse_declarator_attributes(struct parser *p, struct node *n)
+{
+    if (p->tok.kind == TOK_ATTRIBUTE)
+        n->attrs = parse_attributes(p);
 }
 
 /*
@@ -927,8 +943,8 @@ static struct node *with_definition(struct node *def, struct node *list)
 
 /*
  * struct-declarator:
- *     declarator
- *     declarator? ':' constant-expression
+ *     declarator declarator-attributes
+ *     declarator? ':' constant-expression declarator-attributes
  *
  * A field node. A bit-field's width goes in lhs; it is a constant-expression,
  * as in an array size, and is not evaluated. A bit-field with no name, int : 0;,
@@ -945,6 +961,7 @@ static struct node *parse_struct_declarator(struct parser *p, struct type *base)
         n->type = parse_declarator_type(p, base, &n->tok, NAME_REQUIRED);
     if (accept(p, TOK_COLON))
         n->lhs = parse_conditional_expression(p);
+    parse_declarator_attributes(p, n);
     return n;
 }
 
@@ -2024,7 +2041,7 @@ static struct node *parse_tag_declaration(struct parser *p, struct type *base, s
 /*
  * The rest of a declaration whose storage class is typedef, once its
  * specifiers, base, have been read:
- *     declarator (',' declarator)* ';'
+ *     declarator declarator-attributes (',' declarator declarator-attributes)* ';'
  *
  * typedef is a storage class, so it may stand anywhere among the specifiers:
  * typedef int T, int typedef T and const typedef int T are the same. A typedef
@@ -2043,9 +2060,11 @@ static struct node *parse_typedef_declarators(struct parser *p, struct type *bas
 
     first = last = parse_declarator(p, NODE_TYPEDEF, base);
     first->is_inline = is_inline;   /* for the semantic phase: only a function may be inline */
+    parse_declarator_attributes(p, first);
     while (accept(p, TOK_COMMA)) {
         last = last->next = parse_declarator(p, NODE_TYPEDEF, base);
         last->is_inline = is_inline;
+        parse_declarator_attributes(p, last);
     }
     expect(p, TOK_SEMI);
     return with_definition(def, first);
@@ -2129,7 +2148,7 @@ static struct node *parse_initializer(struct parser *p)
 
 /*
  * init-declarator:
- *     declarator ('=' initializer)?
+ *     declarator declarator-attributes ('=' initializer)?
  *
  * The same in a block and at file scope. A function can't have an initializer.
  * C89 makes that a constraint, but the parser must decide it: a func node keeps
@@ -2150,6 +2169,7 @@ static struct node *parse_init_declarator(struct parser *p, struct type *base, s
     var = parse_declarator(p, NODE_VAR, base);
     var->storage = storage;
     var->is_inline = is_inline;
+    parse_declarator_attributes(p, var);
     if (var->kind == NODE_FUNC && p->tok.kind == TOK_ASSIGN)
         error(p, "a function can't be initialized");
     if (accept(p, TOK_ASSIGN))
@@ -2265,8 +2285,8 @@ static struct node *parse_compound_statement(struct parser *p)
 
 /*
  * parameter-declaration:
- *     type-specifiers declarator
- *     type-specifiers abstract-declarator
+ *     type-specifiers declarator declarator-attributes
+ *     type-specifiers abstract-declarator declarator-attributes
  *
  * A parameter may have a name or not: char *argv[] or char *[]. A name is
  * declared at once, in the parameter scope, so in f(T T, T y) the second
@@ -2277,13 +2297,15 @@ static struct node *parse_compound_statement(struct parser *p)
  */
 static struct node *parse_parameter_declaration(struct parser *p)
 {
-    struct node *param;
+    struct node *param, *attrs;
     struct token start;
 
     param = new_node(NODE_PARAM);
     start = p->tok;
     param->type = parse_declarator_type(p, parse_type_specifiers(p, &param->def, &param->storage,
-        &param->is_inline, &param->attrs), &param->tok, NAME_OPTIONAL);
+        &param->is_inline, &attrs), &param->tok, NAME_OPTIONAL);
+    parse_declarator_attributes(p, param);
+    add_attributes(param, attrs);
     if (param->tok.len > 0) {
         declare(p, param);
     } else {
@@ -2387,6 +2409,8 @@ static struct node *parse_external_declaration(struct parser *p)
         return first;
     }
     first = parse_init_declarator(p, base, storage, is_inline);
+    if (first->kind == NODE_FUNC && first->attrs != NULL && p->tok.kind == TOK_LBRACE)
+        error(p, "a function definition has its attributes before its declarator, not after it");
     add_attributes(first, attrs);
     if (first->kind == NODE_FUNC && p->tok.kind != TOK_COMMA && p->tok.kind != TOK_SEMI) {
         outer = begin_scope(p);

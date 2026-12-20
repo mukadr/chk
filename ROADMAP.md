@@ -713,8 +713,10 @@ Steps, in order:
    (so `format(printf, 1, 2)` and `mode(DI)` hold names nothing declares; what each means is the
    semantic phase's, in milestone 2). A declaration keeps its attributes in `attrs`: those among
    the specifiers, in any position, go to each name declared, and to a type name's node; a
-   declarator's own (214) join them. Then come those of a tag and of a body, of a member and an
-   enumerator, after a `*` and in a type name's declarator, and on a statement or a label.
+   declarator's own (214), after it and before an initializer, or after a member's width, follow
+   them. GCC rejects them between a function definition's declarator and its body, and so does
+   chk. Then come those of a tag and of a body, of an enumerator, after a `*` and in a type
+   name's declarator, and on a statement or a label.
 6. **`asm`**, in every form.
 7. **GNU expressions and statements:** `typeof` and `__auto_type`, statement expressions, `?:`
    with no middle, case ranges, designator ranges `[a ... b]`, labels as values and `goto *p`,
