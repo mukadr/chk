@@ -13,7 +13,7 @@ chk: $(OBJS)
 main.o: alloc.h ast.h chk.h options.h parser.h pp.h scanner.h sema.h target.h type.h u64.h
 alloc.o: alloc.h
 scanner.o: alloc.h chk.h scanner.h
-pp.o: alloc.h options.h pp.h scanner.h target.h type.h
+pp.o: alloc.h chk.h options.h pp.h scanner.h target.h type.h
 parser.o: alloc.h ast.h chk.h options.h parser.h pp.h scanner.h target.h type.h u64.h
 ast.o: alloc.h ast.h scanner.h type.h u64.h
 type.o: alloc.h type.h

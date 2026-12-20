@@ -704,7 +704,12 @@ Steps, in order:
    with no middle, case ranges, designator ranges `[a ... b]`, labels as values and `goto *p`,
    `__label__`, casts to a union.
 8. **The builtins**, as keywords and as known functions.
-9. **The preprocessor's GNU parts**, and `#include MACRO`.
+9. **The preprocessor's GNU parts**, and `#include MACRO`. `__has_attribute` (205) is a built-in
+   of GNU C, which works like a function-like macro, anywhere: its operand is macro-expanded, as
+   GCC's is, and must be a name or `scope::name`; the answer is GCC 16's, from a table of the
+   attributes it knows on x86, each value checked against it (1, or C23's 202311 for a standard
+   attribute, plain; `gnu::` and `__gnu__::` are the scopes it knows). It came first, as the
+   kernel's `compiler_types.h` asks it before any declaration.
 10. **The semantic phase under GNU C** (milestone 2): the relaxed rules, the builtins' types,
     struct layout and attributes, the GNU expressions' types.
 

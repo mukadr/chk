@@ -7,6 +7,7 @@
 #include <string.h>
 #include <time.h>
 #include "alloc.h"
+#include "chk.h"
 #include "pp.h"
 
 static void predefine(struct pp *pp, const char *definition, int is_standard);
@@ -175,11 +176,13 @@ static struct macro *find_macro(struct pp *pp, struct token t)
 
 /*
  * Is t the name of a macro that C predefines, and chk works out where it is
- * used, rather than keeping it in pp->macros? See builtin_value.
+ * used, rather than keeping it in pp->macros? See builtin_value. In GNU C,
+ * GCC's __has_attribute is one too, which works like a function-like macro:
+ * see has_attribute.
  */
-static int is_builtin(struct token t)
+static int is_builtin(struct pp *pp, struct token t)
 {
-    return is_word(t, "__LINE__") || is_word(t, "__FILE__");
+    return is_word(t, "__LINE__") || is_word(t, "__FILE__") || (pp->options->gnu && is_word(t, "__has_attribute"));
 }
 
 /*
@@ -189,8 +192,55 @@ static int is_builtin(struct token t)
  */
 static int is_defined(struct pp *pp, struct token t)
 {
-    return find_macro(pp, t) != NULL || is_builtin(t);
+    return find_macro(pp, t) != NULL || is_builtin(pp, t);
 }
+
+/*
+ * The attributes GCC 16 knows on x86, as __has_attribute gives them in GNU C:
+ * plain, and with the scope gnu::. A GNU attribute is 1 either way; one C23
+ * also has is its version plain, and gnu:: may not know it. Each value is
+ * GCC's. Sorted by name, as strcmp orders them.
+ */
+static const struct {
+    const char *name;
+    long plain;
+    int gnu;
+} gnu_attributes[] = {
+    { "access", 1L, 1 }, { "alias", 1L, 1 }, { "aligned", 1L, 1 }, { "alloc_align", 1L, 1 }, { "alloc_size", 1L, 1 },
+    { "always_inline", 1L, 1 }, { "artificial", 1L, 1 }, { "assume", 1L, 1 }, { "assume_aligned", 1L, 1 },
+    { "btf_decl_tag", 1L, 1 }, { "btf_type_tag", 1L, 1 }, { "cdecl", 1L, 1 }, { "cf_check", 1L, 1 },
+    { "cleanup", 1L, 1 }, { "cold", 1L, 1 }, { "common", 1L, 1 }, { "const", 1L, 1 }, { "constructor", 1L, 1 },
+    { "copy", 1L, 1 }, { "counted_by", 1L, 1 }, { "deprecated", 202311L, 1 }, { "designated_init", 1L, 1 },
+    { "destructor", 1L, 1 }, { "error", 1L, 1 }, { "expected_throw", 1L, 1 }, { "externally_visible", 1L, 1 },
+    { "fallthrough", 202311L, 1 }, { "fastcall", 1L, 1 }, { "fd_arg", 1L, 1 }, { "fd_arg_read", 1L, 1 },
+    { "fd_arg_write", 1L, 1 }, { "fentry_name", 1L, 1 }, { "fentry_section", 1L, 1 }, { "flag_enum", 1L, 1 },
+    { "flatten", 1L, 1 }, { "force_align_arg_pointer", 1L, 1 }, { "format", 1L, 1 }, { "format_arg", 1L, 1 },
+    { "function_return", 1L, 1 }, { "gcc_struct", 1L, 1 }, { "gnu_inline", 1L, 1 }, { "hardbool", 1L, 1 },
+    { "hot", 1L, 1 }, { "ifunc", 1L, 1 }, { "indirect_branch", 1L, 1 }, { "indirect_return", 1L, 1 },
+    { "interrupt", 1L, 1 }, { "leaf", 1L, 1 }, { "malloc", 1L, 1 }, { "may_alias", 1L, 1 },
+    { "maybe_unused", 202311L, 0 }, { "mode", 1L, 1 }, { "ms_abi", 1L, 1 }, { "ms_hook_prologue", 1L, 1 },
+    { "ms_struct", 1L, 1 }, { "musttail", 1L, 1 }, { "naked", 1L, 1 }, { "no_address_safety_analysis", 1L, 1 },
+    { "no_caller_saved_registers", 1L, 1 }, { "no_icf", 1L, 1 }, { "no_instrument_function", 1L, 1 },
+    { "no_profile_instrument_function", 1L, 1 }, { "no_reorder", 1L, 1 }, { "no_sanitize", 1L, 1 },
+    { "no_sanitize_address", 1L, 1 }, { "no_sanitize_coverage", 1L, 1 }, { "no_sanitize_thread", 1L, 1 },
+    { "no_sanitize_undefined", 1L, 1 }, { "no_split_stack", 1L, 1 }, { "no_stack_limit", 1L, 1 },
+    { "no_stack_protector", 1L, 1 }, { "nocf_check", 1L, 1 }, { "noclone", 1L, 1 }, { "nocommon", 1L, 1 },
+    { "nodirect_extern_access", 1L, 1 }, { "nodiscard", 202311L, 0 }, { "noinit", 1L, 1 }, { "noinline", 1L, 1 },
+    { "noipa", 1L, 1 }, { "nonnull", 1L, 1 }, { "nonnull_if_nonzero", 1L, 1 }, { "nonstring", 1L, 1 },
+    { "noplt", 1L, 1 }, { "noreturn", 202311L, 1 }, { "nothrow", 1L, 1 }, { "null_terminated_string_arg", 1L, 1 },
+    { "objc_nullability", 1L, 1 }, { "optimize", 1L, 1 }, { "packed", 1L, 1 }, { "patchable_function_entry", 1L, 1 },
+    { "persistent", 1L, 1 }, { "pure", 1L, 1 }, { "regparm", 1L, 1 }, { "reproducible", 202311L, 1 },
+    { "retain", 1L, 1 }, { "returns_nonnull", 1L, 1 }, { "returns_twice", 1L, 1 }, { "scalar_storage_order", 1L, 1 },
+    { "section", 1L, 1 }, { "sentinel", 1L, 1 }, { "simd", 1L, 1 }, { "sseregparm", 1L, 1 },
+    { "stack_protect", 1L, 1 }, { "stdcall", 1L, 1 }, { "strict_flex_array", 1L, 1 }, { "strub", 1L, 1 },
+    { "symver", 1L, 1 }, { "sysv_abi", 1L, 1 }, { "tainted_args", 1L, 1 }, { "target", 1L, 1 },
+    { "target_clones", 1L, 1 }, { "target_version", 1L, 1 }, { "thiscall", 1L, 1 }, { "tls_model", 1L, 1 },
+    { "transparent_union", 1L, 1 }, { "unavailable", 1L, 1 }, { "uninitialized", 1L, 1 },
+    { "unsequenced", 202311L, 1 }, { "unused", 1L, 1 }, { "used", 1L, 1 }, { "vector_size", 1L, 1 },
+    { "visibility", 1L, 1 }, { "warn_if_not_aligned", 1L, 1 }, { "warn_unused", 1L, 1 },
+    { "warn_unused_result", 1L, 1 }, { "warning", 1L, 1 }, { "weak", 1L, 1 }, { "weakref", 1L, 1 },
+    { "zero_call_used_regs", 1L, 1 },
+};
 
 /* The name after #define or #undef, which must be on the directive's line. */
 static struct token macro_name(struct pp *pp, struct token directive)
@@ -350,9 +400,9 @@ static void check_redefinable(struct pp *pp, struct token directive, struct toke
 
     if (is_word(name, "defined"))
         pp_error(pp, name, "can't #%.*s 'defined': it is an operator", directive.len, directive.start);
-    if (is_builtin(name) || (m != NULL && m->is_predefined))
-        pp_error(pp, name, "can't #%.*s '%.*s': C predefines it", directive.len, directive.start, name.len,
-            name.start);
+    if (is_builtin(pp, name) || (m != NULL && m->is_predefined))
+        pp_error(pp, name, "can't #%.*s '%.*s': %s predefines it", directive.len, directive.start, name.len,
+            name.start, is_word(name, "__has_attribute") ? "GNU C" : "C");
 }
 
 /*
@@ -2088,6 +2138,75 @@ static struct token builtin_value(struct token t)
     return t;
 }
 
+/*
+ * The value of the attribute name, or of scope::name, for __has_attribute: its
+ * entry in gnu_attributes, under either spelling, packed or __packed__, and
+ * with the scope gnu or __gnu__ if there is one. Any other name, or scope, is
+ * 0, as an attribute GCC doesn't know is.
+ */
+static long attribute_value(const struct token *scope, struct token name)
+{
+    size_t i;
+
+    if (name.len > 4 && strncmp(name.start, "__", 2) == 0 && strncmp(name.start + name.len - 2, "__", 2) == 0) {
+        name.start += 2;
+        name.len -= 4;
+    }
+    if (scope != NULL && !is_word(*scope, "gnu") && !is_word(*scope, "__gnu__"))
+        return 0;
+    for (i = 0; i < ARRAY_SIZE(gnu_attributes); i++) {
+        if (strncmp(gnu_attributes[i].name, name.start, name.len) == 0 && gnu_attributes[i].name[name.len] == '\0')
+            return scope != NULL ? gnu_attributes[i].gnu : gnu_attributes[i].plain;
+    }
+    return 0;
+}
+
+/*
+ * '__has_attribute' '(' identifier ')'
+ * '__has_attribute' '(' identifier ':' ':' identifier ')'
+ *
+ * GCC's test for an attribute, in GNU C, at name: a number, which says if GCC
+ * 16 knows it, and is 0 if not (see gnu_attributes). It works anywhere, as a
+ * function-like macro does, and so in #if. Its operand is macro-expanded
+ * first, as GCC's is, and must then be a name, with a scope if C23's :: is
+ * before it; chk has no :: token, so it is two colons.
+ */
+static struct token has_attribute(struct pp *pp, struct token name)
+{
+    struct token t, *raw = NULL, *toks;
+    int nraw = 0, ntoks, depth = 0;
+    long value;
+    char *text;
+
+    if (unexpanded_token(pp).kind != TOK_LPAREN)
+        pp_error(pp, name, "expected '(' after '__has_attribute'");
+    for (;;) {
+        t = unexpanded_token(pp);
+        if (t.kind == TOK_EOF)
+            pp_error(pp, name, "unterminated '__has_attribute'");
+        if (t.kind == TOK_RPAREN && depth == 0)
+            break;
+        depth += (t.kind == TOK_LPAREN) - (t.kind == TOK_RPAREN);
+        append(&raw, &nraw, t);
+    }
+    expand_argument(pp, raw, nraw, &toks, &ntoks);
+    if (ntoks == 1 && is_identifier(toks[0]))
+        value = attribute_value(NULL, toks[0]);
+    else if (ntoks == 4 && is_identifier(toks[0]) && toks[1].kind == TOK_COLON && toks[2].kind == TOK_COLON &&
+        is_identifier(toks[3]))
+        value = attribute_value(&toks[0], toks[3]);
+    else
+        pp_error(pp, name, "'__has_attribute' needs the name of an attribute, such as packed or gnu::packed");
+    text = alloc(3 * sizeof(long) + 1);
+    sprintf(text, "%ld", value);
+    name.kind = TOK_NUMBER;
+    name.start = text;
+    name.len = (int)strlen(text);
+    free(raw);
+    free(toks);
+    return name;
+}
+
 /* Report that t, in a use of _Pragma, isn't what should be there. */
 static void pragma_expected(struct pp *pp, struct token t, const char *what)
 {
@@ -2153,8 +2272,10 @@ struct token pp_next_token(struct pp *pp)
             continue;
         }
         m = find_macro(pp, t);
+        if (m == NULL && is_builtin(pp, t) && is_word(t, "__has_attribute"))
+            return has_attribute(pp, t);
         if (m == NULL)
-            return is_builtin(t) ? builtin_value(t) : t;
+            return is_builtin(pp, t) ? builtin_value(t) : t;
         if (is_expanding(pp, m)) {
             t.noexpand = 1;
             return t;
