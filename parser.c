@@ -1861,16 +1861,22 @@ static struct node *parse_statement(struct parser *p)
 /*
  * A declaration with no declarator, struct S; or struct S { ... };, declares
  * only a tag. Only a struct, union or enum allows it: int; declares nothing,
- * and is an error. Returns the node for it: def, the node parse_tag_specifier
- * made, if it made one; or else, as for struct S const;, a node of its own,
- * linked to the tag. Returns NULL if a declarator follows.
+ * and is an error. So does a struct or union with no tag, struct { int x; };,
+ * which C99 6.7p2 forbids too: an enum with no tag declares its enumerators.
+ * In a struct, such a member is an anonymous one, but members are read by
+ * parse_struct_declaration. Returns the node for it: def, the node
+ * parse_tag_specifier made, if it made one; or else, as for struct S const;, a
+ * node of its own, linked to the tag. Returns NULL if a declarator follows.
  */
 static struct node *parse_tag_declaration(struct parser *p, struct type *base, struct node *def)
 {
     struct node *n;
 
-    if (!is_tagged(base) || !accept(p, TOK_SEMI))
+    if (!is_tagged(base) || p->tok.kind != TOK_SEMI)
         return NULL;
+    if (base->kind != TY_ENUM && base->tag.len == 0)
+        error(p, "a %s with no tag and no declarator declares nothing", base->kind == TY_STRUCT ? "struct" : "union");
+    advance(p);
     if (def != NULL)
         return def;
     n = new_tag_node(base);

@@ -1312,7 +1312,11 @@ holding such a struct, is no struct's member and no array's element, but may be 
 an object (C99 6.7.2.1p2, p16). These are checked once the struct's members' own definitions are, so
 a struct defined inside it is known. No array's elements are arrays of unknown size (180), `int
 a[][]`, as they would be incomplete (C99 6.7.5.2p1): every size but the outermost is given, or
-`[*]`; a pointer to an array of unknown size is a type like any.
+`[*]`; a pointer to an array of unknown size is a type like any. A struct or union with no tag and
+no declarator, `struct { int x; };`, declares nothing (182, C99 6.7p2), and the parser reports it
+where it reports `int;`, in a declaration; in a struct it is an anonymous member. `enum E;` was done
+in 153d. `typedef struct S;` declares the tag, and is valid C99, which GCC takes with a warning;
+chk's parser still wants a name after typedef.
 `check()` runs after `parse()`, so `--dump-ast` and plain `chk` report its errors alike.
 
 A pass over the tree after parsing, with a symbol table (the parser's name table, grown up), a tag
@@ -1325,8 +1329,6 @@ today.
 
 - the type of a bit-field member narrower than `int`, which promotes to `int` (C99 6.3.1.1): its
   width is known since 172e
-- declarations that declare nothing usable: `struct { int x; };`, and `enum E;`, since C89 has no
-  incomplete enums
 - storage classes ("Storage class design"): `auto` or `register` at file scope; a storage class
   other than `register` on a parameter, `typedef` included; `extern` with an initializer in a
   block; a `static` function declared in a block (a name declared `extern` and then `static` is
