@@ -9,7 +9,9 @@ design"). It is a measure, not a test: make test doesn't run it.
 BUILD is a kernel's output directory, built with make O=BUILD and given a
 compile_commands.json by the kernel's scripts/clang-tools/gen_compile_commands.py.
 Of each compile command chk gets what it knows: -I, -D, -U, -include,
--nostdinc, -std= and the -f options that change the language.
+-nostdinc, -std= and the -f options that change the language. A command
+without -nostdinc, of a program that runs on the build machine, also gets the
+compiler's own directories, which chk has none of, as make selfcheck does.
 --gcc-cpp has the command's own compiler preprocess the file instead, with
 -E -P, so the parser can be measured before chk's preprocessor is ready.
 --parse-only is passed on to chk. MATCH keeps only the files whose path
@@ -50,6 +52,25 @@ def chk_options(args):
     return out
 
 
+SYSTEM_DIRS = {}
+
+
+def system_dirs(compiler):
+    """-I options for the directories compiler looks in for <file>, as cc -E -v lists them."""
+    if compiler not in SYSTEM_DIRS:
+        r = subprocess.run([compiler, '-E', '-v', '-x', 'c', '/dev/null'], capture_output=True, text=True)
+        lines = r.stderr.splitlines()
+        dirs = []
+        if '#include <...> search starts here:' in lines:
+            start = lines.index('#include <...> search starts here:') + 1
+            for line in lines[start:]:
+                if line.startswith('End of search list.'):
+                    break
+                dirs += ['-I', line.strip()]
+        SYSTEM_DIRS[compiler] = dirs
+    return SYSTEM_DIRS[compiler]
+
+
 def cpp_command(args, output):
     """The compile command args made to preprocess into output, with -E -P."""
     out = []
@@ -87,8 +108,9 @@ def run(entry, opts):
             finally:
                 os.unlink(pre)
         else:
-            r = subprocess.run(chk + chk_options(args[1:]) + [path], cwd=entry['directory'], capture_output=True,
-                               text=True, timeout=opts['timeout'])
+            extra = [] if '-nostdinc' in args else system_dirs(args[0])
+            r = subprocess.run(chk + chk_options(args[1:]) + extra + [path], cwd=entry['directory'],
+                               capture_output=True, text=True, timeout=opts['timeout'])
     except subprocess.TimeoutExpired:
         return path, 'timed out'
     if r.returncode == 0:
