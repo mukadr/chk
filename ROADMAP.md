@@ -683,7 +683,11 @@ Steps, in order:
    predefined macros, by the rules of `#define` and `#undef`, so a different redefinition is an
    error where GCC warns; `-include` (195), each file read in order before the file, looked for
    from the working directory, then the `-I` ones; `-nostdinc` (196), which changes nothing, as
-   chk looks only in the `-I` directories; `-ffreestanding` (197), `__STDC_HOSTED__` 0; `-std=`,
+   chk looks only in the `-I` directories; `-ffreestanding` (197), `__STDC_HOSTED__` 0; `-std=`
+   (198), where `c89` to `c23` change nothing and `gnu89` to `gnu23` turn on GNU C, which so far
+   claims GCC 16.2.1, the GCC the survey built the kernel with: `__GNUC__` 16, `__GNUC_MINOR__` 2,
+   `__GNUC_PATCHLEVEL__` 1 and `__GNUC_STDC_INLINE__`, as the kernel picks its code by them
+   (`__typeof_unqual__` from GCC 14); `__STDC_VERSION__` stays C99's until chk's C11 is done;
    `-funsigned-char`, `-fshort-wchar`, `-fms-extensions`. The kernel's C files use no `-isystem` and no `-U`.
 3. **C11:** `_Static_assert` (as a declaration, a member and a statement), `_Alignof` and
    `_Alignas`, `_Noreturn`, `_Thread_local`, `_Generic`.

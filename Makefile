@@ -10,7 +10,7 @@ MSAN_CC = clang
 chk: $(OBJS)
 	$(CC) $(CFLAGS) -o $@ $(OBJS)
 
-main.o: alloc.h ast.h options.h parser.h pp.h scanner.h sema.h target.h type.h u64.h
+main.o: alloc.h ast.h chk.h options.h parser.h pp.h scanner.h sema.h target.h type.h u64.h
 alloc.o: alloc.h
 scanner.o: alloc.h chk.h scanner.h
 pp.o: alloc.h options.h pp.h scanner.h target.h type.h

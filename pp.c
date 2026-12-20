@@ -49,6 +49,12 @@ void pp_init(struct pp *pp, const char *filename, const char *src, const struct 
     predefine(pp, "__STDC_VERSION__ 199901L", 1);
     predefine_date_time(pp);
     predefine_target(pp, options->target);
+    if (options->gnu) {         /* GNU C: chk claims to be GCC 16.2.1, the GCC it parses the extensions of */
+        predefine(pp, "__GNUC__ 16", 0);
+        predefine(pp, "__GNUC_MINOR__ 2", 0);
+        predefine(pp, "__GNUC_PATCHLEVEL__ 1", 0);
+        predefine(pp, "__GNUC_STDC_INLINE__ 1", 0);
+    }
     for (i = 0; options->macros[i] != NULL; i++)
         command_line_macro(pp, options->macros[i]);
     for (i = 0; options->forced[i] != NULL; i++)

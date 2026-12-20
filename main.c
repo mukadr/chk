@@ -3,6 +3,7 @@
 #include <string.h>
 #include "alloc.h"
 #include "ast.h"
+#include "chk.h"
 #include "options.h"
 #include "parser.h"
 #include "pp.h"
@@ -34,11 +35,35 @@ static void print_tokens(const char *path, const char *src, const struct options
         printf("\n");
 }
 
+/*
+ * Read the standard s of a -std= option into options: 1 if chk knows it, 0 if
+ * not. A gnu one is GNU C; the years are those GCC knows.
+ */
+static int read_standard(const char *s, struct options *options)
+{
+    static const char *const years[] = { "89", "90", "99", "11", "17", "18", "23" };
+    size_t i;
+
+    if (strncmp(s, "gnu", 3) == 0) {
+        options->gnu = 1;
+        s += 3;
+    } else if (s[0] == 'c') {
+        s++;
+    } else {
+        return 0;
+    }
+    for (i = 0; i < ARRAY_SIZE(years); i++) {
+        if (strcmp(s, years[i]) == 0)
+            return 1;
+    }
+    return 0;
+}
+
 static int usage(void)
 {
     fprintf(stderr, "usage: chk [--dump-ast | -E] [--parse-only] [--target=NAME] [-I dir]... [-D name[=value]]...\n"
         "           [-U name]... [-include file]... [-nostdinc] [-ffreestanding]\n"
-        "           <file>\n");
+        "           [-std=STD] <file>\n");
     return 1;
 }
 
@@ -52,6 +77,8 @@ static int usage(void)
  * if it were #include'd at the top. -nostdinc, which tells GCC not to look in
  * the system's directories, changes nothing: chk only looks in the -I ones.
  * -ffreestanding makes __STDC_HOSTED__ 0, for a program with no C library.
+ * -std= names a standard, as GCC's does: c89 to c23 change nothing, as chk
+ * accepts one language, and gnu89 to gnu23 turn on GNU C, GCC's dialect.
  * --parse-only stops after the parser: the
  * semantic phase doesn't run, and --dump-ast prints the tree with no types. -E
  * stops before the parser, so the two don't go together.
@@ -104,6 +131,12 @@ int main(int argc, char **argv)
             ;
         else if (strcmp(argv[i], "-ffreestanding") == 0)
             options.freestanding = 1;
+        else if (strncmp(argv[i], "-std=", 5) == 0) {
+            if (!read_standard(argv[i] + 5, &options)) {
+                fprintf(stderr, "chk: unknown standard '%s'\n", argv[i] + 5);
+                return 1;
+            }
+        }
         else if (strcmp(argv[i], "-include") == 0 && i + 1 < argc)
             forced[nforced++] = argv[++i];
         else if (strncmp(argv[i], "--target=", 9) == 0 && target_name == NULL)

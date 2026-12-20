@@ -26,12 +26,15 @@ Scope decisions:
 
 - chk is written in **C89**, and is built with `-std=c89 -Wall -Wextra -pedantic`. That is about
   chk's own code, and doesn't change.
-- chk *parses* C99, which includes C89, and newer standards may be added. It accepts one language,
-  with no option to pick a standard. A check that only C89 makes, such as `'long long' is not C89`,
+- chk *parses* C99, which includes C89, and newer standards may be added. It accepts one C,
+  whatever `-std=c..` names. A check that only C89 makes, such as `'long long' is not C89`,
   went away when its C99 feature was added. See ROADMAP.md, "C99 design".
+- GNU C, GCC's dialect, is the one other language: `-std=gnu..` turns it on, for the Linux kernel. It
+  defines `__GNUC__`, adds GCC's syntax and relaxes what GCC relaxes; C stays the default, and its
+  rules don't change. See ROADMAP.md, "Linux kernel design".
 - chk reads C source as written, with its directives and macros: see ROADMAP.md, "Preprocessor design",
-  for how, and for what it doesn't do yet. It parses the few GCC extensions that the system headers
-  need, and no others: see ROADMAP.md, "System headers design".
+  for how, and for what it doesn't do yet. In C, it parses the few GCC extensions that the system
+  headers need, and no others: see ROADMAP.md, "System headers design".
 - The parser is building up a tree (AST) step by step. See ROADMAP.md for the node design and which parts are covered so far.
 - The parser checks grammar only. Questions of meaning, such as undeclared names or `break` outside a
   loop, are left for the semantic phase, `sema.c`. ROADMAP.md, "Semantic phase", lists every check it owes:
