@@ -735,7 +735,10 @@ Steps, in order:
    and its labels (220b).
 7. **GNU expressions and statements:** `typeof` and `__auto_type`, statement expressions, `?:`
    with no middle, case ranges, designator ranges `[a ... b]`, labels as values and `goto *p`,
-   `__label__`, casts to a union.
+   `__label__`, casts to a union. A case range (222), `case 'a' ... 'z':`, puts a `range` node
+   where the value was, low end in `lhs` and high end in `rhs`; the semantic phase converts
+   both ends to the switch's type, and no value of one may be another case's. A range whose low
+   end is above its high end has no value, which GCC only warns about.
    `typeof` (216a) is a whole set of specifiers, as a typedef name is, in its five spellings of
    GNU C (`typeof_unqual` is C23's alone): of a type name, it is that type, which the parser
    knows; `__typeof_unqual__` drops the qualifiers, those of an array's elements too.

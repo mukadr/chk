@@ -58,7 +58,9 @@
  *     if      lhs: the condition; rhs: the then branch; els: the else branch, or NULL
  *     while   lhs: the condition; rhs: the body
  *     switch  lhs: the expression; rhs: the body
- *     case    tok: the keyword, for errors; lhs: the value; rhs: the statement the label is on
+ *     case    tok: the keyword, for errors; lhs: the value, or a range; rhs: the statement the
+ *             label is on
+ *     range   tok: its '...'; lhs: the low end; rhs: the high end (GNU C's case 'a' ... 'z')
  *     default tok: the keyword, for errors; lhs: the statement the label is on
  *     do      lhs: the body; rhs: the condition (source order)
  *     for     lhs: init, condition, step, each an expr or empty node, and init may be a
@@ -132,6 +134,7 @@ enum node_kind {
     NODE_OFFSETOF,
     NODE_PARAM,
     NODE_POSTFIX,
+    NODE_RANGE,
     NODE_RETURN,
     NODE_STATIC_ASSERT,
     NODE_STRING,

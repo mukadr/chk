@@ -42,6 +42,7 @@ struct inline_use {
 /* A case label of a switch, and its value in the type of the controlling expression. */
 struct case_value {
     struct u64 value;
+    struct u64 high;        /* the range's high end, or value for one value */
     const struct node *label;
 };
 
@@ -3683,34 +3684,56 @@ static void link_gotos(struct sema *s)
     }
 }
 
+/* Compare a and b, two values of the integer type t: below 0 if a < b, 0 if equal, above 0 if a > b. */
+static int order_values(const struct sema *s, struct u64 a, struct u64 b, const struct type *t)
+{
+    if (is_negative_value(s, a, t) != is_negative_value(s, b, t))
+        return is_negative_value(s, a, t) ? -1 : 1;
+    return u64_cmp(a, b);   /* the same sign, so in two's complement as unsigned */
+}
+
 /*
  * C99 6.8.4.2: a case's value must be an integer constant expression, and no
  * two in one switch may have the same value once converted to the promoted
  * type of its controlling expression: with an unsigned one, case -1 and case
  * 0xffffffff are the same. A constant whose value isn't known yet is not
- * compared.
+ * compared. GNU C's range, case 1 ... 3, is each value from its low end to
+ * its high end, both converted, and none of them may be another case's; one
+ * whose low end is above its high end has none, which GCC only warns about.
  */
 static void check_case(struct sema *s, const struct node *n)
 {
-    struct u64 v;
-    enum constness c = evaluate(s, n->lhs, &v);
+    const struct node *range = n->lhs->kind == NODE_RANGE ? n->lhs : NULL;
+    struct u64 v, high;
+    enum constness c, c_high;
     size_t i;
-    char text[22];
+    char text[22], text_high[22];
 
-    if (c == NOT_CONSTANT)
+    c = evaluate(s, range != NULL ? range->lhs : n->lhs, &v);
+    c_high = range != NULL ? evaluate(s, range->rhs, &high) : c;
+    if (c == NOT_CONSTANT || c_high == NOT_CONSTANT)
         error_at(n->tok, "a case value must be an integer constant expression");
-    if (c != CONSTANT || s->switch_type == NULL)
+    if (c != CONSTANT || c_high != CONSTANT || s->switch_type == NULL)
         return;
     v = converted_value(s, v, s->switch_type);
+    high = range != NULL ? converted_value(s, high, s->switch_type) : v;
+    if (order_values(s, v, high, s->switch_type) > 0)
+        return;     /* an empty range: no value to compare */
     for (i = 0; i < s->ncases; i++) {
-        if (u64_cmp(s->cases[i].value, v) == 0) {
-            u64_format(v, is_signed_type(s, s->switch_type), text);
+        if (order_values(s, v, s->cases[i].high, s->switch_type) > 0 ||
+            order_values(s, s->cases[i].value, high, s->switch_type) > 0)
+            continue;
+        u64_format(v, is_signed_type(s, s->switch_type), text);
+        if (range == NULL)
             error_at(n->tok, "case value %s is already used on line %d", text, s->cases[i].label->tok.line);
-        }
+        u64_format(high, is_signed_type(s, s->switch_type), text_high);
+        error_at(n->tok, "case range %s ... %s overlaps the case on line %d", text, text_high,
+            s->cases[i].label->tok.line);
     }
     if (may_be_full(s->ncases))
         s->cases = grow(s->cases, (s->ncases > 0 ? 2 * s->ncases : 1) * sizeof(*s->cases));
     s->cases[s->ncases].value = v;
+    s->cases[s->ncases].high = high;
     s->cases[s->ncases].label = n;
     s->ncases++;
 }
@@ -3866,7 +3889,12 @@ static void check_statement(struct sema *s, struct node *n)
         /* C99 6.8.4.2: a case label is in a switch's body, however deep */
         if (s->switches == 0)
             error_at(n->tok, "'case' outside a switch");
-        check_expression(s, n->lhs);
+        if (n->lhs->kind == NODE_RANGE) {
+            check_expression(s, n->lhs->lhs);
+            check_expression(s, n->lhs->rhs);
+        } else {
+            check_expression(s, n->lhs);
+        }
         check_case(s, n);
         check_statement(s, n->rhs);
         break;

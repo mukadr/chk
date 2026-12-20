@@ -2078,7 +2078,7 @@ static struct node *parse_asm(struct parser *p, int at_file_scope)
  *     'do' statement 'while' '(' expression ')' ';'
  *     'for' '(' for-init for-part for-part ')' statement
  *     'switch' '(' expression ')' statement
- *     'case' constant-expression ':' statement
+ *     'case' constant-expression ('...' constant-expression)? ':' statement
  *     'default' ':' statement
  *     'break' ';'
  *     'continue' ';'
@@ -2097,7 +2097,7 @@ static struct node *parse_asm(struct parser *p, int at_file_scope)
  */
 static struct node *parse_statement(struct parser *p)
 {
-    struct node *n;
+    struct node *n, *range;
     struct symbol *outer;   /* the symbols visible before a for header */
 
     if (is_declaration_start(p))
@@ -2163,6 +2163,12 @@ static struct node *parse_statement(struct parser *p)
         n = new_leaf(NODE_CASE, p->prev);
         /* a constant-expression, as in an array size: no assignment, no comma */
         n->lhs = parse_conditional_expression(p);
+        if (p->pp.options->gnu && accept(p, TOK_ELLIPSIS)) {   /* case 'a' ... 'z': GNU C's range */
+            range = new_leaf(NODE_RANGE, p->prev);
+            range->lhs = n->lhs;
+            range->rhs = parse_conditional_expression(p);
+            n->lhs = range;
+        }
         expect(p, TOK_COLON);
         n->rhs = parse_statement(p);
         break;
