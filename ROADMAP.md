@@ -766,6 +766,9 @@ Steps, in order:
    the first pointer inside, before those after its `*`, where a declarator follows; where a
    parameter list does, with its first parameter, which the dump doesn't show yet; and with
    nothing, where the list is empty or a name stands alone.
+   Attributes before a later declarator of an object or a typedef (244), as in the kernel's
+   `int a, __maybe_unused b`, are its own, before those after it; GCC takes none before a later
+   member's.
 6. **`asm`**, in every form. `asm`, `__asm` and `__asm__` are a keyword in GNU C only, as in
    GCC; in C, `asm` is a name. An asm statement (218a) has a template, a string, and in
    extended asm its outputs, inputs and what else it changes, after a `:` each: an `asm` node,

@@ -704,9 +704,29 @@ static void parse_asm_label(struct parser *p, struct node *n)
  *
  * GNU C: the attributes after a declarator are its own, as in int x
  * __attribute__((aligned(8))) = 1, or a member's after its width. n is the
- * node it declares.
+ * node it declares; they follow those it has, from before its declarator.
  */
 static void parse_declarator_attributes(struct parser *p, struct node *n)
+{
+    struct node **tail;
+
+    if (p->tok.kind != TOK_ATTRIBUTE)
+        return;
+    for (tail = &n->attrs; *tail != NULL; tail = &(*tail)->next)
+        ;
+    *tail = parse_attributes(p);
+}
+
+/*
+ * declarator-start:
+ *     attributes?
+ *
+ * GNU C: attributes before a declarator, after a ',', are its own, as in the
+ * kernel's int a, __maybe_unused b. Before the first, the specifiers have
+ * read them, and they are the declaration's. GCC takes none before a
+ * member's declarator. n is the node it declares.
+ */
+static void parse_leading_declarator_attributes(struct parser *p, struct node *n)
 {
     if (p->tok.kind == TOK_ATTRIBUTE)
         n->attrs = parse_attributes(p);
@@ -1329,6 +1349,7 @@ static struct node *parse_declarator(struct parser *p, enum node_kind kind, stru
     struct node *n;
 
     n = new_node(kind);
+    parse_leading_declarator_attributes(p, n);
     n->type = parse_declarator_type(p, base, &n->tok, NAME_REQUIRED);
     declare(p, n);
     if (kind == NODE_VAR && n->type->kind == TY_FUNC) {

@@ -1,0 +1,26 @@
+unit
+  var int a
+  var int b
+    attribute unused
+  var int c
+    attribute used
+  var int d
+    attribute used
+    attribute unused
+    attribute aligned
+      number 8
+  typedef int T
+  typedef int U
+    attribute aligned
+      number 16
+  struct S
+    field int x
+    field int
+      attribute unused
+      number 3 : int
+  func void f
+    param void
+    block
+      var int i
+      var int j
+        attribute unused
