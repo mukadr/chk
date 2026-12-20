@@ -1151,6 +1151,12 @@ static struct type *composite(struct type *a, struct type *b)
     return a;
 }
 
+/* The middle operand of the conditional n: GNU C's c ?: b has none, and c is its value. */
+static const struct node *middle(const struct node *n)
+{
+    return n->rhs != NULL ? n->rhs : n->lhs;
+}
+
 /*
  * The type of the conditional expression n, c ? a : b (C99 6.5.15): c is a
  * scalar, and of a and b, converted, two numbers have their common type, two
@@ -1158,17 +1164,19 @@ static struct type *composite(struct type *a, struct type *b)
  * a null pointer constant have the pointer's type; two pointers to compatible
  * types a pointer to their composite, and a pointer to an object and a void *
  * a void *, each with what the two point to qualified by both qualifiers.
+ * GNU C's c ?: b takes c for a, as its value is c's.
  */
 static struct type *conditional_type(struct sema *s, struct node *n)
 {
-    struct type *c = n->lhs->etype, *a = n->rhs->etype, *b = n->els->etype, *target;
+    const struct node *then = middle(n);
+    struct type *c = n->lhs->etype, *a = then->etype, *b = n->els->etype, *target;
     int quals;
 
     if (c != NULL && !is_scalar(converted(c)))
         error_at(n->tok, "the first operand of '?:' must be a scalar: a number or a pointer");
     if (a == NULL || b == NULL)
         return NULL;
-    a = operand_type(s, n->rhs);
+    a = operand_type(s, then);
     b = operand_type(s, n->els);
     if (is_arithmetic(a) && is_arithmetic(b))
         return arithmetic_type(s, a, b);
@@ -1178,7 +1186,7 @@ static struct type *conditional_type(struct sema *s, struct node *n)
         return a;
     if (a->kind == TY_PTR && is_null_pointer_constant(s, n->els))
         return a;
-    if (b->kind == TY_PTR && is_null_pointer_constant(s, n->rhs))
+    if (b->kind == TY_PTR && is_null_pointer_constant(s, then))
         return b;
     if (a->kind == TY_PTR && b->kind == TY_PTR) {
         quals = a->base->quals | b->base->quals;
@@ -2669,14 +2677,14 @@ static enum constness evaluate(struct sema *s, const struct node *n, struct u64 
         if (ca == NOT_CONSTANT)
             return NOT_CONSTANT;
         if (ca == CONSTANT) {
-            if (evaluate_unevaluated(s, truth ? n->els : n->rhs) == NOT_CONSTANT)
+            if (evaluate_unevaluated(s, truth ? n->els : middle(n)) == NOT_CONSTANT)
                 return NOT_CONSTANT;
-            cb = evaluate(s, truth ? n->rhs : n->els, &a);
+            cb = evaluate(s, truth ? middle(n) : n->els, &a);
             if (cb == CONSTANT)
                 *v = converted_value(s, a, n->etype);
             return cb;
         }
-        if (evaluate(s, n->rhs, &a) == NOT_CONSTANT || evaluate(s, n->els, &b) == NOT_CONSTANT)
+        if (evaluate(s, middle(n), &a) == NOT_CONSTANT || evaluate(s, n->els, &b) == NOT_CONSTANT)
             return NOT_CONSTANT;
         return CONSTANT_LATER;
     default:
@@ -2819,7 +2827,8 @@ static void check_expression(struct sema *s, struct node *n)
     default:
         /* cond */
         check_expression(s, n->lhs);
-        check_expression(s, n->rhs);
+        if (n->rhs != NULL)     /* GNU C's c ?: b has none: its value is c's */
+            check_expression(s, n->rhs);
         check_expression(s, n->els);
         n->etype = conditional_type(s, n);
         break;
@@ -3259,8 +3268,8 @@ static enum init_constness init_constant_kind(struct sema *s, const struct node 
         if (init_constant(s, n->lhs) != ARITHMETIC_CONSTANT)
             return NO_CONSTANT;
         if (evaluate_quietly(s, n->lhs, &v) == CONSTANT)
-            return init_constant(s, u64_is_zero(v) ? n->els : n->rhs);
-        a = init_constant(s, n->rhs);
+            return init_constant(s, u64_is_zero(v) ? n->els : middle(n));
+        a = init_constant(s, middle(n));
         b = init_constant(s, n->els);
         if (a == NO_CONSTANT || b == NO_CONSTANT)
             return NO_CONSTANT;

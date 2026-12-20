@@ -244,9 +244,13 @@ static void print_expr(const struct node *n)
         break;
     case NODE_COND:
         print_operand(n->lhs);
-        printf(" ? ");
-        print_operand(n->rhs);
-        printf(" : ");
+        if (n->rhs != NULL) {
+            printf(" ? ");
+            print_operand(n->rhs);
+            printf(" : ");
+        } else {
+            printf(" ?: ");
+        }
         print_operand(n->els);
         break;
     case NODE_CAST:

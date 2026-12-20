@@ -87,7 +87,8 @@
  *     index   lhs: the array (or pointer); rhs: the index
  *     dot     tok: the member's name; lhs: the struct or union
  *     arrow   tok: the member's name; lhs: the pointer to the struct or union
- *     cond    lhs: the condition; rhs: the "then" value; els: the "else" value
+ *     cond    lhs: the condition; rhs: the "then" value, or NULL for the condition's own
+ *             (GNU C's a ?: b); els: the "else" value
  *     cast    type: the type cast to; lhs: the operand
  *     compound
  *             type: the object's type; lhs: its init node (C99: (int[]) { 1, 2 })

@@ -793,6 +793,9 @@ Steps, in order:
    and the value's own qualifiers gone. It declares one object, a name alone, with an
    initializer that is no brace list, and nothing else; the name is declared after e, as GCC
    has it, so `__auto_type x = x + 1` means an x further out.
+   `a ?: b` (235), the middle operand left out, is a `cond` node with no `rhs`: the semantic
+   phase takes the condition for it, as its value is, so its type is `a ? a : b`'s, and it is a
+   constant as that would be.
 8. **The builtins**, as keywords and as known functions.
 9. **The preprocessor's GNU parts**, and `#include MACRO`. A character that is no other token,
    such as `@` (215), is a preprocessing token of its own (C99 6.4), as in the kernel's macros

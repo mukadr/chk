@@ -1923,9 +1923,12 @@ static struct node *parse_logical_or_expression(struct parser *p)
 /*
  * conditional-expression:
  *     logical-or-expression ('?' expression ':' conditional-expression)?
+ *     logical-or-expression '?' ':' conditional-expression     (GNU C)
  *
  * The middle operand is a full expression, since '?' and ':' bracket it.
- * The last one recurses, so a ? b : c ? d : e is a ? b : (c ? d : e).
+ * The last one recurses, so a ? b : c ? d : e is a ? b : (c ? d : e). In GNU
+ * C, the middle one may be left out, and rhs is then NULL: a ?: b is a if a
+ * isn't 0, else b, with a evaluated once.
  */
 static struct node *parse_conditional_expression(struct parser *p)
 {
@@ -1937,7 +1940,8 @@ static struct node *parse_conditional_expression(struct parser *p)
     cond = new_node(NODE_COND);
     cond->tok = p->prev;        /* the '?', for the semantic phase's errors */
     cond->lhs = n;
-    cond->rhs = parse_expression(p);
+    if (p->tok.kind != TOK_COLON || !p->pp.options->gnu)
+        cond->rhs = parse_expression(p);
     expect(p, TOK_COLON);
     cond->els = parse_conditional_expression(p);
     return cond;

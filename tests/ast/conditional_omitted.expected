@@ -1,0 +1,63 @@
+unit
+  func int g
+    param void
+  var int *p
+  var int *q
+  var long l
+  var int a
+    cond : int
+      number 3 : int
+      number 4 : int
+  var int b
+    cond : int
+      number 0 : int
+      number 4 : int
+  var char c[2 ?: 1]
+  func void f
+    param int x
+    block
+      var int *r
+        cond : int *
+          ident p -> var 4:6 : int *
+          ident q -> var 4:10 : int *
+      var long m
+        cond : long
+          ident x -> param 9:12 : int
+          ident l -> var 5:6 : long
+      var int n
+        cond : int
+          call : int
+            ident g -> func 3:5 : int (void)
+          cond : int
+            ident x -> param 9:12 : int
+            number 1 : int
+      var void *v
+        cond : int *
+          ident p -> var 4:6 : int *
+          number 0 : int
+      expr
+        cast void : void
+          ident r -> var 11:10 : int *
+      expr
+        cast void : void
+          ident m -> var 12:10 : long
+      expr
+        cast void : void
+          ident n -> var 13:9 : int
+      expr
+        cast void : void
+          ident v -> var 14:11 : void *
+  static_assert
+    binary == : int
+      cond : int
+        number 5 : int
+        number 6 : int
+      number 5 : int
+    string "the condition"
+  static_assert
+    binary == : int
+      cond : int
+        number 0 : int
+        number 6 : int
+      number 6 : int
+    string "the other"
