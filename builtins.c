@@ -6,21 +6,41 @@
  * The GCC built-ins that chk knows, in GNU C: those the Linux kernel uses, or
  * asks __has_builtin about (ROADMAP.md, "Linux kernel design"). GCC knows them
  * all, as __has_builtin(name) says; it knows many more, which chk doesn't yet.
- * Some are keywords to the parser, as they take a type: __builtin_offsetof,
- * __builtin_va_arg, __builtin_types_compatible_p. The rest are functions.
  * Sorted by name, as strcmp orders them.
+ *
+ * Each has its prototype, as GCC declares it, in a code the parser reads (see
+ * predeclare in parser.c): the return type's letter, a ':', then a letter for
+ * each parameter, and a '.' for a '...'; "v:" takes nothing. A '?' for the
+ * parameters declares it with no prototype, as for one that takes any type,
+ * as __builtin_constant_p does. The letters:
+ *
+ *     v void        b _Bool       i int         u unsigned int
+ *     l long        L unsigned long   Q unsigned long long
+ *     h unsigned short   U the 64-bit unsigned type, unsigned long or long long
+ *     z size_t      p void *      P const void *      s const char *
+ *     R unsigned long long *
+ *
+ * NULL is for one that is no function: a keyword to the parser, as it takes
+ * a type (__builtin_offsetof, __builtin_va_arg, __builtin_types_compatible_p);
+ * one the parser declares in C too (__builtin_va_start and its kind); or one
+ * chk doesn't know the type of yet.
  */
-static const char *const builtins[] = {
-    "__builtin_add_overflow", "__builtin_addcll", "__builtin_alloca", "__builtin_bswap16", "__builtin_bswap32",
-    "__builtin_bswap64", "__builtin_choose_expr", "__builtin_clz", "__builtin_clzl", "__builtin_clzll",
-    "__builtin_constant_p", "__builtin_counted_by_ref", "__builtin_ctz", "__builtin_ctzl", "__builtin_ctzll",
-    "__builtin_dynamic_object_size", "__builtin_expect", "__builtin_extract_return_addr", "__builtin_ffs",
-    "__builtin_frame_address", "__builtin_free", "__builtin_has_attribute", "__builtin_isdigit",
-    "__builtin_memcmp", "__builtin_memcpy", "__builtin_memmove", "__builtin_memset", "__builtin_mul_overflow",
-    "__builtin_object_size", "__builtin_offsetof", "__builtin_prefetch", "__builtin_return_address",
-    "__builtin_strcmp", "__builtin_strlen", "__builtin_sub_overflow", "__builtin_subcll",
-    "__builtin_thread_pointer", "__builtin_types_compatible_p", "__builtin_unreachable", "__builtin_va_arg",
-    "__builtin_va_copy", "__builtin_va_end", "__builtin_va_start"
+static const struct builtin builtins[] = {
+    { "__builtin_add_overflow", "b?" }, { "__builtin_addcll", "Q:QQQR" }, { "__builtin_alloca", "p:z" },
+    { "__builtin_bswap16", "h:h" }, { "__builtin_bswap32", "u:u" }, { "__builtin_bswap64", "U:U" },
+    { "__builtin_choose_expr", NULL }, { "__builtin_clz", "i:u" }, { "__builtin_clzl", "i:L" },
+    { "__builtin_clzll", "i:Q" }, { "__builtin_constant_p", "i?" }, { "__builtin_counted_by_ref", NULL },
+    { "__builtin_ctz", "i:u" }, { "__builtin_ctzl", "i:L" }, { "__builtin_ctzll", "i:Q" },
+    { "__builtin_dynamic_object_size", "z:Pi" }, { "__builtin_expect", "l:ll" },
+    { "__builtin_extract_return_addr", "p:p" }, { "__builtin_ffs", "i:i" }, { "__builtin_frame_address", "p:u" },
+    { "__builtin_free", "v:p" }, { "__builtin_has_attribute", NULL }, { "__builtin_isdigit", "i:i" },
+    { "__builtin_memcmp", "i:PPz" }, { "__builtin_memcpy", "p:pPz" }, { "__builtin_memmove", "p:pPz" },
+    { "__builtin_memset", "p:piz" }, { "__builtin_mul_overflow", "b?" }, { "__builtin_object_size", "z:Pi" },
+    { "__builtin_offsetof", NULL }, { "__builtin_prefetch", "v:P." }, { "__builtin_return_address", "p:u" },
+    { "__builtin_strcmp", "i:ss" }, { "__builtin_strlen", "z:s" }, { "__builtin_sub_overflow", "b?" },
+    { "__builtin_subcll", "Q:QQQR" }, { "__builtin_thread_pointer", "p:" },
+    { "__builtin_types_compatible_p", NULL }, { "__builtin_unreachable", "v:" }, { "__builtin_va_arg", NULL },
+    { "__builtin_va_copy", NULL }, { "__builtin_va_end", NULL }, { "__builtin_va_start", NULL }
 };
 
 /* Is the name of len characters one of chk's GCC built-ins? */
@@ -29,8 +49,14 @@ int is_gnu_builtin(const char *name, int len)
     size_t i;
 
     for (i = 0; i < ARRAY_SIZE(builtins); i++) {
-        if (strncmp(builtins[i], name, len) == 0 && builtins[i][len] == '\0')
+        if (strncmp(builtins[i].name, name, len) == 0 && builtins[i].name[len] == '\0')
             return 1;
     }
     return 0;
+}
+
+/* The i-th of chk's GCC built-ins, in the order above, or NULL past the last. */
+const struct builtin *gnu_builtin(size_t i)
+{
+    return i < ARRAY_SIZE(builtins) ? &builtins[i] : NULL;
 }

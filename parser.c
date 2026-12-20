@@ -5,6 +5,7 @@
 #include <string.h>
 #include "alloc.h"
 #include "ast.h"
+#include "builtins.h"
 #include "chk.h"
 #include "pp.h"
 #include "parser.h"
@@ -298,6 +299,75 @@ static struct token builtin_name(const char *start)
     return name;
 }
 
+/* The type of the letter c in a built-in's prototype, as builtins.c has the letters. */
+static struct type *builtin_type(struct parser *p, char c)
+{
+    const struct target *target = p->pp.options->target;
+
+    switch (c) {
+    case 'v':
+        return type_basic(TY_VOID);
+    case 'b':
+        return type_basic(TY_BOOL);
+    case 'i':
+        return type_basic(TY_INT);
+    case 'u':
+        return type_basic(TY_UINT);
+    case 'l':
+        return type_basic(TY_LONG);
+    case 'L':
+        return type_basic(TY_ULONG);
+    case 'Q':
+        return type_basic(TY_ULLONG);
+    case 'h':
+        return type_basic(TY_USHORT);
+    case 'U':
+        return type_basic(basic_size(target, TY_LONG) == 8 ? TY_ULONG : TY_ULLONG);
+    case 'z':
+        return type_basic(target->size_type);
+    case 'p':
+        return pointer_to(type_basic(TY_VOID));
+    case 'P':
+        return pointer_to(qualified(type_basic(TY_VOID), Q_CONST));
+    case 's':
+        return pointer_to(qualified(type_basic(TY_CHAR), Q_CONST));
+    default:    /* 'R' */
+        return pointer_to(type_basic(TY_ULLONG));
+    }
+}
+
+/*
+ * Declare the GCC built-in b as the function its prototype says: a func node
+ * of its return type, whose parameters have no names, as in a declaration;
+ * "v:" is (void), as one parameter of type void, and with '?' there is no
+ * parameter list, as in a declaration with ().
+ */
+static void predeclare_builtin(struct parser *p, const struct builtin *b)
+{
+    struct node *func, **tail;
+    const char *c;
+
+    func = new_leaf(NODE_FUNC, builtin_name(b->name));
+    func->type = builtin_type(p, b->proto[0]);
+    tail = &func->lhs;
+    if (b->proto[1] == ':' && b->proto[2] == '\0') {
+        *tail = new_leaf(NODE_PARAM, func->tok);
+        (*tail)->tok.len = 0;
+        (*tail)->type = type_basic(TY_VOID);
+    }
+    for (c = b->proto + 2; *c != '\0'; c++) {     /* nothing after a '?' */
+        if (*c == '.') {
+            *tail = new_node(NODE_ELLIPSIS);
+        } else {
+            *tail = new_leaf(NODE_PARAM, func->tok);
+            (*tail)->tok.len = 0;   /* no name, but where it is, as for an unnamed parameter */
+            (*tail)->type = builtin_type(p, *c);
+        }
+        tail = &(*tail)->next;
+    }
+    declare(p, func);
+}
+
 /*
  * Declare the names that are there before any file, at file scope, which
  * GCC's <stdarg.h>, included by <stdio.h>, uses and no header declares:
@@ -311,12 +381,15 @@ static struct token builtin_name(const char *start)
  *   declared function can, so the arguments are the semantic phase's to check.
  *
  * In GNU C, where the target has __int128, so are the typedef names
- * __int128_t and __uint128_t, as GCC has them: the kernel's u128 is one.
+ * __int128_t and __uint128_t, as GCC has them: the kernel's u128 is one. So
+ * are the GCC built-ins that are functions, with their prototypes, as
+ * builtins.c gives them: see predeclare_builtin.
  */
 static void predeclare(struct parser *p)
 {
     static const char *const functions[] = { "__builtin_va_start", "__builtin_va_end", "__builtin_va_copy" };
     struct node *func;
+    const struct builtin *b;
     size_t i;
 
     add_symbol(p, builtin_name("__builtin_va_list"), 1, type_basic(TY_VA_LIST), NULL);
@@ -328,6 +401,10 @@ static void predeclare(struct parser *p)
     if (p->pp.options->gnu && has_int128(p->pp.options->target)) {
         add_symbol(p, builtin_name("__int128_t"), 1, type_basic(TY_INT128), NULL);
         add_symbol(p, builtin_name("__uint128_t"), 1, type_basic(TY_UINT128), NULL);
+    }
+    for (i = 0; p->pp.options->gnu && (b = gnu_builtin(i)) != NULL; i++) {
+        if (b->proto != NULL)
+            predeclare_builtin(p, b);
     }
 }
 

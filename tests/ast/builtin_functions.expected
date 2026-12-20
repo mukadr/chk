@@ -1,0 +1,65 @@
+unit
+  struct S
+    field int x
+  var struct S@3:8 s
+  var struct S@3:8 t
+  var unsigned long long carry
+  func long f
+    param long x
+    block
+      expr
+        call : void *
+          ident __builtin_memcpy -> func built-in : void *(void *, const void *, unsigned long)
+          unary & : struct S@3:8 *
+            ident s -> var 3:21 : struct S@3:8
+          unary & : struct S@3:8 *
+            ident t -> var 3:24 : struct S@3:8
+          unary sizeof : unsigned long
+            ident s -> var 3:21 : struct S@3:8
+      if
+        call : long
+          ident __builtin_expect -> func built-in : long (long, long)
+          binary > : int
+            ident x -> param 5:13 : long
+            number 0 : int
+          number 0 : int
+        return
+          call : unsigned long
+            ident __builtin_bswap64 -> func built-in : unsigned long (unsigned long)
+            ident x -> param 5:13 : long
+      expr
+        call : void
+          ident __builtin_prefetch -> func built-in : void (const void *, ...)
+          unary & : struct S@3:8 *
+            ident s -> var 3:21 : struct S@3:8
+          number 1 : int
+          number 3 : int
+      expr
+        assign = : unsigned long long
+          ident carry -> var 4:20 : unsigned long long
+          call : unsigned long long
+            ident __builtin_addcll -> func built-in : unsigned long long (unsigned long long, unsigned long long, unsigned long long, unsigned long long *)
+            number 1 : int
+            number 2 : int
+            number 0 : int
+            unary & : unsigned long long *
+              ident carry -> var 4:20 : unsigned long long
+      return
+        binary + : long
+          binary + : int
+            call : int
+              ident __builtin_constant_p -> func built-in : int ()
+              ident x -> param 5:13 : long
+            call : int
+              ident __builtin_clzl -> func built-in : int (unsigned long)
+              ident x -> param 5:13 : long
+          cast long : long
+            call : unsigned long
+              ident __builtin_strlen -> func built-in : unsigned long (const char *)
+              string "abc" : char [4]
+  func void g
+    param void
+    block
+      expr
+        call : void
+          ident __builtin_unreachable -> func built-in : void (void)

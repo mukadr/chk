@@ -838,7 +838,12 @@ Steps, in order:
    the function as a `goto` is, a local one's too, and an address constant, for the kernel's
    static jump tables; outside a function it is an error. `goto *e`, a `computed_goto` node,
    needs a pointer, which an array isn't before it is converted, as GCC has it.
-8. **The builtins**, as keywords and as known functions.
+8. **The builtins**, as keywords and as known functions. Those that are functions (249) are
+   declared in GNU C before any file, as GCC has them: `builtins.c` gives each its prototype in
+   a short code, which `predeclare` reads; one that takes any type, such as
+   `__builtin_constant_p` or `__builtin_add_overflow`, is declared with `()`. Not yet:
+   `__builtin_choose_expr`, `__builtin_has_attribute` and `__builtin_counted_by_ref`, whose types
+   depend on their operands.
 9. **The preprocessor's GNU parts**, and `#include MACRO`. A character that is no other token,
    such as `@` (215), is a preprocessing token of its own (C99 6.4), as in the kernel's macros
    for the assembler, `@progbits`: `-E` prints it, `#if` takes it for no operator, and only the

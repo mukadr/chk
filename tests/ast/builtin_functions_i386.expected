@@ -1,0 +1,12 @@
+unit
+  func unsigned long long f
+    param unsigned long long x
+    block
+      return
+        binary + : unsigned long long
+          call : unsigned long long
+            ident __builtin_bswap64 -> func built-in : unsigned long long (unsigned long long)
+            ident x -> param 3:41 : unsigned long long
+          call : unsigned int
+            ident __builtin_strlen -> func built-in : unsigned int (const char *)
+            string "" : char [1]
