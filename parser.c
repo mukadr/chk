@@ -2095,11 +2095,13 @@ static struct node **parse_asm_operands(struct parser *p, struct node **tail, en
 
 /*
  * asm-statement:
- *     'asm' asm-qualifier* '(' string (':' asm-operand-list (':' asm-operand-list (':' asm-clobbers)?)?)? ')' ';'
+ *     'asm' asm-qualifier* '(' string (':' asm-operand-list (':' asm-operand-list (':' asm-clobbers
+ *         (':' asm-labels)?)?)?)? ')' ';'
  *
  * asm-qualifier:
  *     'volatile'
  *     'inline'
+ *     'goto'
  *
  * asm-operand-list:
  *     (asm-operand (',' asm-operand)*)?
@@ -2107,23 +2109,42 @@ static struct node **parse_asm_operands(struct parser *p, struct node **tail, en
  * asm-clobbers:
  *     (string (',' string)*)?
  *
+ * asm-labels:
+ *     identifier (',' identifier)*
+ *
  * GNU C's asm puts the template, the text of the instructions, in the
  * program; extended asm also gives the outputs it writes, the inputs it
  * reads and what else it changes, each section after a ':', and any may be
- * empty: asm ("" ::: "memory"). At file scope, where at_file_scope is 1, it
+ * empty: asm ("" ::: "memory"). asm goto may jump to a label of the
+ * function, and lists them all in a fifth section, which it must have and
+ * only it may: asm goto ("jmp %l0" :::: out). At file scope, where at_file_scope is 1, it
  * takes no qualifiers, as GCC's doesn't. The meaning of the constraints is
  * the target's, which chk leaves to the compiler.
  */
+/* Parse the labels of an asm goto, each a node at *tail, as asm-labels says (see parse_asm). */
+static void parse_asm_labels(struct parser *p, struct node **tail)
+{
+    do {
+        if (p->tok.kind != TOK_IDENT)
+            expected(p, "identifier, a label 'asm goto' may jump to");
+        *tail = new_leaf(NODE_ASM_GOTO, p->tok);
+        tail = &(*tail)->next;
+        advance(p);
+    } while (accept(p, TOK_COMMA));
+}
+
 static struct node *parse_asm(struct parser *p, int at_file_scope)
 {
     struct node *n, **tail;
-    int flag;
+    int flag, sections = 0;     /* how many ':' it has */
 
     expect(p, TOK_ASM);
     n = new_node(NODE_ASM);
     n->tok = p->prev;
-    while (!at_file_scope && (qualifier_flag(p->tok.kind) != 0 || p->tok.kind == TOK_INLINE)) {
-        flag = p->tok.kind == TOK_VOLATILE ? ASM_VOLATILE : p->tok.kind == TOK_INLINE ? ASM_INLINE : 0;
+    while (!at_file_scope && (qualifier_flag(p->tok.kind) != 0 || p->tok.kind == TOK_INLINE ||
+        p->tok.kind == TOK_GOTO)) {
+        flag = p->tok.kind == TOK_VOLATILE ? ASM_VOLATILE : p->tok.kind == TOK_INLINE ? ASM_INLINE :
+            p->tok.kind == TOK_GOTO ? ASM_GOTO : 0;
         if (flag == 0)
             error(p, "'%.*s' is not a qualifier of 'asm'", p->tok.len, p->tok.start);
         if (n->asm_quals & flag)
@@ -2140,10 +2161,17 @@ static struct node *parse_asm(struct parser *p, int at_file_scope)
         tail = parse_asm_operands(p, tail, NODE_ASM_OUTPUT);
         if (accept(p, TOK_COLON)) {
             tail = parse_asm_operands(p, tail, NODE_ASM_INPUT);
-            if (accept(p, TOK_COLON))
-                parse_asm_operands(p, tail, NODE_ASM_CLOBBER);
+            if (accept(p, TOK_COLON)) {
+                tail = parse_asm_operands(p, tail, NODE_ASM_CLOBBER);
+                if ((n->asm_quals & ASM_GOTO) && accept(p, TOK_COLON)) {
+                    parse_asm_labels(p, tail);
+                    sections = 4;
+                }
+            }
         }
     }
+    if ((n->asm_quals & ASM_GOTO) && sections < 4)
+        expected(p, "':', before the labels of 'asm goto'");
     expect(p, TOK_RPAREN);
     expect(p, TOK_SEMI);
     return n;

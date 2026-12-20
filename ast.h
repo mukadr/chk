@@ -46,6 +46,8 @@
  *             rhs: the expression
  *     asm_clobber
  *             lhs: what the asm changes, a string, such as "memory"
+ *     asm_goto
+ *             tok: a label that asm goto may jump to; decl: the label node
  *     type    type: the type a type-name names, e.g. in sizeof (int *)
  *     block   lhs: declarations, then statements
  *     empty   (the statement ';')
@@ -102,6 +104,7 @@ enum node_kind {
     NODE_ARROW,
     NODE_ASM,
     NODE_ASM_CLOBBER,
+    NODE_ASM_GOTO,
     NODE_ASM_INPUT,
     NODE_ASM_OUTPUT,
     NODE_ASSIGN,
@@ -192,7 +195,7 @@ struct node {
     struct node *attrs; /* var, func, param, typedef, field, type: the attribute nodes written for it
                            (GNU C), in source order, or NULL */
     int has_body;       /* struct, union, enum: 1 if it has a body, even one with no members (GNU C) */
-    int asm_quals;      /* asm: any of ASM_VOLATILE and ASM_INLINE, or 0 */
+    int asm_quals;      /* asm: any of ASM_VOLATILE, ASM_INLINE and ASM_GOTO, or 0 */
     struct node *asm_label;     /* var, func, typedef: the name asm ("y") gives it for the assembler,
                                    a string, or NULL (GNU C) */
 };
@@ -200,7 +203,8 @@ struct node {
 /* The qualifiers of an asm statement, as flags (GNU C). */
 enum {
     ASM_VOLATILE = 1,
-    ASM_INLINE = 2
+    ASM_INLINE = 2,
+    ASM_GOTO = 4        /* asm goto, which may jump to the labels it lists */
 };
 
 struct node *new_node(enum node_kind kind);

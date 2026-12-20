@@ -745,8 +745,11 @@ Steps, in order:
    (220a), `register unsigned long sp asm("rsp")`, comes after a declarator and before its
    attributes, on an object, a function's declaration or a typedef, in `asm_label`; GCC takes
    none on a parameter, a member or a function's definition, and nor does chk. With one,
-   `register` may stand at file scope, for a global register variable. Then comes `asm goto`
-   and its labels (220b).
+   `register` may stand at file scope, for a global register variable. `asm goto` (230), with
+   `goto` a third qualifier, lists the labels it may jump to in a fifth section, after the
+   clobbers, which it must have and only it may: `asm goto ("jmp %l0" :::: out)`. Each is an
+   `asm_goto` node, which the semantic phase links to its label as it does a `goto`'s; a label
+   is listed once.
 7. **GNU expressions and statements:** `typeof` and `__auto_type`, statement expressions, `?:`
    with no middle, case ranges, designator ranges `[a ... b]`, labels as values and `goto *p`,
    `__label__`, casts to a union. A case range (222), `case 'a' ... 'z':`, puts a `range` node

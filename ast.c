@@ -43,6 +43,8 @@ static const char *node_name(enum node_kind kind)
         return "asm";
     case NODE_ASM_CLOBBER:
         return "asm_clobber";
+    case NODE_ASM_GOTO:
+        return "asm_goto";
     case NODE_ASM_INPUT:
         return "asm_input";
     case NODE_ASM_OUTPUT:
@@ -561,6 +563,8 @@ static void dump_node(const struct node *n, int depth)
         printf(" volatile");
     if (n->asm_quals & ASM_INLINE)
         printf(" inline");
+    if (n->asm_quals & ASM_GOTO)
+        printf(" goto");
     if ((n->kind == NODE_ASM_OUTPUT || n->kind == NODE_ASM_INPUT) && n->tok.len > 0) {
         printf(" [%.*s]", n->tok.len, n->tok.start);
         name.len = 0;

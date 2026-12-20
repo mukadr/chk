@@ -3577,6 +3577,15 @@ static void check_asm(struct sema *s, struct node *n)
     const struct type *t;
 
     for (op = n->rhs; op != NULL; op = op->next) {
+        if (op->kind == NODE_ASM_GOTO) {    /* linked to its label, as a goto is, once the function is read */
+            for (e = n->rhs; e != op; e = e->next) {
+                if (e->kind == NODE_ASM_GOTO && e->tok.len == op->tok.len &&
+                    memcmp(e->tok.start, op->tok.start, op->tok.len) == 0)
+                    error_at(op->tok, "'asm goto' lists the label '%.*s' twice", op->tok.len, op->tok.start);
+            }
+            s->gotos = add_node(s->gotos, &s->ngotos, op);
+            continue;
+        }
         if (op->kind == NODE_ASM_CLOBBER)
             continue;
         e = op->rhs;

@@ -1,0 +1,37 @@
+unit
+  var int x
+  func void f
+    param void
+    block
+      asm goto
+        string "jmp %l0"
+        asm_goto out -> label 13:1
+      asm goto
+        string ""
+        asm_clobber
+          string "memory"
+        asm_goto out -> label 13:1
+        asm_goto again -> label 11:1
+      asm volatile goto
+        string ""
+        asm_goto out -> label 13:1
+      asm inline goto
+        string ""
+        asm_goto out -> label 13:1
+      asm goto
+        string ""
+        asm_output
+          string "=r"
+          ident x -> var 3:5 : int
+        asm_goto out -> label 13:1
+      label again
+        asm goto
+          string ""
+          asm_goto later -> label 15:1
+      label out
+        return
+      label later
+        expr
+          assign = : int
+            ident x -> var 3:5 : int
+            number 1 : int
