@@ -1,0 +1,4 @@
+int a = 0, b = 1;
+int id_2, id_3;
+int in_if;
+int c = 5;

@@ -47,6 +47,7 @@ void pp_init(struct pp *pp, const char *filename, const char *src, const struct 
     pp->has_peeked = 0;
     pp->pending_bol = 0;
     pp->pending_space = 0;
+    pp->counter = 0;
     predefine(pp, "__STDC__ 1", 1);
     predefine(pp, options->freestanding ? "__STDC_HOSTED__ 0" : "__STDC_HOSTED__ 1", 1);
     predefine(pp, "__STDC_VERSION__ 199901L", 1);
@@ -185,12 +186,13 @@ static int is_has_operator(struct pp *pp, struct token t)
 /*
  * Is t the name of a macro that C predefines, and chk works out where it is
  * used, rather than keeping it in pp->macros? See builtin_value. In GNU C,
- * GCC's __has_attribute and __has_builtin are too, which work like
- * function-like macros: see has_operator.
+ * GCC's __COUNTER__ is too, and so are __has_attribute and __has_builtin, which
+ * work like function-like macros: see has_operator.
  */
 static int is_builtin(struct pp *pp, struct token t)
 {
-    return is_word(t, "__LINE__") || is_word(t, "__FILE__") || is_has_operator(pp, t);
+    return is_word(t, "__LINE__") || is_word(t, "__FILE__") || (pp->options->gnu && is_word(t, "__COUNTER__")) ||
+        is_has_operator(pp, t);
 }
 
 /*
@@ -2260,17 +2262,19 @@ static void expand(struct pp *pp, struct macro *m, struct token name, struct arg
  * flags of t: for __LINE__ the number of the line t is on, and for __FILE__ a
  * string literal that spells the name of its file, with a '\' before each
  * '"' and '\' in it. A token from a macro's body is where the macro was
- * used, so that is the line and file it gives.
+ * used, so that is the line and file it gives. GNU C's __COUNTER__ is 0 where
+ * it is first expanded, and one more at each expansion after, as GCC has it:
+ * the kernel's __UNIQUE_ID makes names with it.
  */
-static struct token builtin_value(struct token t)
+static struct token builtin_value(struct pp *pp, struct token t)
 {
     char *buf = NULL;
     size_t len = 0;
     const char *c;
 
-    if (is_word(t, "__LINE__")) {
+    if (is_word(t, "__LINE__") || is_word(t, "__COUNTER__")) {
         buf = grow(NULL, 3 * sizeof(int) + 1);      /* more digits than an int has */
-        sprintf(buf, "%d", t.line);
+        sprintf(buf, "%d", is_word(t, "__LINE__") ? t.line : pp->counter++);
         t.kind = TOK_NUMBER;
         t.start = buf;
         t.len = (int)strlen(buf);
@@ -2436,7 +2440,7 @@ struct token pp_next_token(struct pp *pp)
         if (m == NULL && is_has_operator(pp, t))
             return has_operator(pp, t);
         if (m == NULL)
-            return is_builtin(pp, t) ? builtin_value(t) : t;
+            return is_builtin(pp, t) ? builtin_value(pp, t) : t;
         if (is_expanding(pp, m)) {
             t.noexpand = 1;
             return t;

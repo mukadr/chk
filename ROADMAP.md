@@ -874,6 +874,9 @@ Steps, in order:
    `#include TRACE_INCLUDE(TRACE_INCLUDE_FILE)` needs.
    `_Pragma`'s operand (243) is macro-expanded first in GNU C, as GCC does even in C, so the
    kernel's `_Pragma(__diag_str(GCC diagnostic push))` makes its string there.
+   `__COUNTER__` (253) is GNU C's predefined macro, worked out where it is used as `__LINE__`
+   is: 0 at its first expansion, then one more each time, as GCC has it; the kernel's
+   `__UNIQUE_ID` pastes it into names, so the parser never saw two declarations of one.
 10. **The semantic phase under GNU C** (milestone 2): the relaxed rules, the builtins' types,
     struct layout and attributes, the GNU expressions' types.
     `check` takes the options (250), so it knows GNU C. A `void *` and a pointer to a function

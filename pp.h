@@ -65,6 +65,7 @@ struct pp {
     int has_peeked;
     int pending_bol;        /* flags of a macro that expanded to nothing, for the next token */
     int pending_space;
+    int counter;            /* GNU C's __COUNTER__: the value of its next use */
 };
 
 char *read_file(const char *path);
