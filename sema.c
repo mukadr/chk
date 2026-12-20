@@ -692,7 +692,8 @@ static void check_definition(struct sema *s, struct node *f)
  * the tag has one already. Every node that declares a tag again in one scope
  * is linked to the first (see parser.c, declare_tag), so a body whose tag's
  * first node is that of an earlier body defines the tag twice (C99 6.7.2.3).
- * enum E; alone, before E's body, is a use of an incomplete enum.
+ * enum E; alone, before E's body, is a use of an incomplete enum, which GNU C
+ * allows: see check_type.
  */
 static void check_tag_node(struct sema *s, struct node *n)
 {
@@ -700,7 +701,7 @@ static void check_tag_node(struct sema *s, struct node *n)
     size_t i;
 
     check_tag_kind(n->tok, n->kind, n->decl);
-    if (n->kind == NODE_ENUM && n->lhs == NULL && !is_complete_tag(s, tag_of(n)))
+    if (n->kind == NODE_ENUM && n->lhs == NULL && !s->gnu && !is_complete_tag(s, tag_of(n)))
         error_at(n->tok, "'enum %.*s' is used before its enumerators", n->tok.len, n->tok.start);
     if (!n->has_body || n->tok.len == 0)    /* struct S;, or an untagged body: no other can be its tag's */
         return;
@@ -755,8 +756,12 @@ static void check_type(struct sema *s, struct type *t)
     for (; t != NULL; t = t->base) {
         if (is_tagged(t))
             check_tag_kind(t->tag, tag_node_kind(t->kind), t->decl);
-        /* C99 6.7.2.3: enum E only after E's enumerators, as C has no incomplete enum */
-        if (t->kind == TY_ENUM && !is_complete(s, t))
+        /*
+         * C99 6.7.2.3: enum E only after E's enumerators, as C has no
+         * incomplete enum. GNU C has, as GCC has it, which the kernel declares
+         * functions with, as a struct before its body.
+         */
+        if (t->kind == TY_ENUM && !s->gnu && !is_complete(s, t))
             error_at(t->tag, "'enum %.*s' is used before its enumerators", t->tag.len, t->tag.start);
         /* C99 6.7.5.2: any array's element is complete, in a pointer, a parameter or a cast too */
         if (t->kind == TY_ARRAY && !is_complete(s, t->base)) {

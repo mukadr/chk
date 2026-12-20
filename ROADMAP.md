@@ -908,6 +908,11 @@ Steps, in order:
     An address cast to an integer as wide as a pointer stays an address constant in GNU C (259),
     as GCC has it, so the kernel's `__ADDRESSABLE`, a static `(void *)(uintptr_t)&x`, is constant;
     a narrower integer, or one multiplied, is not, and in C none is, as C99 6.6p9 has it.
+    An enum may be named before its enumerators in GNU C (260), as GCC has it: an incomplete
+    type, as a struct before its body, so the kernel declares functions that return one, and
+    an object, a member or `sizeof` of it is still an error. Reading a value through a pointer to
+    an incomplete type, as `*p` with `struct T *p`, is accepted, for a struct as for an enum:
+    C99 makes it undefined, no constraint, but GCC rejects it, and chk may too, later.
 
 Each is several steps; the survey's first errors pick the order within them. Some steps fix what the
 survey shows chk did wrong all along: pp-numbers (202), which the scanner read as constants, so
