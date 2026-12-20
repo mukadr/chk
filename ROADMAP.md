@@ -708,6 +708,8 @@ Steps, in order:
    A struct or union with no members (213), `struct S {}`, is GNU C's, and its size is 0: the
    kernel's come from a configuration that leaves out every member. `has_body` tells it from
    `struct S;`, which has no body; an enum has none that is empty, in GNU C either.
+   A `;` that ends no declaration (221), at file scope or among a struct's members, as the
+   kernel's `KCFI_REFERENCE(f);` leaves one, is nothing in GNU C, and an error in C.
 5. **Attributes**, in every position. `__attribute__` (212a) is a keyword of GNU C; each attribute
    in it becomes an `attribute` node, its name as written and its arguments read as expressions
    (so `format(printf, 1, 2)` and `mode(DI)` hold names nothing declares; what each means is the

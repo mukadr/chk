@@ -1,0 +1,6 @@
+unit
+  var int x
+  struct S
+    field int a
+    field int b
+  struct T {}

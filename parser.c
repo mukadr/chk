@@ -1069,7 +1069,7 @@ static struct node *parse_static_assert(struct parser *p);
 
 /*
  * The body of a struct or union, between its braces:
- *     (extension (struct-declaration | static-assert-declaration))+
+ *     (extension (struct-declaration | static-assert-declaration) | gnu-semicolon)+
  * Returns the list of fields, and of the structs defined and the assertions
  * among them. GNU C allows a body with none, struct S {}, whose size is 0:
  * the kernel has them, where a configuration leaves out every member.
@@ -1083,8 +1083,11 @@ static struct node *parse_struct_body(struct parser *p)
         return NULL;
     if (p->tok.kind == TOK_RBRACE)
         error(p, "a struct or union with no members is GNU C");
+    first = NULL;
     tail = &first;
     do {
+        if (p->pp.options->gnu && accept(p, TOK_SEMI))     /* struct S { int a;; } */
+            continue;
         skip_extension(p);
         if (p->tok.kind == TOK_STATIC_ASSERT)
             *tail = parse_static_assert(p);
@@ -2649,7 +2652,13 @@ static struct node *parse_external_declaration(struct parser *p)
 
 /*
  * translation-unit:
- *     external-declaration* EOF
+ *     (external-declaration | gnu-semicolon)* EOF
+ *
+ * gnu-semicolon:
+ *     ';'
+ *
+ * GNU C takes a ';' that ends no declaration, as a macro may leave one, in
+ * KCFI_REFERENCE(f);, and so among a struct's members.
  */
 static struct node *parse_translation_unit(struct parser *p)
 {
@@ -2659,6 +2668,8 @@ static struct node *parse_translation_unit(struct parser *p)
     unit = new_node(NODE_UNIT);
     tail = &unit->lhs;
     while (p->tok.kind != TOK_EOF) {
+        if (p->pp.options->gnu && accept(p, TOK_SEMI))
+            continue;
         *tail = parse_external_declaration(p);
         while (*tail != NULL)   /* a declaration may bring several nodes */
             tail = &(*tail)->next;
