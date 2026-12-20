@@ -1306,7 +1306,9 @@ in a block, but C99 makes it an error. No member has function type (179). A flex
 as one and an unnamed bit-field doesn't, and in no union; a struct that ends in one, or a union
 holding such a struct, is no struct's member and no array's element, but may be a union's member or
 an object (C99 6.7.2.1p2, p16). These are checked once the struct's members' own definitions are, so
-a struct defined inside it is known.
+a struct defined inside it is known. No array's elements are arrays of unknown size (180), `int
+a[][]`, as they would be incomplete (C99 6.7.5.2p1): every size but the outermost is given, or
+`[*]`; a pointer to an array of unknown size is a type like any.
 `check()` runs after `parse()`, so `--dump-ast` and plain `chk` report its errors alike.
 
 A pass over the tree after parsing, with a symbol table (the parser's name table, grown up), a tag

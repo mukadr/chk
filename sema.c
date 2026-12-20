@@ -425,8 +425,10 @@ static int has_flexible(const struct sema *s, const struct type *t);
 /*
  * The types that can't exist (C99 6.7.5.2-3), in the type of the node n, a
  * declaration or a type name: a function returning an array or a function, an
- * array of functions or of void. A func node's type is what it returns. The
- * types of a function's parameters are checked with their param nodes.
+ * array of functions, of void, or of arrays of unknown size, whose elements are
+ * incomplete; [*] has a size, one not known till the function runs. A func
+ * node's type is what it returns. The types of a function's parameters are
+ * checked with their param nodes.
  */
 static void check_shape(const struct sema *s, const struct node *n)
 {
@@ -445,6 +447,8 @@ static void check_shape(const struct sema *s, const struct node *n)
             shape_error(n, "an array of functions");
         if (t->kind == TY_ARRAY && t->base->kind == TY_VOID)
             shape_error(n, "an array of void");
+        if (t->kind == TY_ARRAY && t->base->kind == TY_ARRAY && t->base->size == NULL && !t->base->array_star)
+            shape_error(n, "an array of arrays of unknown size");   /* C99 6.7.5.2p1: of incomplete elements */
         if (t->kind == TY_ARRAY && has_flexible(s, t->base))     /* C99 6.7.2.1p2 */
             shape_error(n, "an array of a type with a flexible array member");
     }
