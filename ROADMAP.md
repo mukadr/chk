@@ -847,6 +847,8 @@ Steps, in order:
    must then be a string in quotes, alone, or tokens from a `<` to a `>`, which name the file as
    their spellings do, with a space between two that had one, as the kernel's
    `#include TRACE_INCLUDE(TRACE_INCLUDE_FILE)` needs.
+   `_Pragma`'s operand (243) is macro-expanded first in GNU C, as GCC does even in C, so the
+   kernel's `_Pragma(__diag_str(GCC diagnostic push))` makes its string there.
 10. **The semantic phase under GNU C** (milestone 2): the relaxed rules, the builtins' types,
     struct layout and attributes, the GNU expressions' types.
 

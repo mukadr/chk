@@ -2382,6 +2382,9 @@ static void pragma_expected(struct pp *pp, struct token t, const char *what)
  * #define DO(x) _Pragma(#x). chk ignores every pragma, so this checks the
  * form and makes no token; the '_Pragma', whose token is op, has been read.
  * Its flags go to whichever token comes next, as for an empty expansion.
+ *
+ * In GNU C, the operand is macro-expanded first, as GCC does, so the
+ * kernel's _Pragma(__diag_str(GCC diagnostic push)) makes its string there.
  */
 static void pragma_operator(struct pp *pp, struct token op)
 {
@@ -2390,10 +2393,10 @@ static void pragma_operator(struct pp *pp, struct token op)
     t = unexpanded_token(pp);
     if (t.kind != TOK_LPAREN)
         pragma_expected(pp, t, "'('");
-    t = unexpanded_token(pp);
+    t = pp->options->gnu ? pp_next_token(pp) : unexpanded_token(pp);
     if (t.kind != TOK_STRING)
         pragma_expected(pp, t, "a string literal");
-    t = unexpanded_token(pp);
+    t = pp->options->gnu ? pp_next_token(pp) : unexpanded_token(pp);
     if (t.kind != TOK_RPAREN)
         pragma_expected(pp, t, "')'");
     pp->pending_bol |= op.bol;
