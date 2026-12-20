@@ -15,7 +15,7 @@
  * as __builtin_constant_p does. The letters:
  *
  *     v void        b _Bool       i int         u unsigned int
- *     l long        L unsigned long   Q unsigned long long
+ *     l long        L unsigned long   q long long   Q unsigned long long
  *     h unsigned short   U the 64-bit unsigned type, unsigned long or long long
  *     z size_t      p void *      P const void *      s const char *
  *     R unsigned long long *
@@ -34,15 +34,18 @@ static const struct builtin builtins[] = {
     { "__builtin_clzll", "i:Q" }, { "__builtin_constant_p", "i?" }, { "__builtin_counted_by_ref", NULL },
     { "__builtin_ctz", "i:u" }, { "__builtin_ctzl", "i:L" }, { "__builtin_ctzll", "i:Q" },
     { "__builtin_dynamic_object_size", "z:Pi" }, { "__builtin_expect", "l:ll" },
-    { "__builtin_extract_return_addr", "p:p" }, { "__builtin_ffs", "i:i" }, { "__builtin_frame_address", "p:u" },
-    { "__builtin_free", "v:p" }, { "__builtin_has_attribute", NULL }, { "__builtin_isdigit", "i:i" },
-    { "__builtin_memcmp", "i:PPz" }, { "__builtin_memcpy", "p:pPz" }, { "__builtin_memmove", "p:pPz" },
-    { "__builtin_memset", "p:piz" }, { "__builtin_mul_overflow", "b?" }, { "__builtin_object_size", "z:Pi" },
-    { "__builtin_offsetof", NULL }, { "__builtin_prefetch", "v:P." }, { "__builtin_return_address", "p:u" },
-    { "__builtin_strcmp", "i:ss" }, { "__builtin_strlen", "z:s" }, { "__builtin_sub_overflow", "b?" },
-    { "__builtin_subcll", "Q:QQQR" }, { "__builtin_thread_pointer", "p:" },
-    { "__builtin_types_compatible_p", NULL }, { "__builtin_unreachable", "v:" }, { "__builtin_va_arg", NULL },
-    { "__builtin_va_copy", NULL }, { "__builtin_va_end", NULL }, { "__builtin_va_start", NULL }
+    { "__builtin_extract_return_addr", "p:p" }, { "__builtin_ffs", "i:i" }, { "__builtin_ffsl", "i:l" },
+    { "__builtin_ffsll", "i:q" }, { "__builtin_frame_address", "p:u" }, { "__builtin_free", "v:p" },
+    { "__builtin_has_attribute", NULL }, { "__builtin_isdigit", "i:i" }, { "__builtin_memcmp", "i:PPz" },
+    { "__builtin_memcpy", "p:pPz" }, { "__builtin_memmove", "p:pPz" }, { "__builtin_memset", "p:piz" },
+    { "__builtin_mul_overflow", "b?" }, { "__builtin_object_size", "z:Pi" }, { "__builtin_offsetof", NULL },
+    { "__builtin_parity", "i:u" }, { "__builtin_parityl", "i:L" }, { "__builtin_parityll", "i:Q" },
+    { "__builtin_popcount", "i:u" }, { "__builtin_popcountl", "i:L" }, { "__builtin_popcountll", "i:Q" },
+    { "__builtin_prefetch", "v:P." }, { "__builtin_return_address", "p:u" }, { "__builtin_strcmp", "i:ss" },
+    { "__builtin_strlen", "z:s" }, { "__builtin_sub_overflow", "b?" }, { "__builtin_subcll", "Q:QQQR" },
+    { "__builtin_thread_pointer", "p:" }, { "__builtin_types_compatible_p", NULL }, { "__builtin_unreachable", "v:" },
+    { "__builtin_va_arg", NULL }, { "__builtin_va_copy", NULL }, { "__builtin_va_end", NULL },
+    { "__builtin_va_start", NULL },
 };
 
 /* Is the name of len characters one of chk's GCC built-ins? */

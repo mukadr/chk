@@ -1,0 +1,72 @@
+unit
+  enum
+    enumerator CLZ = 31
+      call : int
+        ident __builtin_clz -> func built-in : int (unsigned int)
+        number 1 : int
+    enumerator CLZ0 = 32
+      call : int
+        ident __builtin_clz -> func built-in : int (unsigned int)
+        number 0 : int
+    enumerator CLZ_CUT = 32
+      call : int
+        ident __builtin_clz -> func built-in : int (unsigned int)
+        binary << : unsigned long long
+          number 1ULL : unsigned long long
+          number 33 : int
+    enumerator CLZLL = 63
+      call : int
+        ident __builtin_clzll -> func built-in : int (unsigned long long)
+        number 1 : int
+    enumerator CLZL = 63
+      call : int
+        ident __builtin_clzl -> func built-in : int (unsigned long)
+        number 1 : int
+    enumerator CTZ = 40
+      call : int
+        ident __builtin_ctzll -> func built-in : int (unsigned long long)
+        binary << : unsigned long long
+          number 1ULL : unsigned long long
+          number 40 : int
+    enumerator CTZ0 = 32
+      call : int
+        ident __builtin_ctz -> func built-in : int (unsigned int)
+        number 0 : int
+    enumerator FFS = 4
+      call : int
+        ident __builtin_ffs -> func built-in : int (int)
+        unary - : int
+          number 8 : int
+    enumerator FFS0 = 0
+      call : int
+        ident __builtin_ffs -> func built-in : int (int)
+        number 0 : int
+    enumerator FFSLL = 41
+      call : int
+        ident __builtin_ffsll -> func built-in : int (long long)
+        binary << : long long
+          number 1LL : long long
+          number 40 : int
+    enumerator POPCOUNT = 64
+      call : int
+        ident __builtin_popcountll -> func built-in : int (unsigned long long)
+        unary - : int
+          number 1 : int
+    enumerator PARITY = 1
+      call : int
+        ident __builtin_parity -> func built-in : int (unsigned int)
+        number 7 : int
+    enumerator BSWAP16 = 13330
+      call : unsigned short
+        ident __builtin_bswap16 -> func built-in : unsigned short (unsigned short)
+        number 0x1234 : int
+    enumerator BSWAP32 = 2018915346
+      call : unsigned int
+        ident __builtin_bswap32 -> func built-in : unsigned int (unsigned int)
+        number 0x12345678 : int
+  func unsigned int __ilog2_u32
+    param unsigned int
+  struct mutex
+    field int locked
+  struct kernfs_global_locks
+    field struct mutex@21:8 node_mutex[1 << (2 * ((__builtin_constant_p(32)) ? ((32 < 2) ? 0 : (63 - (__builtin_clzll(32)))) : (__ilog2_u32(32))))]

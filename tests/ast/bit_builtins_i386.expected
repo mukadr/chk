@@ -1,0 +1,20 @@
+unit
+  enum
+    enumerator CLZL = 31
+      call : int
+        ident __builtin_clzl -> func built-in : int (unsigned long)
+        number 1 : int
+    enumerator POPCOUNTL = 32
+      call : int
+        ident __builtin_popcountl -> func built-in : int (unsigned long)
+        unary - : int
+          number 1 : int
+  static_assert
+    binary == : int
+      call : unsigned long long
+        ident __builtin_bswap64 -> func built-in : unsigned long long (unsigned long long)
+        number 1 : int
+      binary << : unsigned long long
+        number 1ULL : unsigned long long
+        number 56 : int
+    string ""

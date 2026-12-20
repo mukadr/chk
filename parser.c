@@ -317,6 +317,8 @@ static struct type *builtin_type(struct parser *p, char c)
         return type_basic(TY_LONG);
     case 'L':
         return type_basic(TY_ULONG);
+    case 'q':
+        return type_basic(TY_LLONG);
     case 'Q':
         return type_basic(TY_ULLONG);
     case 'h':

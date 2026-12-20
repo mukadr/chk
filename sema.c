@@ -2408,6 +2408,69 @@ static int type_bits(const struct sema *s, const struct type *t)
 }
 
 /*
+ * The built-ins on the bits of an integer that GCC folds when its argument is
+ * a constant, each with its forms for unsigned int or int, for long, and for
+ * long long, or for 16, 32 and 64 bits.
+ */
+static const char *const bit_builtins[] = {
+    "__builtin_bswap16", "__builtin_bswap32", "__builtin_bswap64",
+    "__builtin_clz", "__builtin_clzl", "__builtin_clzll", "__builtin_ctz", "__builtin_ctzl", "__builtin_ctzll",
+    "__builtin_ffs", "__builtin_ffsl", "__builtin_ffsll", "__builtin_parity", "__builtin_parityl",
+    "__builtin_parityll", "__builtin_popcount", "__builtin_popcountl", "__builtin_popcountll"
+};
+
+/* Is n a call of one of bit_builtins? */
+static int is_bit_builtin(const struct node *n)
+{
+    size_t i;
+
+    for (i = 0; i < ARRAY_SIZE(bit_builtins); i++) {
+        if (is_builtin_call(n, bit_builtins[i]))
+            return 1;
+    }
+    return 0;
+}
+
+/*
+ * The value of the call n of one of bit_builtins, whose argument's value is
+ * a, as GCC folds it: a is converted to the parameter's type, so only the
+ * bits of its width count. clz counts the 0 bits above the highest 1, ctz those
+ * below the lowest, both the width when a is 0, as GCC 16 has it; ffs is one
+ * more than the lowest 1's place, or 0; popcount counts the 1 bits, parity
+ * whether they are odd; bswap reverses the bytes.
+ */
+static struct u64 bit_builtin_value(const struct sema *s, const struct node *n, struct u64 a)
+{
+    const char *name = n->lhs->decl->tok.start + strlen("__builtin_");
+    const struct type *param = n->lhs->decl->lhs->type;     /* a func node's parameters are in lhs */
+    struct u64 r = u64_zero();
+    int width = type_bits(s, param), i, ones = 0, low = -1, high = -1;
+
+    for (i = 0; i < width; i++) {      /* only the bits the parameter's type has */
+        if (u64_bit(a, i)) {
+            ones++;
+            high = i;
+            if (low < 0)
+                low = i;
+        }
+    }
+    if (strncmp(name, "bswap", 5) == 0) {
+        for (i = 0; i < width; i += 8)
+            r = u64_or(r, u64_shl(u64_and(u64_shr(a, i), u64_from(0xff)), width - 8 - i));
+        return r;
+    }
+    if (strncmp(name, "clz", 3) == 0)
+        return u64_from((unsigned long)(width - 1 - high));
+    if (strncmp(name, "ctz", 3) == 0)
+        return u64_from((unsigned long)(low < 0 ? width : low));
+    if (strncmp(name, "ffs", 3) == 0)
+        return u64_from((unsigned long)(low + 1));
+    if (strncmp(name, "parity", 6) == 0)
+        return u64_from((unsigned long)(ones & 1));
+    return u64_from((unsigned long)ones);   /* popcount */
+}
+
+/*
  * The value v converted to the integer type t (C99 6.3.1.2, 6.3.1.3): kept in
  * as many bits as t has and extended as t's values are, so that the 64 bits
  * hold the same number. To _Bool, anything but 0 is 1; to an unsigned type
@@ -2939,7 +3002,12 @@ static enum constness evaluate(struct sema *s, const struct node *n, struct u64 
             *v = u64_from(n->rhs->kind == NODE_STRING || init_constant(s, n->rhs) == ARITHMETIC_CONSTANT);
             return CONSTANT;
         }
-        return NOT_CONSTANT;
+        if (!is_bit_builtin(n) || n->rhs == NULL)
+            return NOT_CONSTANT;
+        ca = evaluate(s, n->rhs, &a);
+        if (ca == CONSTANT)
+            *v = converted_value(s, bit_builtin_value(s, n, a), n->etype);
+        return ca;
     default:
         return NOT_CONSTANT;
     }
@@ -3617,8 +3685,10 @@ static enum init_constness init_constant_kind(struct sema *s, const struct node 
         if (a == NO_CONSTANT || b == NO_CONSTANT)
             return NO_CONSTANT;
         return a == ARITHMETIC_CONSTANT && b == ARITHMETIC_CONSTANT ? ARITHMETIC_CONSTANT : ADDRESS_CONSTANT;
-    case NODE_CALL:     /* GNU C: __builtin_constant_p is folded, as GCC has it */
-        return is_builtin_call(n, "__builtin_constant_p") ? ARITHMETIC_CONSTANT : NO_CONSTANT;
+    case NODE_CALL:     /* GNU C: __builtin_constant_p, and the bit built-ins of a constant, are folded */
+        if (is_builtin_call(n, "__builtin_constant_p"))
+            return ARITHMETIC_CONSTANT;
+        return is_bit_builtin(n) && n->rhs != NULL ? init_constant(s, n->rhs) : NO_CONSTANT;
     default:            /* assignments, ++ and --, other calls, va_arg */
         return NO_CONSTANT;
     }

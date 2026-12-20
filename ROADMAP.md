@@ -929,6 +929,9 @@ Steps, in order:
     constant or a string, 0 for anything else, an address or a variable among them; so it is an
     integer constant itself. A `?:` on it may have anything in the arm it doesn't take, as GCC's
     manual has it, which the kernel's `ilog2` needs: a call there sizes a struct's array.
+    The built-ins on an integer's bits, `__builtin_clz`, `ctz`, `ffs`, `popcount`, `parity` and
+    `bswap`, in each width, are folded too when their argument is a constant (263b), as GCC 16
+    folds them: the argument has the parameter's width, and `clz` and `ctz` of 0 are the width.
 
 Each is several steps; the survey's first errors pick the order within them. Some steps fix what the
 survey shows chk did wrong all along: pp-numbers (202), which the scanner read as constants, so
