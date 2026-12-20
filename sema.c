@@ -2811,20 +2811,8 @@ void check(struct node *unit, const struct target *target)
     struct type *t;
     size_t i;
 
+    memset(&s, 0, sizeof(s));   /* every count 0 and every list empty, as alloc() leaves memory */
     s.target = target;
-    s.loops = 0;
-    s.switches = 0;
-    s.default_label = NULL;
-    s.labels = NULL;
-    s.gotos = NULL;
-    s.bodies = NULL;
-    s.nbodies = 0;
-    s.complete = NULL;
-    s.ncomplete = 0;
-    s.tentative = NULL;
-    s.ntentative = 0;
-    s.members = NULL;
-    memset(s.linked, 0, sizeof(s.linked));
     for (n = unit->lhs; n != NULL; n = n->next) {
         s.file_scope = 1;
         check_declaration(&s, n);

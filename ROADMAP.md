@@ -1061,8 +1061,9 @@ Steps:
 - **174a:** `check_assignable`, used by `=`.
 - **174b:** initializers that aren't a brace list, of a scalar, struct or union.
 - **174c:** calls: the number of arguments, each checked, and no `void` argument.
-- **174d:** `return`.
-- **174e:** conditions of scalar type.
+- **174d:** the semantic phase's state zeroed whole, a fix found along the way.
+- **174e:** `return`.
+- **174f:** conditions of scalar type.
 
 ### Semantic phase
 
@@ -1199,7 +1200,9 @@ qualifiers don't count. So is each argument of a call with a prototype (174c), t
 type, adjusted and unqualified: `argument 2 of 'f'`, or `of the function called` through a pointer.
 A prototype takes as many arguments as it has parameters, `(void)` none, or at least as many with
 `...`; an argument past them, or to a function declared with `()`, isn't checked, but can't be
-`void`. A `__builtin_va_list` converts to another, as `vfprintf` needs.
+`void`. A `__builtin_va_list` converts to another, as `vfprintf` needs. `check()` zeroes its whole
+state at the start (174d): fields that steps 172a to 172f added, such as `unevaluated`, were never
+set, so a value error could go unreported by chance, as MemorySanitizer showed.
 `check()` runs after `parse()`, so `--dump-ast` and plain `chk` report its errors alike.
 
 A pass over the tree after parsing, with a symbol table (the parser's name table, grown up), a tag
@@ -1260,8 +1263,8 @@ Nothing is evaluated today; every one of these is kept as written.
 
 **Types**
 
-- a `return` value against the function's type (174d), and a condition (`if`, `while`, `for`) of
-  scalar type (174e)
+- a `return` value against the function's type (174e), and a condition (`if`, `while`, `for`) of
+  scalar type (174f)
 
 ### Safe C checks (later)
 
