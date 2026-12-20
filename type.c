@@ -155,6 +155,10 @@ const char *type_name(const struct type *t)
         return "long long";
     case TY_ULLONG:
         return "unsigned long long";
+    case TY_INT128:
+        return "__int128";
+    case TY_UINT128:
+        return "unsigned __int128";
     case TY_FLOAT:
         return "float";
     case TY_DOUBLE:

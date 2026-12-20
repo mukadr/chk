@@ -1,0 +1,65 @@
+unit
+  typedef unsigned __int128 u128
+  typedef __int128 s128
+  var __int128 si
+  var unsigned __int128 big
+    binary << : unsigned __int128
+      cast unsigned __int128 : unsigned __int128
+        number 1 : int
+      number 100 : int
+  var unsigned long long low
+  var int sizes[sizeof (__int128)]
+  static_assert
+    binary != : int
+      binary << : unsigned __int128
+        cast unsigned __int128 : unsigned __int128
+          number 1 : int
+        number 64 : int
+      number 0 : int
+    string "128 bits"
+  func void f
+    param void
+    block
+      var unsigned __int128 a
+        binary * : unsigned __int128
+          ident big -> var 6:6 : unsigned __int128
+          ident low -> var 7:20 : unsigned long long
+      var __int128 b
+        binary + : __int128
+          ident si -> var 5:17 : __int128
+          number 1 : int
+      var __int128 c
+        binary + : __int128
+          ident low -> var 7:20 : unsigned long long
+          ident si -> var 5:17 : __int128
+      var unsigned long long d
+        cast unsigned long long : unsigned long long
+          binary >> : unsigned __int128
+            ident a -> var 12:10 : unsigned __int128
+            number 64 : int
+      static_assert
+        binary > : int
+          cast unsigned __int128 : unsigned __int128
+            unary - : int
+              number 1 : int
+          number 0 : int
+        string "unsigned"
+      expr
+        cast void : void
+          binary + : unsigned __int128
+            ident si -> var 5:17 : __int128
+            ident big -> var 6:6 : unsigned __int128
+      expr
+        cast void : void
+          binary + : unsigned __int128
+            ident big -> var 6:6 : unsigned __int128
+            ident si -> var 5:17 : __int128
+      expr
+        cast void : void
+          ident b -> var 13:14 : __int128
+      expr
+        cast void : void
+          ident c -> var 14:14 : __int128
+      expr
+        cast void : void
+          ident d -> var 15:24 : unsigned long long

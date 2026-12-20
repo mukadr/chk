@@ -783,8 +783,8 @@ static void predefine_float(struct pp *pp, const char *name, const struct float_
 
 /*
  * Predefine GCC's macros for the target's sizes, in bytes, and its byte order.
- * Every target chk knows is little-endian. __SIZEOF_INT128__ waits for chk to
- * have __int128, as it says there is one (ROADMAP.md, "Linux kernel design").
+ * Every target chk knows is little-endian. __SIZEOF_INT128__ says there is an
+ * __int128, as GCC has on a target whose long is 8 bytes, in C too.
  */
 static void predefine_sizes(struct pp *pp, const struct target *target)
 {
@@ -800,6 +800,8 @@ static void predefine_sizes(struct pp *pp, const struct target *target)
 
     for (i = 0; i < ARRAY_SIZE(sizes); i++)
         predefinef(pp, strlen(sizes[i].name) + 4, "%s %d", sizes[i].name, basic_size(target, sizes[i].kind));
+    if (has_int128(target))
+        predefinef(pp, 24, "__SIZEOF_INT128__ %d", basic_size(target, TY_INT128));
     predefinef(pp, 24, "__SIZEOF_POINTER__ %d", target->pointers.size);
     predefinef(pp, 24, "__SIZEOF_SIZE_T__ %d", basic_size(target, target->size_type));
     predefinef(pp, 24, "__SIZEOF_PTRDIFF_T__ %d", basic_size(target, target->ptrdiff_type));

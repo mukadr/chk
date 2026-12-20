@@ -116,6 +116,12 @@ static const struct target targets[] = {
  * The size in bytes of a basic type, or of a pointer, on the target: kind is
  * one before TY_ARRAY. A complex type is two of its real type.
  */
+/* Has the target GCC's __int128, as every one whose long is 8 bytes has? */
+int has_int128(const struct target *target)
+{
+    return target->longs.size == 8;
+}
+
 int basic_size(const struct target *target, enum type_kind kind)
 {
     switch (kind) {
@@ -138,6 +144,9 @@ int basic_size(const struct target *target, enum type_kind kind)
     case TY_LLONG:
     case TY_ULLONG:
         return target->long_longs.size;
+    case TY_INT128:
+    case TY_UINT128:
+        return 16;
     case TY_FLOAT:
         return target->floats.size;
     case TY_DOUBLE:

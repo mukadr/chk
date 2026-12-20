@@ -8,6 +8,7 @@
 #include "chk.h"
 #include "pp.h"
 #include "parser.h"
+#include "target.h"
 
 /*
  * A declared name. The parser needs these to tell a typedef name from any
@@ -351,7 +352,8 @@ enum {
     SPEC_FLOAT = 1 << 14,
     SPEC_DOUBLE = 1 << 16,
     SPEC_BOOL = 1 << 18,
-    SPEC_COMPLEX = 1 << 20
+    SPEC_COMPLEX = 1 << 20,
+    SPEC_INT128 = 1 << 22       /* GNU C's __int128 */
 };
 
 /* The weight of a type specifier token, or 0 if the token is not one. */
@@ -380,6 +382,8 @@ static int specifier_weight(enum token_kind kind)
         return SPEC_BOOL;
     case TOK_COMPLEX:
         return SPEC_COMPLEX;
+    case TOK_INT128:
+        return SPEC_INT128;
     default:
         return 0;
     }
@@ -548,6 +552,11 @@ static struct type *type_of_specifiers(int spec)
     case SPEC_UNSIGNED + 2 * SPEC_LONG:
     case SPEC_UNSIGNED + 2 * SPEC_LONG + SPEC_INT:
         return type_basic(TY_ULLONG);
+    case SPEC_INT128:                                   /* GNU C: alone, or with signed or unsigned */
+    case SPEC_SIGNED + SPEC_INT128:
+        return type_basic(TY_INT128);
+    case SPEC_UNSIGNED + SPEC_INT128:
+        return type_basic(TY_UINT128);
     case SPEC_FLOAT:
         return type_basic(TY_FLOAT);
     case SPEC_DOUBLE:
@@ -791,6 +800,9 @@ static struct type *parse_type_specifiers(struct parser *p, struct node **def, s
         } else if (is_type_specifier(p)) {
             if (type != NULL && spec == 0)     /* the type came from a typedef name or a tag */
                 error(p, "invalid combination of type specifiers");
+            if (p->tok.kind == TOK_INT128 && !has_int128(p->pp.options->target))
+                error(p, "'__int128' isn't on this target, whose long is %d bytes",
+                    basic_size(p->pp.options->target, TY_LONG));
             spec += specifier_weight(p->tok.kind);
             type = type_of_specifiers(spec);
             if (type == NULL && !is_incomplete_set(spec))

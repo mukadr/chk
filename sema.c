@@ -870,7 +870,7 @@ static void check_param(struct sema *s, struct node *param)
 /* Is t an integer type (C99 6.2.5): _Bool, char, the signed and unsigned ones, or an enum? */
 static int is_integer(const struct type *t)
 {
-    return (t->kind >= TY_BOOL && t->kind <= TY_ULLONG) || t->kind == TY_ENUM;
+    return (t->kind >= TY_BOOL && t->kind <= TY_UINT128) || t->kind == TY_ENUM;
 }
 
 /* Is t an arithmetic type (C99 6.2.5): an integer, real floating or complex type? */
@@ -934,18 +934,23 @@ static struct type *promoted(struct type *t)
     return t;
 }
 
-/* The rank of an integer type after the promotions (C99 6.3.1.1): 0 for int, 1 for long, 2 for long long. */
+/*
+ * The rank of an integer type after the promotions (C99 6.3.1.1): 0 for int,
+ * 1 for long, 2 for long long, and 3 for GNU C's __int128, the widest.
+ */
 static int rank(enum type_kind kind)
 {
     if (kind == TY_INT || kind == TY_UINT)
         return 0;
+    if (kind == TY_INT128 || kind == TY_UINT128)
+        return 3;
     return kind == TY_LONG || kind == TY_ULONG ? 1 : 2;
 }
 
 /* Is kind, an integer type after the promotions, unsigned? TY_UINT follows TY_INT, and so on. */
 static int is_unsigned(enum type_kind kind)
 {
-    return kind == TY_UINT || kind == TY_ULONG || kind == TY_ULLONG;
+    return kind == TY_UINT || kind == TY_ULONG || kind == TY_ULLONG || kind == TY_UINT128;
 }
 
 /*
@@ -2201,6 +2206,7 @@ static int is_signed_type(const struct sema *s, const struct type *t)
     case TY_INT:
     case TY_LONG:
     case TY_LLONG:
+    case TY_INT128:
         return 1;
     default:
         return 0;
@@ -2499,6 +2505,9 @@ static enum constness evaluate(struct sema *s, const struct node *n, struct u64 
     enum constness ca, cb;
     int truth;
 
+    /* GNU C's __int128 is wider than the 64 bits chk computes in: its values wait */
+    if (n->etype != NULL && (n->etype->kind == TY_INT128 || n->etype->kind == TY_UINT128))
+        return CONSTANT_LATER;
     switch (n->kind) {
     case NODE_NUMBER:
         if (n->etype == NULL || !is_integer(n->etype))

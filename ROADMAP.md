@@ -719,6 +719,10 @@ Steps, in order:
    An automatic object can't be in one, nor can a pointer be assigned to one of another address
    space, generic ones included, either way, as GCC has it. They are keywords on every target
    for now, though GCC knows them on x86 only, where it also defines `__SEG_GS` and `__SEG_FS`.
+   `__int128` (231), alone or with `signed` or `unsigned`, is GNU C's integer of 16 bytes,
+   whose rank is above `long long`'s. GCC has it on a target whose `long` is 8 bytes, and says
+   so with `__SIZEOF_INT128__`; on another, chk reports it, as GCC does. As chk computes
+   constants in 64 bits, a value of either type waits, as one of `sizeof` does.
    A struct or union with no members (213), `struct S {}`, is GNU C's, and its size is 0: the
    kernel's come from a configuration that leaves out every member. `has_body` tells it from
    `struct S;`, which has no body; an enum has none that is empty, in GNU C either.

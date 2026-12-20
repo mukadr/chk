@@ -24,6 +24,8 @@ enum type_kind {
     TY_ULONG,
     TY_LLONG,
     TY_ULLONG,
+    TY_INT128,      /* __int128, GNU C's, on a target whose long is 8 bytes: see has_int128 */
+    TY_UINT128,     /* unsigned __int128 */
     TY_FLOAT,
     TY_DOUBLE,
     TY_LDOUBLE,
