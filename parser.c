@@ -1836,6 +1836,7 @@ static struct node *parse_statement(struct parser *p)
     case TOK_RETURN:
         advance(p);
         n = new_node(NODE_RETURN);
+        n->tok = p->prev;       /* the keyword, for the semantic phase's errors */
         if (p->tok.kind != TOK_SEMI)
             n->lhs = parse_expression(p);
         expect(p, TOK_SEMI);

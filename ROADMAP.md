@@ -1205,7 +1205,9 @@ A prototype takes as many arguments as it has parameters, `(void)` none, or at l
 state at the start (174d): fields that steps 172a to 172f added, such as `unevaluated`, were never
 set, so a value error could go unreported by chance, as MemorySanitizer showed. `make msan` (174e)
 runs the corpus and chk's own source files through chk built with Clang's MemorySanitizer, so a read
-of memory never set fails at the step that makes it.
+of memory never set fails at the step that makes it. A `return` (174f) has no value in a function
+returning `void`, not even a `void` one, and has one in any other, converted as if by assignment to
+the return type: `the return`.
 `check()` runs after `parse()`, so `--dump-ast` and plain `chk` report its errors alike.
 
 A pass over the tree after parsing, with a symbol table (the parser's name table, grown up), a tag
@@ -1266,8 +1268,7 @@ Nothing is evaluated today; every one of these is kept as written.
 
 **Types**
 
-- a `return` value against the function's type (174f), and a condition (`if`, `while`, `for`) of
-  scalar type (174g)
+- a condition (`if`, `while`, `do`, `for`) of scalar type (174g)
 
 ### Safe C checks (later)
 

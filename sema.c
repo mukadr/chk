@@ -38,6 +38,7 @@ struct case_value {
 struct sema {
     const struct target *target;    /* whose sizes decide some types */
     int file_scope;     /* 1 outside any function body */
+    struct node *function;  /* the function whose body is being checked, or NULL */
     int loops;          /* the loops around the statement being checked */
     int switches;       /* the switches around it */
     struct node *default_label;     /* the default of the innermost switch so far, or NULL */
@@ -2688,6 +2689,28 @@ static void check_case(struct sema *s, const struct node *n)
 }
 
 /*
+ * The return statement n (C99 6.8.6.4): in a function returning void, it has
+ * no value, not even a void one; in any other, it has one, converted as if by
+ * assignment to the return type, unqualified.
+ */
+static void check_return(struct sema *s, struct node *n)
+{
+    struct node *f = s->function;
+    const char *mismatch;
+
+    if (f->type->kind == TY_VOID) {
+        if (n->lhs != NULL)
+            error_at(n->tok, "'return' with a value, in '%.*s', which returns void", f->tok.len, f->tok.start);
+        return;
+    }
+    if (n->lhs == NULL)
+        error_at(n->tok, "'return' with no value, in '%.*s', which returns one", f->tok.len, f->tok.start);
+    mismatch = assignment_mismatch(s, unqualified(f->type), n->lhs);
+    if (mismatch != NULL)
+        error_at(n->tok, "the return %s", mismatch);
+}
+
+/*
  * A statement, and the statements, declarations and expressions inside it.
  * A declaration has no statement inside it, and nor has an expression.
  */
@@ -2722,6 +2745,7 @@ static void check_statement(struct sema *s, struct node *n)
     case NODE_RETURN:
         if (n->lhs != NULL)
             check_expression(s, n->lhs);
+        check_return(s, n);
         break;
     case NODE_IF:
         check_expression(s, n->lhs);
@@ -2821,7 +2845,9 @@ void check(struct node *unit, const struct target *target)
         s.ngotos = 0;
         if (n->kind == NODE_FUNC && n->rhs != NULL) {
             check_definition(&s, n);
+            s.function = n;
             check_statement(&s, n->rhs);
+            s.function = NULL;
             link_gotos(&s);
         }
     }
