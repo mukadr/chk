@@ -1,0 +1,5 @@
+int in_a;
+int in_b;
+int in_angle;
+int guarded;
+int both_in_include_dir;

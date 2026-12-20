@@ -830,6 +830,10 @@ Steps, in order:
    nothing. GCC does this in every mode; chk only in GNU C, as in C99 `,` and `2` make no token.
    One case more (224): when `...` is the macro's only parameter, an empty argument drops the
    comma too, as GCC's GNU mode does, so the kernel's `__CLOBBERS_MEM()` is just `"memory"`.
+   `#include` of any other line (238) expands it first, as an argument is (C99 6.10.2p4): it
+   must then be a string in quotes, alone, or tokens from a `<` to a `>`, which name the file as
+   their spellings do, with a space between two that had one, as the kernel's
+   `#include TRACE_INCLUDE(TRACE_INCLUDE_FILE)` needs.
 10. **The semantic phase under GNU C** (milestone 2): the relaxed rules, the builtins' types,
     struct layout and attributes, the GNU expressions' types.
 

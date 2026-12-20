@@ -1585,6 +1585,51 @@ static void enter_file(struct pp *pp, char *path, char *src, int dir)
 }
 
 /*
+ * The header name of an #include whose line, from its token first on, is no
+ * header name as written (C99 6.10.2p4): the line is macro-expanded, as an
+ * argument is, and must then be a string in quotes, alone, or tokens from a
+ * '<' to a '>', which name the file as their spellings do, a space between
+ * two that had space between them, as GCC has it.
+ */
+static struct token computed_header_name(struct pp *pp, struct token directive, struct token first)
+{
+    struct token *line = NULL, *toks, t;
+    int nline = 0, ntoks, i;
+    size_t len = 0;
+    char *text;
+
+    append(&line, &nline, first);
+    while (!at_line_end(&pp->sc)) {
+        t = next_token(&pp->sc);
+        reject_va_args(pp, t);
+        append(&line, &nline, t);
+    }
+    expand_argument(pp, line, nline, &toks, &ntoks);
+    if (ntoks == 1 && toks[0].kind == TOK_STRING && toks[0].start[0] == '"')
+        return toks[0];
+    if (ntoks < 2 || toks[0].kind != TOK_LT || toks[ntoks - 1].kind != TOK_GT) {
+        t = ntoks > 0 ? toks[0] : first;
+        pp_error(pp, t, "expected \"file\" or <file> after '#%.*s', found '%.*s'", directive.len, directive.start,
+            t.len, t.start);
+    }
+    for (i = 0; i < ntoks; i++)
+        len += toks[i].len + 1;
+    text = alloc(len + 1);      /* the header name's text lives on, as a file's does */
+    len = 0;
+    for (i = 0; i < ntoks; i++) {
+        if (i > 1 && i < ntoks - 1 && toks[i].space)
+            text[len++] = ' ';
+        memcpy(text + len, toks[i].start, toks[i].len);
+        len += toks[i].len;
+    }
+    t = toks[0];
+    t.kind = TOK_HEADER_NAME;
+    t.start = text;
+    t.len = (int)len;
+    return t;
+}
+
+/*
  * control-line:
  *     '#' 'include' header-name new-line
  *
@@ -1606,6 +1651,13 @@ static void enter_file(struct pp *pp, char *path, char *src, int dir)
  * of them if it wasn't found in one, and never next to it. So a header can
  * stand in front of another of the same name, as GCC's <limits.h> does before
  * the C library's, and include it. next says which of the two directive is.
+ *
+ * control-line:
+ *     '#' 'include' pp-tokens new-line
+ *
+ * Any other line is macro-expanded, and must then be one of the two forms
+ * (C99 6.10.2p4), as the kernel's #include TRACE_INCLUDE(TRACE_INCLUDE_FILE)
+ * is: see computed_header_name.
  */
 static void include(struct pp *pp, struct token directive, int next)
 {
@@ -1617,12 +1669,12 @@ static void include(struct pp *pp, struct token directive, int next)
     if (at_line_end(&pp->sc))
         pp_error(pp, directive, "'#%.*s' needs a file name", directive.len, directive.start);
     name = next_header_name(&pp->sc);
-    if (name.kind != TOK_HEADER_NAME && (name.kind != TOK_STRING || name.start[0] != '"'))
-        pp_error(pp, name, "expected \"file\" or <file> after '#%.*s', found '%.*s'", directive.len, directive.start,
-            name.len, name.start);
+    if (name.kind == TOK_HEADER_NAME || (name.kind == TOK_STRING && name.start[0] == '"'))
+        check_line_end(pp, directive);
+    else
+        name = computed_header_name(pp, directive, name);
     if (name.len == 2)
         pp_error(pp, name, "empty file name in '#%.*s'", directive.len, directive.start);
-    check_line_end(pp, directive);
     if (pp->nincludes == MAX_INCLUDES)
         pp_error(pp, directive, "'#include' nested more than %d deep", MAX_INCLUDES);
     src = NULL;
