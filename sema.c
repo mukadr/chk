@@ -905,6 +905,18 @@ static int is_void_pointer_pair(const struct sema *s, const struct type *a, cons
     return b->base->kind == TY_VOID && (a->base->kind != TY_FUNC || s->gnu);
 }
 
+/*
+ * What the selection n selects, once checked: the expression of a _Generic's
+ * association, or the operand GNU C's __builtin_choose_expr chooses. NULL if
+ * it selects nothing, or nothing known yet: see choose_type.
+ */
+static struct node *selection(const struct node *n)
+{
+    if (n->kind == NODE_GENERIC)
+        return n->decl != NULL ? n->decl->rhs : NULL;
+    return n->decl;
+}
+
 /* Is t a scalar type (C99 6.2.5): an arithmetic type or a pointer? */
 static int is_scalar(const struct type *t)
 {
@@ -1969,7 +1981,8 @@ static int is_lvalue(const struct node *n)
     case NODE_COMPOUND:
         return 1;
     case NODE_GENERIC:      /* C11: as what it selects is */
-        return n->decl != NULL && is_lvalue(n->decl->rhs);
+    case NODE_CHOOSE_EXPR:  /* GNU C: so is this */
+        return selection(n) != NULL && is_lvalue(selection(n));
     case NODE_UNARY:
         return n->tok.kind == TOK_STAR && (n->etype == NULL || n->etype->kind != TY_FUNC);
     case NODE_DOT:
@@ -2493,6 +2506,38 @@ static struct u64 char_value(const struct sema *s, struct token t)
 static enum constness evaluate(struct sema *s, const struct node *n, struct u64 *v);
 
 /*
+ * The type of GNU C's __builtin_choose_expr n: that of the operand its first,
+ * an integer constant expression, chooses, the second if it isn't 0, else the
+ * third, which it links in decl. As GCC has it, neither is converted, so the
+ * choice is an lvalue, or a constant, if what it chooses is. Where the
+ * condition's value waits for the layout of structs, nothing is chosen yet,
+ * and the type is the second's.
+ */
+static struct type *choose_type(struct sema *s, struct node *n)
+{
+    struct u64 v;
+
+    check_expression(s, n->lhs);
+    check_expression(s, n->rhs);
+    check_expression(s, n->els);
+    if (n->lhs->etype == NULL)
+        return n->rhs->etype;
+    if (!is_integer(converted(n->lhs->etype)))
+        error_at(n->tok, "the condition of '__builtin_choose_expr' must be an integer");
+    switch (evaluate(s, n->lhs, &v)) {
+    case NOT_CONSTANT:
+        error_at(n->tok, "the condition of '__builtin_choose_expr' must be a constant");
+        break;
+    case CONSTANT_LATER:
+        return n->rhs->etype;
+    case CONSTANT:
+        break;
+    }
+    n->decl = u64_is_zero(v) ? n->els : n->rhs;
+    return n->decl->etype;
+}
+
+/*
  * The value of the binary operator n whose operands are a and b, already
  * evaluated, in n's type t: the arithmetic and bitwise operators compute in
  * it, the operands converted to it, and its signed values must not overflow;
@@ -2680,6 +2725,8 @@ static enum constness evaluate(struct sema *s, const struct node *n, struct u64 
         return CONSTANT_LATER;
     case NODE_GENERIC:              /* C11: a constant if what it selects is */
         return n->decl != NULL ? evaluate(s, n->decl->rhs, v) : NOT_CONSTANT;
+    case NODE_CHOOSE_EXPR:          /* GNU C: so is this, once known */
+        return selection(n) != NULL ? evaluate(s, selection(n), v) : CONSTANT_LATER;
     case NODE_TYPES_COMPATIBLE:     /* qualifiers at the top, and on an array's elements, don't count */
         *v = u64_from(compatible(without_quals(n->lhs->type), without_quals(n->rhs->type)));
         return CONSTANT;
@@ -2890,6 +2937,9 @@ static void check_expression(struct sema *s, struct node *n)
     case NODE_GENERIC:
         n->etype = generic_type(s, n);
         break;
+    case NODE_CHOOSE_EXPR:
+        n->etype = choose_type(s, n);
+        break;
     case NODE_TYPES_COMPATIBLE:     /* 1 or 0: an int, and an integer constant */
         check_expression(s, n->lhs);
         check_expression(s, n->rhs);
@@ -3035,8 +3085,8 @@ static int is_null_pointer_constant(struct sema *s, const struct node *n)
     struct u64 v;
     enum constness c;
 
-    while (n->kind == NODE_GENERIC && n->decl != NULL)  /* C11: as what it selects is */
-        n = n->decl->rhs;
+    while ((n->kind == NODE_GENERIC || n->kind == NODE_CHOOSE_EXPR) && selection(n) != NULL)
+        n = selection(n);   /* as what it selects is */
     if (n->etype == NULL)
         return 0;
     if (n->kind == NODE_CAST && n->etype->kind == TY_PTR && n->etype->base->kind == TY_VOID &&
@@ -3270,7 +3320,8 @@ static int is_static_place(struct sema *s, const struct node *n)
     case NODE_COMPOUND:
         return s->file_scope;
     case NODE_GENERIC:
-        return n->decl != NULL && is_static_place(s, n->decl->rhs);
+    case NODE_CHOOSE_EXPR:
+        return selection(n) != NULL && is_static_place(s, selection(n));
     case NODE_DOT:
         return is_static_place(s, n->lhs);
     case NODE_ARROW:
@@ -3318,6 +3369,11 @@ static enum init_constness init_constant_kind(struct sema *s, const struct node 
         return ADDRESS_CONSTANT;
     case NODE_GENERIC:
         return n->decl != NULL ? init_constant(s, n->decl->rhs) : NO_CONSTANT;
+    case NODE_CHOOSE_EXPR:      /* not known yet: the kind both have, if they have one */
+        if (selection(n) != NULL)
+            return init_constant(s, selection(n));
+        a = init_constant(s, n->rhs);
+        return a == init_constant(s, n->els) ? a : NO_CONSTANT;
     case NODE_IDENT:
         if (n->decl->kind == NODE_ENUMERATOR)
             return ARITHMETIC_CONSTANT;

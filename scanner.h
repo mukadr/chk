@@ -19,6 +19,7 @@ enum token_kind {
     TOK_BUILTIN_OFFSETOF,   /* __builtin_offsetof, GCC's, for offsetof */
     TOK_BUILTIN_VA_ARG,     /* __builtin_va_arg, GCC's, for va_arg */
     TOK_TYPES_COMPATIBLE,   /* __builtin_types_compatible_p, GNU C's */
+    TOK_CHOOSE_EXPR,        /* __builtin_choose_expr, GNU C's */
     TOK_INT128,             /* __int128, GNU C's */
     TOK_FLOATN,             /* _Float32, _Float64, _Float128, _Float32x, _Float64x: GNU C's */
     TOK_LABEL,              /* __label__, GNU C's */

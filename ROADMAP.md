@@ -893,6 +893,11 @@ Steps, in order:
     kernel's `__is_constexpr`, which compares `sizeof (int)` with `sizeof (void)`, has a value. A
     struct's, a union's or an enum's size still waits, and so does an array's of them; a variable
     length array's is no constant, as C99 6.6 has it.
+    `__builtin_choose_expr(c, a, b)` (255) is GNU C's: `a` if the integer constant `c` isn't 0,
+    else `b`, unconverted, so it has that one's type and is an lvalue or a constant if that one
+    is; both are checked. Where `c` waits for the layout of structs nothing is chosen yet, and the
+    type is `a`'s. With 254's `sizeof`, the kernel's `const_true(x)`, a choice on
+    `__is_constexpr(x)`, gets its value.
 
 Each is several steps; the survey's first errors pick the order within them. Some steps fix what the
 survey shows chk did wrong all along: pp-numbers (202), which the scanner read as constants, so

@@ -112,6 +112,9 @@
  *     types_compatible
  *             tok: the keyword; lhs, rhs: the two type nodes (GNU C's
  *             __builtin_types_compatible_p)
+ *     choose_expr
+ *             tok: the keyword; lhs: the condition; rhs, els: the two expressions;
+ *             decl: the one it chooses, once checked (GNU C's __builtin_choose_expr)
  */
 
 enum node_kind {
@@ -130,6 +133,7 @@ enum node_kind {
     NODE_CASE,
     NODE_CAST,
     NODE_CHAR,
+    NODE_CHOOSE_EXPR,
     NODE_COMPOUND,
     NODE_COMPUTED_GOTO,
     NODE_COND,

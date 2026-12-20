@@ -1,0 +1,102 @@
+unit
+  struct P
+    field int x
+  var struct P@4:8 sp
+  var int i
+  var double d
+  var static int t
+    choose_expr __builtin_choose_expr -> number 7:41 : int
+      number 1 : int
+      number 3 : int
+      number 4 : int
+  var static int *q
+    choose_expr __builtin_choose_expr -> unary 8:45 : int *
+      number 0 : int
+      number 5 : int
+      unary & : int *
+        ident t -> var 7:12 : int
+  enum
+    enumerator E = 7
+      choose_expr __builtin_choose_expr -> number 9:41 : int
+        binary > : int
+          number 2 : int
+          number 1 : int
+        number 7 : int
+        number 8 : int
+  enum
+    enumerator K = 1
+      choose_expr __builtin_choose_expr -> number 10:53 : int
+        binary == : int
+          unary sizeof : unsigned long
+            type int
+          unary sizeof : unsigned long
+            unary * : int
+              cond : int *
+                number 8 : int
+                cast void * : void *
+                  binary * : long
+                    cast long : long
+                      number 3 : int
+                    number 0l : long
+                cast int * : int *
+                  number 8 : int
+        number 1 : int
+        number 2 : int
+  struct S
+    field int y
+  enum
+    enumerator W
+      choose_expr __builtin_choose_expr : int
+        binary == : int
+          unary sizeof : unsigned long
+            type struct S@11:8
+          number 4 : int
+        number 1 : int
+        number 2 : int
+  func void f
+    param int n
+    block
+      expr
+        assign = : int
+          choose_expr __builtin_choose_expr -> ident 15:30 : int
+            number 1 : int
+            ident i -> var 5:5 : int
+            ident d -> var 6:8 : double
+          number 3 : int
+      expr
+        assign = : int
+          dot x -> field 4:16 : int
+            choose_expr __builtin_choose_expr -> ident 16:33 : struct P@4:8
+              number 0 : int
+              ident i -> var 5:5 : int
+              ident sp -> var 4:21 : struct P@4:8
+          number 3 : int
+      expr
+        choose_expr __builtin_choose_expr -> ident 17:33 : double
+          number 0 : int
+          ident i -> var 5:5 : int
+          ident d -> var 6:8 : double
+      expr
+        choose_expr __builtin_choose_expr -> number 18:49 : double
+          binary == : int
+            unary sizeof : unsigned long
+              type int
+            unary sizeof : unsigned long
+              unary * : void
+                cond : void *
+                  number 8 : int
+                  cast void * : void *
+                    binary * : long
+                      cast long : long
+                        ident n -> param 13:12 : int
+                      number 0l : long
+                  cast int * : int *
+                    number 8 : int
+          number 1 : int
+          number 2.0 : double
+      expr
+        cast void : void
+          choose_expr __builtin_choose_expr -> number 19:37 : int
+            number 1 : int
+            number 1 : int
+            ident sp -> var 4:21 : struct P@4:8

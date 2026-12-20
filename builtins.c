@@ -21,7 +21,8 @@
  *     R unsigned long long *
  *
  * NULL is for one that is no function: a keyword to the parser, as it takes
- * a type (__builtin_offsetof, __builtin_va_arg, __builtin_types_compatible_p);
+ * a type (__builtin_offsetof, __builtin_va_arg, __builtin_types_compatible_p)
+ * or has the type of the operand it chooses (__builtin_choose_expr);
  * one the parser declares in C too (__builtin_va_start and its kind); or one
  * chk doesn't know the type of yet.
  */

@@ -69,6 +69,8 @@ static const char *node_name(enum node_kind kind)
         return "char";
     case NODE_COMPOUND:
         return "compound";
+    case NODE_CHOOSE_EXPR:
+        return "choose_expr";
     case NODE_COMPUTED_GOTO:
         return "computed_goto";
     case NODE_COND:

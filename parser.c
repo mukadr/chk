@@ -1609,6 +1609,8 @@ static struct node *parse_statement_expression(struct parser *p, struct token lp
  *     compound-literal
  *     '__builtin_va_arg' '(' assignment-expression ',' type-name ')'
  *     '__builtin_offsetof' '(' type-name ',' member-designator ')'
+ *     '__builtin_choose_expr' '(' assignment-expression ',' assignment-expression ','
+ *         assignment-expression ')'
  *
  * A compound literal is a postfix expression in C's grammar, but it starts
  * with a '(', so it is read here. A cast can't stand where a primary
@@ -1616,7 +1618,9 @@ static struct node *parse_statement_expression(struct parser *p, struct token lp
  * follow. __builtin_va_arg, GCC's, is what <stdarg.h> makes va_arg(ap, T)
  * into: the next argument of type T from the va_list ap. It takes a type, so
  * it can't be a call, and nor can __builtin_offsetof, which <stddef.h> makes
- * offsetof(T, m) into: where the member m starts in the struct T.
+ * offsetof(T, m) into: where the member m starts in the struct T. GNU C's
+ * __builtin_choose_expr is one of its last two operands, as its first, a
+ * constant, says: which, the semantic phase works out.
  */
 static struct node *parse_primary_expression(struct parser *p)
 {
@@ -1654,6 +1658,18 @@ static struct node *parse_primary_expression(struct parser *p)
     }
     if (accept(p, TOK_GENERIC))
         return parse_generic_selection(p);
+    if (accept(p, TOK_CHOOSE_EXPR)) {
+        n = new_node(NODE_CHOOSE_EXPR);
+        n->tok = p->prev;       /* for errors */
+        expect(p, TOK_LPAREN);
+        n->lhs = parse_assignment_expression(p);
+        expect(p, TOK_COMMA);
+        n->rhs = parse_assignment_expression(p);
+        expect(p, TOK_COMMA);
+        n->els = parse_assignment_expression(p);
+        expect(p, TOK_RPAREN);
+        return n;
+    }
     if (accept(p, TOK_TYPES_COMPATIBLE)) {
         n = new_node(NODE_TYPES_COMPATIBLE);
         n->tok = p->prev;       /* for errors */
