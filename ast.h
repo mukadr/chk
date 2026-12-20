@@ -32,7 +32,8 @@
  *             struct S;, which declares only the tag. A nested struct comes before its field.
  *     enum    tok: the tag, or len 0 if untagged; lhs: the enumerators of its body, or NULL
  *     enumerator
- *             tok: the name; lhs: the value, or NULL
+ *             tok: the name; lhs: the value, or NULL; type: NULL for an int, or in GNU C the
+ *             wider type the semantic phase gives one whose value no int has
  *     field   type, tok: the name, or len 0 for an unnamed bit-field or an anonymous struct or
  *             union (C11); lhs: a bit-field's width, or NULL
  *     static_assert
@@ -208,10 +209,10 @@ struct node {
                            (see ROADMAP.md, "Expression type design") */
     int value_known;    /* enumerator, an array's size or a bit-field's width: 1 once the semantic phase
                            knows its value; 0 if it can't yet, or the size is no constant */
-    int enum_signed;    /* enum, the node of its tag: 1 once a value of its body is negative, which makes
-                           its integer type int, not unsigned int */
-    struct u64 value;   /* enumerator: its value, an int; array size, bit-field width: its value; if
-                           value_known */
+    int enum_integer;   /* enum, the node of its tag: its integer type, a type_kind, once its body is
+                           checked; until then 0, TY_VOID, which is taken as unsigned int */
+    struct u64 value;   /* enumerator: its value, of its type; array size, bit-field width: its value;
+                           if value_known */
     int static_storage; /* var: 1 once the semantic phase has seen that it lives as long as the program,
                            declared at file scope, static or extern (C99 6.2.4) */
     int file_scope;     /* var, func: 1 once the semantic phase has seen it declared at file scope */

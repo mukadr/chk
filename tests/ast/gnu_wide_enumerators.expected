@@ -1,0 +1,85 @@
+unit
+  enum A
+    enumerator unsigned int A0 = 2147483648
+      number 0x80000000 : unsigned int
+  enum B
+    enumerator long B0 = 2147483648
+      number 0x80000000 : unsigned int
+    enumerator long B1 = -1
+      unary - : int
+        number 1 : int
+  enum C
+    enumerator unsigned long C0 = 18446744073709551615
+      number 0xffffffffffffffffUL : unsigned long
+  enum D
+    enumerator unsigned long D0 = 1
+      number 1 : int
+    enumerator unsigned long D1 = 4294967296
+      number 0x100000000 : long
+  enum E
+    enumerator unsigned int E0 = 2147483647
+      number 0x7fffffff : int
+    enumerator unsigned int E1 = 2147483648
+  enum F
+    enumerator long F0 = -1
+      unary - : int
+        number 1 : int
+    enumerator long F1 = 2147483648
+      number 0x80000000 : unsigned int
+  enum G
+    enumerator unsigned int G0 = 2147483648
+      number 0x80000000 : unsigned int
+    enumerator unsigned int G1 = 5
+      number 5 : int
+  enum H
+    enumerator unsigned int H0 = 2147483648
+      binary << : unsigned int
+        number 1U : unsigned int
+        number 31 : int
+    enumerator unsigned int H1 = 1073741824
+      binary >> : unsigned int
+        ident H0 -> enumerator 10:10 : unsigned int
+        number 1 : int
+  enum I
+    enumerator I0 = -1
+      unary - : int
+        number 1 : int
+    enumerator I1 = 0
+    enumerator I2 = 1
+  enum J
+    enumerator long J0 = -1
+      unary - : int
+        number 1 : int
+    enumerator long J1 = -2147483649
+      unary - : long
+        number 0x80000001L : long
+  enum K
+    enumerator K0 = 1
+      binary > : int
+        cast enum D@6:6 : enum D@6:6
+          number 0x100000000 : long
+        number 1 : int
+  func int f
+    param void
+    block
+      expr
+        binary + : unsigned int
+          ident A0 -> enumerator 3:10 : unsigned int
+          number 0 : int
+      expr
+        binary + : long
+          ident B1 -> enumerator 4:27 : long
+          number 0 : int
+      expr
+        binary + : unsigned long
+          ident D0 -> enumerator 6:10 : unsigned long
+          number 0 : int
+      expr
+        binary + : long
+          cast enum F@8:6 : enum F@8:6
+            number 0 : int
+          number 0 : int
+      return
+        binary + : unsigned int
+          ident G1 -> enumerator 9:27 : unsigned int
+          ident I2 -> enumerator 11:23 : int

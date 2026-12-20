@@ -217,12 +217,12 @@ static int compatible_params(struct node *a, struct node *b)
 
 /*
  * The integer type of the enum t (C99 6.7.2.2), as GCC has it: unsigned int,
- * or int if one of its values is negative. A value not known yet, such as a
- * sizeof, is taken as not negative.
+ * or int if one of its values is negative; in GNU C, a wider one if its
+ * values need it. See check_enumerators.
  */
 static enum type_kind enum_integer(const struct type *t)
 {
-    return t->decl->enum_signed ? TY_INT : TY_UINT;
+    return t->decl->enum_integer != TY_VOID ? (enum type_kind)t->decl->enum_integer : TY_UINT;
 }
 
 /*
@@ -2163,8 +2163,8 @@ static struct type *name_type(struct node *decl)
         return func_returning(decl->type, decl->lhs);
     case NODE_PARAM:
         return adjusted(decl->type);
-    case NODE_ENUMERATOR:
-        return type_basic(TY_INT);
+    case NODE_ENUMERATOR:       /* int, or in GNU C a wider type: see check_enumerators */
+        return decl->type != NULL ? decl->type : type_basic(TY_INT);
     default:
         return decl->type;
     }
@@ -2373,7 +2373,7 @@ static int is_signed_type(const struct sema *s, const struct type *t)
     case TY_CHAR:
         return s->target->char_signed;
     case TY_ENUM:
-        return t->decl->enum_signed;
+        return is_signed_type(s, type_basic(enum_integer(t)));
     case TY_SCHAR:
     case TY_SHORT:
     case TY_INT:
@@ -2389,7 +2389,7 @@ static int is_signed_type(const struct sema *s, const struct type *t)
 /* The width of the integer type t, in bits. */
 static int type_bits(const struct sema *s, const struct type *t)
 {
-    return basic_size(s->target, t->kind == TY_ENUM ? TY_UINT : t->kind) * 8;
+    return basic_size(s->target, t->kind == TY_ENUM ? enum_integer(t) : t->kind) * 8;
 }
 
 /*
@@ -3004,34 +3004,71 @@ static void check_expression(struct sema *s, struct node *n)
 }
 
 /*
- * Is v, a value of the integer type t, one that an int has? An unsigned
- * value of 64 bits with its top bit set is too big, though its low bits
- * look like a negative int's.
+ * Does v, a value below 0 if negative, fit the integer type kind k? An
+ * unsigned value of 64 bits with its top bit set fits no signed type, though
+ * its bits look like a negative value's, and a negative one no unsigned type.
  */
+static int fits(const struct sema *s, struct u64 v, int negative, enum type_kind k)
+{
+    struct type *t = type_basic(k);
+
+    if (negative != is_signed_type(s, t) && (negative || u64_bit(v, 63)))
+        return 0;
+    return u64_cmp(converted_value(s, v, t), v) == 0;
+}
+
+/* Is v, a value of the integer type t, one that an int has? */
 static int fits_int(const struct sema *s, struct u64 v, const struct type *t)
 {
-    if (!is_signed_type(s, t) && u64_bit(v, 63))
-        return 0;
-    return u64_cmp(converted_value(s, v, type_basic(TY_INT)), v) == 0;
+    return fits(s, v, is_negative_value(s, v, t), TY_INT);
+}
+
+/*
+ * The integer type of an enum whose values reach from least, below 0 if
+ * negative, to most, not below 0, as GCC has it: the first of unsigned int,
+ * unsigned long and unsigned long long that holds them all, or if one is
+ * negative of int, long and long long. TY_VOID if none does.
+ */
+static enum type_kind enum_type_for(const struct sema *s, struct u64 least, int negative, struct u64 most)
+{
+    static const enum type_kind unsigned_kinds[] = { TY_UINT, TY_ULONG, TY_ULLONG };
+    static const enum type_kind signed_kinds[] = { TY_INT, TY_LONG, TY_LLONG };
+    size_t i;
+
+    for (i = 0; i < ARRAY_SIZE(signed_kinds); i++) {
+        if (!negative && fits(s, most, 0, unsigned_kinds[i]))
+            return unsigned_kinds[i];
+        if (negative && fits(s, most, 0, signed_kinds[i]) && fits(s, least, 1, signed_kinds[i]))
+            return signed_kinds[i];
+    }
+    return TY_VOID;
 }
 
 /*
  * The enumerators of an enum's body, each declared in turn (C99 6.7.2.2):
  * its value is the one given, which must be an integer constant expression
  * an int has, or one more than the one before, the first's 0. The value is
- * kept on the node, for the dump and for the constants that use it, and one
- * that is negative makes the enum's type int, on enum_tag, the node of its
- * tag. After a
- * constant whose value isn't known yet, such as a sizeof, the values that
- * count on it aren't either.
+ * kept on the node, for the dump and for the constants that use it, and the
+ * enum's integer type on enum_tag, the node of its tag: see enum_integer.
+ * After a constant whose value isn't known yet, such as a sizeof, the values
+ * that count on it aren't either, and are taken as not negative.
+ *
+ * GNU C allows a value no int has, as GCC has it, which the kernel's flags
+ * such as 1U << 31 are: the enum's type is then the first that holds all its
+ * values (see enum_type_for), and each enumerator has that type, once the
+ * body ends; till then, one whose value no int has has the first type of
+ * int, unsigned int, long and so on that has it. In C an enumerator is an
+ * int.
  */
 static void check_enumerators(struct sema *s, struct node *enum_tag, struct node *list)
 {
+    static const enum type_kind kinds[] = { TY_INT, TY_UINT, TY_LONG, TY_ULONG, TY_LLONG, TY_ULLONG };
     struct node *item;
-    struct u64 next = u64_zero(), largest;
-    int next_known = 1;
+    struct u64 next = u64_zero(), least = u64_zero(), most = u64_zero(), largest;
+    int next_known = 1, negative = 0, any_negative = 0, wide = 0, wrapped = 0;
     enum constness c;
     char text[22];
+    size_t i;
 
     largest = u64_sub(u64_shl(u64_from(1), type_bits(s, type_basic(TY_INT)) - 1), u64_from(1));
     for (item = list; item != NULL; item = item->next) {
@@ -3043,24 +3080,46 @@ static void check_enumerators(struct sema *s, struct node *enum_tag, struct node
                 error_at(item->tok, "the value of enumerator '%.*s' must be an integer constant expression",
                     item->tok.len, item->tok.start);
             }
-            if (c == CONSTANT && !fits_int(s, next, item->lhs->etype)) {
+            if (c == CONSTANT && !s->gnu && !fits_int(s, next, item->lhs->etype)) {
                 u64_format(next, is_signed_type(s, item->lhs->etype), text);
                 error_at(item->tok, "the value of enumerator '%.*s', %s, is not one an int has", item->tok.len,
                     item->tok.start, text);
             }
             next_known = c == CONSTANT;
-        } else if (next_known && u64_cmp(next, u64_add(largest, u64_from(1))) == 0) {
+            negative = c == CONSTANT && is_negative_value(s, next, item->lhs->etype);
+        } else if (next_known && !s->gnu && u64_cmp(next, u64_add(largest, u64_from(1))) == 0) {
             error_at(item->tok, "the value of enumerator '%.*s' would be one more than the largest int",
                 item->tok.len, item->tok.start);
+        } else if (next_known && wrapped) {
+            error_at(item->tok, "the value of enumerator '%.*s' would be one more than the largest an unsigned long "
+                "long has", item->tok.len, item->tok.start);
         }
         if (next_known) {
             item->value_known = 1;
             item->value = next;
-            if (u64_bit(next, 63))      /* the enum's type is int */
-                enum_tag->enum_signed = 1;
+            for (i = 0; i + 1 < ARRAY_SIZE(kinds) && !fits(s, next, negative, kinds[i]); i++)
+                ;       /* a 64-bit value fits long long, or unsigned long long, the last */
+            if (i > 0)          /* an int is left with no type: see ident_type */
+                item->type = type_basic(kinds[i]);
+            wide |= i > 0;
+            if (negative && (!any_negative || u64_cmp(next, least) < 0))
+                least = next;
+            if (!negative && u64_cmp(next, most) > 0)
+                most = next;
+            any_negative |= negative;
             next = u64_add(next, u64_from(1));
+            wrapped = !negative && u64_is_zero(next);   /* past the largest unsigned long long */
+            negative = negative && u64_bit(next, 63);   /* -1 + 1 is 0 */
         }
     }
+    enum_tag->enum_integer = enum_type_for(s, least, any_negative, most);
+    if (enum_tag->enum_integer == TY_VOID && enum_tag->tok.len == 0)
+        error_at(list->tok, "no integer type has all the values of this enum");
+    if (enum_tag->enum_integer == TY_VOID)
+        error_at(enum_tag->tok, "no integer type has all the values of 'enum %.*s'", enum_tag->tok.len,
+            enum_tag->tok.start);
+    for (item = list; item != NULL && wide; item = item->next)
+        item->type = type_basic((enum type_kind)enum_tag->enum_integer);
 }
 
 /*

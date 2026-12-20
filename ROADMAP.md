@@ -913,6 +913,12 @@ Steps, in order:
     an object, a member or `sizeof` of it is still an error. Reading a value through a pointer to
     an incomplete type, as `*p` with `struct T *p`, is accepted, for a struct as for an enum:
     C99 makes it undefined, no constraint, but GCC rejects it, and chk may too, later.
+    An enumerator's value may be one no `int` has in GNU C (261), as GCC has it, for the kernel's
+    flags such as `1U << 31`: the enum takes the first type that holds all its values, `unsigned
+    int`, `unsigned long` or `unsigned long long` if none is negative, else `int`, `long` or
+    `long long`, and each of its enumerators has that type; the dump shows it. An enum whose
+    values all fit an `int` is as in C. chk computes in 64 bits, so where GCC 16 goes on to
+    `__int128`, as for `-1` and `0xffffffffffffffffUL` in one enum, chk reports an error.
 
 Each is several steps; the survey's first errors pick the order within them. Some steps fix what the
 survey shows chk did wrong all along: pp-numbers (202), which the scanner read as constants, so

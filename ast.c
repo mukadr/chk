@@ -615,8 +615,9 @@ static void dump_node(const struct node *n, int depth)
         print_string(n->asm_label);
         printf(")");
     }
-    if (n->kind == NODE_ENUMERATOR && n->value_known) {
-        u64_format(n->value, 1, value);
+    if (n->kind == NODE_ENUMERATOR && n->value_known) {     /* an int, or in GNU C of its type */
+        u64_format(n->value, n->type == NULL || n->type->kind == TY_INT || n->type->kind == TY_LONG ||
+            n->type->kind == TY_LLONG, value);
         printf(" = %s", value);
     }
     if (n->decl != NULL && n->decl->tok.line == 0)    /* declared before any file */
