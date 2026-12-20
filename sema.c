@@ -2545,11 +2545,6 @@ static int is_aggregate(const struct type *t)
     return t->kind == TY_ARRAY || t->kind == TY_STRUCT || t->kind == TY_UNION;
 }
 
-/* Whether the array t is full with count elements; never, if its size isn't known. */
-static int is_full(const struct type *t, unsigned long count)
-{
-    return t->size != NULL && t->size->value_known && u64_cmp(u64_from(count), t->size->value) >= 0;
-}
 
 /*
  * Whether the item n is a string literal that fills the array t whole, an
@@ -2597,93 +2592,243 @@ static void fill_scalar(struct sema *s, struct type *t, struct node *n, const st
         initializer_error(var, n->tok, mismatch);
 }
 
-static void fill_object(struct sema *s, struct type *t, struct node **item, const struct node *var);
-
 /*
- * The aggregate of type t, filled from the items at *item, which moves past
- * those it takes: an array's elements in order, as many as it has, a struct's
- * members in order but an unnamed bit-field, a union's first member.
+ * A place in an aggregate being filled: the element of an array, index, or the
+ * member of a struct or union, field. Past its end, if index is the array's
+ * size, or field is NULL.
  */
-static void fill_aggregate(struct sema *s, struct type *t, struct node **item, const struct node *var)
-{
-    struct node *body, *field;
-    unsigned long count;
+struct place {
+    struct type *t;
+    struct u64 index;
+    struct node *field;
+};
 
-    if (t->kind == TY_ARRAY) {
-        for (count = 0; *item != NULL && !is_full(t, count); count++)
-            fill_object(s, t->base, item, var);
-        return;
+/* A struct's or union's named members, from field on: an unnamed bit-field takes no initializer. */
+static struct node *named_member(struct node *field)
+{
+    while (field != NULL && (field->kind != NODE_FIELD || (field->tok.len == 0 && field->lhs != NULL)))
+        field = field->next;
+    return field;
+}
+
+/* The first place in t; field is NULL if t is a struct with no body, already reported. */
+static struct place first_place(const struct sema *s, struct type *t)
+{
+    struct place p;
+    struct node *body;
+
+    p.t = t;
+    p.index = u64_zero();
+    p.field = NULL;
+    if (t->kind == TY_STRUCT || t->kind == TY_UNION) {
+        body = body_of(s, t->decl);
+        p.field = body != NULL ? named_member(body->lhs) : NULL;
     }
-    body = body_of(s, t->decl);
-    if (body == NULL)           /* an incomplete struct, already reported */
-        return;
-    for (field = body->lhs; *item != NULL && field != NULL; field = field->next) {
-        if (field->kind != NODE_FIELD || (field->tok.len == 0 && field->lhs != NULL))
-            continue;           /* an unnamed bit-field takes no initializer */
-        fill_object(s, field->type, item, var);
-        if (t->kind == TY_UNION)
-            break;
-    }
+    return p;
+}
+
+static int is_past_end(const struct place *p)
+{
+    if (p->t->kind == TY_ARRAY)
+        return p->t->size != NULL && p->t->size->value_known && u64_cmp(p->index, p->t->size->value) >= 0;
+    return p->field == NULL;
+}
+
+/* The place after p: the next element, the next member of a struct, past a union's one. */
+static void next_place(struct place *p)
+{
+    if (p->t->kind == TY_ARRAY)
+        p->index = u64_add(p->index, u64_from(1));
+    else if (p->t->kind == TY_STRUCT)
+        p->field = named_member(p->field->next);
+    else
+        p->field = NULL;
+}
+
+static struct type *place_type(const struct place *p)
+{
+    return p->t->kind == TY_ARRAY ? p->t->base : p->field->type;
 }
 
 /*
- * The object of type t, an element or member, filled from the items at *item
- * (C99 6.7.8p17-20). A brace list fills it whole; so does a string, if it is
- * an array of an integer type, and an expression of its own struct or union
- * type. Any other item fills its first scalar, the braces of an aggregate
- * being left out: so the items after it fill the rest of the aggregate.
+ * The places being filled in a brace list: the first is the list's object, each
+ * next one is in the one before, for an aggregate whose braces are left out or
+ * that a designator goes into.
  */
-static void fill_object(struct sema *s, struct type *t, struct node **item, const struct node *var)
-{
-    struct node *n = *item;
+struct places {
+    struct place *list;
+    size_t len;
+};
 
-    if (n->kind == NODE_INIT) {
-        fill_braced(s, t, n, var);
-    } else if (is_string_for(t, n)) {
-        check_string(t, n, var);
-    } else if ((t->kind == TY_STRUCT || t->kind == TY_UNION) && n->etype != NULL &&
-        compatible(unqualified(t), unqualified(n->etype))) {
-        ;
-    } else if (is_aggregate(t)) {
-        fill_aggregate(s, t, item, var);
-        return;
-    } else {
-        fill_scalar(s, t, n, var);
+static void push_place(struct places *ps, struct place p)
+{
+    if (may_be_full(ps->len))
+        ps->list = grow(ps->list, (ps->len > 0 ? 2 * ps->len : 1) * sizeof(*ps->list));
+    ps->list[ps->len++] = p;
+}
+
+/* The member of fields that is name, or the anonymous struct or union that holds it; NULL if none. */
+static struct node *member_holding(struct node *fields, struct token name)
+{
+    struct node *field;
+
+    for (field = named_member(fields); field != NULL; field = named_member(field->next)) {
+        if (field->tok.len == 0) {
+            if (find_member(field->type->decl->lhs, name) != NULL)
+                return field;
+        } else if (field->tok.len == name.len && memcmp(field->tok.start, name.start, name.len) == 0) {
+            return field;
+        }
     }
-    *item = n->next;
+    return NULL;
+}
+
+/*
+ * The designator d, in the place at the top of ps (C99 6.7.8p6-7): .x names a
+ * member of a struct or union, found in an anonymous one by going into it; [i]
+ * an element of an array, by an integer constant expression, not negative and
+ * less than its size if that is known. Returns 0 if the index's value waits for
+ * the layout of types, as one with sizeof does: the list can't be followed.
+ */
+static int designate(struct sema *s, struct places *ps, struct node *d)
+{
+    struct place *top = &ps->list[ps->len - 1];
+    struct node *field;
+    struct u64 v;
+    char text[24], size[24];
+
+    if (d->lhs == NULL) {
+        if (top->t->kind != TY_STRUCT && top->t->kind != TY_UNION)
+            error_at(d->tok, "the designator '.%.*s' needs a struct or union", d->tok.len, d->tok.start);
+        field = body_of(s, top->t->decl);
+        field = field != NULL ? member_holding(field->lhs, d->tok) : NULL;
+        if (field == NULL)
+            lookup_member(s, top->t, d->tok);   /* reports why: no such member */
+        top->field = field;
+        while (field->tok.len == 0) {   /* into the anonymous struct or union that holds it */
+            push_place(ps, first_place(s, field->type));
+            top = &ps->list[ps->len - 1];
+            field = member_holding(top->field, d->tok);
+            top->field = field;
+        }
+        return 1;
+    }
+    if (top->t->kind != TY_ARRAY)
+        error_at(d->lhs->tok, "an index designator needs an array");
+    if (d->lhs->etype == NULL)
+        return 0;
+    if (!is_integer(converted(d->lhs->etype)))
+        error_at(d->lhs->tok, "an index designator must be an integer");
+    switch (evaluate(s, d->lhs, &v)) {
+    case NOT_CONSTANT:
+        error_at(d->lhs->tok, "an index designator must be a constant");
+        break;
+    case CONSTANT_LATER:
+        return 0;
+    case CONSTANT:
+        break;
+    }
+    if (is_negative_value(s, v, converted(d->lhs->etype))) {
+        u64_format(v, 1, text);
+        error_at(d->lhs->tok, "an index designator can't be negative, as %s is", text);
+    }
+    top->index = v;
+    if (is_past_end(top)) {
+        u64_format(v, 0, text);
+        u64_format(top->t->size->value, 0, size);
+        error_at(d->lhs->tok, "the index %s is past the end of an array of %s", text, size);
+    }
+    return 1;
+}
+
+/*
+ * The item n, filling the next place in ps (C99 6.7.8p17-20): past the end of
+ * an aggregate, the next place is after it in the one that holds it. A brace
+ * list fills that place's object whole; so does a string, if it is an array of
+ * an integer type, and an expression of its own struct or union type. Any other
+ * item fills its first scalar, going into the aggregates it is in, whose braces
+ * are left out. Returns 0 if the list's object is full: n has no place.
+ */
+static int fill_next(struct sema *s, struct places *ps, struct node *n, const struct node *var)
+{
+    struct place *top;
+    struct type *t;
+
+    for (;;) {
+        top = &ps->list[ps->len - 1];
+        if (is_past_end(top)) {
+            if (ps->len == 1)
+                return 0;
+            ps->len--;
+            next_place(&ps->list[ps->len - 1]);
+            continue;
+        }
+        t = place_type(top);
+        if (n->kind == NODE_INIT) {
+            fill_braced(s, t, n, var);
+        } else if (is_string_for(t, n)) {
+            check_string(t, n, var);
+        } else if ((t->kind == TY_STRUCT || t->kind == TY_UNION) && n->etype != NULL &&
+            compatible(unqualified(t), unqualified(n->etype))) {
+            ;
+        } else if (is_aggregate(t)) {
+            push_place(ps, first_place(s, t));
+            continue;
+        } else {
+            fill_scalar(s, t, n, var);
+        }
+        next_place(top);
+        return 1;
+    }
 }
 
 /*
  * The brace list list, which initializes an object of type t, the variable
  * var or a compound literal (C99 6.7.8): its init node is given type t. A
- * scalar's braces hold one item, which has no braces of its own; an
- * aggregate's hold no more items than it takes. A list with a designation is
- * checked in 175c.
+ * scalar's braces hold one item, with no braces or designation of its own. An
+ * aggregate's items fill it in order, a designation starting again from the
+ * list's object at the place it names; no item may be past its end.
  */
 static void fill_braced(struct sema *s, struct type *t, struct node *list, const struct node *var)
 {
-    struct node *item;
+    struct places ps;
+    struct node *item, *d, *value;
+    int ok = 1;
 
     list->etype = t;
-    for (item = list->lhs; item != NULL; item = item->next) {
-        if (item->kind == NODE_DESIGNATION)
-            return;
-    }
     item = list->lhs;
-    if (is_aggregate(t)) {
-        if (is_string_for(t, item)) {
-            check_string(t, item, var);
-            item = item->next;
-        } else
-            fill_aggregate(s, t, &item, var);
-    } else {
+    if (!is_aggregate(t) && item->kind != NODE_DESIGNATION) {
         if (item->kind == NODE_INIT)
             initializer_error(var, item->tok, "has braces inside the braces of a scalar");
         fill_scalar(s, t, item, var);
-        item = item->next;
+        if (item->next != NULL)
+            initializer_error(var, item->next->tok, "has more items than the object takes");
+        return;
     }
-    if (item != NULL)
-        initializer_error(var, item->tok, "has more items than the object takes");
+    if (is_string_for(t, item)) {     /* char c[] = { "abc" }: the string fills c whole */
+        check_string(t, item, var);
+        if (item->next != NULL)
+            initializer_error(var, item->next->tok, "has more items than the object takes");
+        return;
+    }
+    ps.list = NULL;
+    ps.len = 0;
+    push_place(&ps, first_place(s, t));
+    for (; item != NULL && ok; item = item->next) {
+        value = item;
+        if (item->kind == NODE_DESIGNATION) {
+            ps.len = 1;
+            for (d = item->lhs; d != NULL && ok; d = d->next) {
+                ok = designate(s, &ps, d);
+                if (ok && d->next != NULL)
+                    push_place(&ps, first_place(s, place_type(&ps.list[ps.len - 1])));
+            }
+            value = item->rhs;
+        }
+        if (ok && !fill_next(s, &ps, value, var))
+            initializer_error(var, value->tok, "has more items than the object takes");
+    }
+    free(ps.list);
 }
 
 /*

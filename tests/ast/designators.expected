@@ -43,13 +43,13 @@ unit
         number 2 : int
   var struct Point@2:8 mixed[2]
     init : struct Point@2:8 [2]
-      init
+      init : struct Point@2:8
         number 1 : int
         number 2 : int
       designation
         designator
           number 1 : int
-        init
+        init : struct Point@2:8
           designation
             designator x
             number 3 : int

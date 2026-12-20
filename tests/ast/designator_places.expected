@@ -1,0 +1,116 @@
+unit
+  struct P
+    field int x
+    field int y
+  struct Q
+    field struct P@3:8 p
+    field int a[2]
+  struct A
+    field int tag
+    struct
+      field int lo
+      field int hi
+    field struct (anonymous)@5:28
+    union
+      field long l
+      field double d
+    field union (anonymous)@5:51
+  var struct Q@4:8 q1
+    init : struct Q@4:8
+      designation
+        designator p
+        designator x
+        number 1 : int
+      number 2 : int
+      number 3 : int
+  var struct Q@4:8 q2
+    init : struct Q@4:8
+      designation
+        designator a
+        designator
+          number 1 : int
+        number 4 : int
+      designation
+        designator p
+        init : struct P@3:8
+          number 5 : int
+          number 6 : int
+  var struct Q@4:8 q3
+    init : struct Q@4:8
+      designation
+        designator a
+        init : int [2]
+          designation
+            designator
+              number 1 : int
+            number 7 : int
+      designation
+        designator p
+        designator y
+        number 8 : int
+      number 9 : int
+  var int a[4]
+    init : int [4]
+      designation
+        designator
+          number 2 : int
+        number 1 : int
+      number 2 : int
+      designation
+        designator
+          number 0 : int
+        number 3 : int
+      number 4 : int
+  var int again[2]
+    init : int [2]
+      number 1 : int
+      designation
+        designator
+          number 0 : int
+        number 2 : int
+  var struct A@5:8 an
+    init : struct A@5:8
+      designation
+        designator hi
+        number 1 : int
+      number 2 : int
+  var struct A@5:8 an2
+    init : struct A@5:8
+      designation
+        designator d
+        number 1.5 : double
+  var int m[2][2]
+    init : int [2][2]
+      designation
+        designator
+          number 1 : int
+        designator
+          number 0 : int
+        number 1 : int
+      number 2 : int
+  var int big[]
+    init : int []
+      designation
+        designator
+          number 9 : int
+        number 1 : int
+      number 2 : int
+  struct R
+    field struct P@3:8 p
+    field int *ptr
+  var int g
+  var struct R@16:8 r1
+    init : struct R@16:8
+      designation
+        designator p
+        designator x
+        number 1 : int
+      number 2 : int
+  var struct R@16:8 r2
+    init : struct R@16:8
+      designation
+        designator p
+        designator y
+        number 1 : int
+      unary & : int *
+        ident g -> var 17:5 : int

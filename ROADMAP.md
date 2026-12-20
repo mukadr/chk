@@ -1269,11 +1269,15 @@ converted first, so an array counts; a `for` with no condition needs none. A bra
 its object item by item, an aggregate's braces left out or not, as "Initializer checking design" has
 it: each scalar is checked as if by assignment, an item past the object is an error (`has more items
 than the object takes`), and so are braces inside a scalar's. An `init` node's type is the object it
-fills; an array of unknown size shows as `int []` until 175d. A list holding a designation isn't
-checked until 175c. A string (175b) initializes an array of any character type if it is `"..."`, of
-`wchar_t`'s type if `L"..."`, braces around it or not, and may fill it exactly, its `'\0'` left out;
-an array given neither a brace list nor a string is an error. chk makes no node for parentheses, so
-`char c[] = ("abc")`, which GCC rejects only under `-pedantic`, is accepted.
+fills; an array of unknown size shows as `int []` until 175d. A string (175b) initializes an array
+of any character type if it is `"..."`, of `wchar_t`'s type if `L"..."`, braces around it or not,
+and may fill it exactly, its `'\0'` left out; an array given neither a brace list nor a string is an
+error. chk makes no node for parentheses, so `char c[] = ("abc")`, which GCC rejects only under
+`-pedantic`, is accepted. A designation (175c) starts again from its list's object and goes,
+designator by designator, to the place it names, into an anonymous struct or union too; plain items
+after it go on from there, at the deepest level first, `{ .p.x = 1, 2 }` filling `p.y`. A list is
+followed with a stack of places, one for each aggregate it is in. An index whose value waits for the
+layout of types, `[sizeof (int)]`, stops the checking of its list.
 `check()` runs after `parse()`, so `--dump-ast` and plain `chk` report its errors alike.
 
 A pass over the tree after parsing, with a symbol table (the parser's name table, grown up), a tag
@@ -1325,8 +1329,8 @@ Nothing is evaluated today; every one of these is kept as written.
 
 **Initializers** ("Initializer checking design")
 
-- designators (175c), the size of an array of unknown size (175d), constant initializers (175e),
-  and variable length arrays (175f)
+- the size of an array of unknown size (175d), constant initializers (175e), and variable length
+  arrays (175f)
 
 ### Safe C checks (later)
 
