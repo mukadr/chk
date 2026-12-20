@@ -322,10 +322,28 @@ static enum token_kind scan_hex_number(struct scanner *s)
 }
 
 /*
+ * binary-constant:
+ *     ('0b' | '0B') binary-digit+
+ *
+ * GNU C's binary integer constant, as in 0b101, after its 0b; a digit that
+ * is no binary one is reported.
+ */
+static enum token_kind scan_binary_number(struct scanner *s)
+{
+    while (is_digit(*s->cur)) {
+        if (*s->cur > '1')
+            scan_error(s, s->line, s->col, "invalid digit '%c' in binary constant", *s->cur);
+        next_char(s);
+    }
+    return TOK_NUMBER;
+}
+
+/*
  * Scan a number: an integer constant, or a floating constant if a '.' or an
  * exponent follows the digits. A number is hex after 0x or 0X (see
  * scan_hex_number), octal after a leading 0 (so 0 itself is octal), decimal
- * otherwise.
+ * otherwise. In GNU C, it is binary after 0b or 0B and a digit (see
+ * scan_binary_number); without the digit, the b is a suffix, and invalid.
  *
  * floating-constant:
  *     fraction exponent?
@@ -355,6 +373,11 @@ static enum token_kind scan_number(struct scanner *s)
         next_char(s);
         next_char(s);
         return scan_hex_number(s);
+    }
+    if (s->gnu && *s->cur == '0' && (peek_char(s, 1) == 'b' || peek_char(s, 1) == 'B') && is_digit(peek_char(s, 2))) {
+        next_char(s);
+        next_char(s);
+        return scan_binary_number(s);
     }
     octal = *s->cur == '0';
     while (is_digit(*s->cur)) {
@@ -490,9 +513,10 @@ static void scan_float_suffix(struct scanner *s)
  * Which constant the pp-number t is, TOK_NUMBER or TOK_FLOATCONST (C99 6.4.4.1,
  * 6.4.4.2): it is scanned again by the rules of the constants, and must be one
  * exactly, or it is reported, at its start, as GCC does. That is the same
- * place for one a macro made, which is in no file.
+ * place for one a macro made, which is in no file. gnu says whether GNU C's
+ * constants are too.
  */
-enum token_kind number_kind(const struct token *t)
+enum token_kind number_kind(const struct token *t, int gnu)
 {
     struct scanner sc;
     enum token_kind kind;
@@ -508,6 +532,7 @@ enum token_kind number_kind(const struct token *t)
     text[len] = '\0';
     scanner_init(&sc, t->file, text);
     sc.origin = t;
+    sc.gnu = gnu;
     kind = scan_number(&sc);
     if (kind == TOK_NUMBER)
         scan_int_suffix(&sc);

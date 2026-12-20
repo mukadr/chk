@@ -137,6 +137,7 @@ struct scanner {
     int at_start;           /* 1 until the first token: it starts a line too */
     int spliced;            /* 1 if a splice was stepped over in the current token */
     const struct token *origin;     /* where to report errors in text that is in no file, or NULL */
+    int gnu;                /* GNU C's constants: 0b101 */
 };
 
 void scanner_init(struct scanner *s, const char *filename, const char *src);
@@ -144,7 +145,7 @@ struct token next_token(struct scanner *s);
 struct token next_header_name(struct scanner *s);
 int at_line_end(const struct scanner *s);
 int skip_to_directive(struct scanner *s);
-enum token_kind number_kind(const struct token *t);
+enum token_kind number_kind(const struct token *t, int gnu);
 enum token_kind gnu_keyword(const struct token *t);
 const char *token_name(enum token_kind kind);
 unsigned long token_hash(struct token t);

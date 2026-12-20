@@ -70,7 +70,7 @@ static struct token next_from_pp(struct parser *p)
     struct token t = pp_next_token(&p->pp);
 
     if (t.kind == TOK_PPNUMBER)
-        t.kind = number_kind(&t);
+        t.kind = number_kind(&t, p->pp.options->gnu);
     if (t.kind == TOK_OTHER)
         error_at(p, t, "unexpected character '%.*s'", t.len, t.start);
     if (t.kind == TOK_IDENT && p->pp.options->gnu)

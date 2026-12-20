@@ -1,0 +1,22 @@
+unit
+  var int a
+    number 0b101 : int
+  var unsigned long b
+    number 0b1111UL : unsigned long
+  var int c
+    number 0B11111111111111111111111111111111 : unsigned int
+  var long long d
+    number 0b10000000000000000000000000000000000000000LL : long long
+  static_assert
+    binary && : int
+      binary && : int
+        binary == : int
+          number 0b101 : int
+          number 5 : int
+        binary == : int
+          number 0B0 : int
+          number 0 : int
+      binary == : int
+        number 0b1111UL : unsigned long
+        number 15 : int
+    string "values"

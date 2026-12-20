@@ -1078,15 +1078,19 @@ static int is_negative(struct value v)
 }
 
 /*
- * The value of the integer constant t: decimal, octal or hex. It is unsigned
- * if it has a u suffix, or if it is too large for a long.
+ * The value of the integer constant t: decimal, octal or hex, or in GNU C
+ * binary. It is unsigned if it has a u suffix, or if it is too large for a
+ * long.
  */
 static struct value integer_value(struct pp *pp, struct token t)
 {
     unsigned long bits;
 
     errno = 0;
-    bits = strtoul(t.start, NULL, 0);
+    if (t.start[0] == '0' && (t.start[1] == 'b' || t.start[1] == 'B'))     /* number_kind has checked it is GNU C */
+        bits = strtoul(t.start + 2, NULL, 2);
+    else
+        bits = strtoul(t.start, NULL, 0);
     if (errno == ERANGE)
         pp_error(pp, t, "integer constant '%.*s' is too large", t.len, t.start);
     return new_value(bits, bits > LONG_MAX || memchr(t.start, 'u', t.len) != NULL ||
@@ -1110,7 +1114,7 @@ static struct value eval_primary(struct if_expr *e)
     struct value value = new_value(0, 0);
 
     if (t.kind == TOK_PPNUMBER)     /* in #if, a pp-number must be a constant too */
-        t.kind = number_kind(&t);
+        t.kind = number_kind(&t, e->pp->options->gnu);
     if (t.kind == TOK_FLOATCONST)
         pp_error(e->pp, t, "floating constant '%.*s' in '#%.*s'", t.len, t.start, e->directive.len,
             e->directive.start);

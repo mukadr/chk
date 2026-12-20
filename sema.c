@@ -2083,8 +2083,9 @@ static unsigned digit_value(char c)
 }
 
 /*
- * The value of the integer constant t, in decimal, octal or hexadecimal, as
- * its digits say, and in *base, if it is not NULL, which of them. A value of
+ * The value of the integer constant t, in decimal, octal or hexadecimal, or
+ * GNU C's binary, as its digits say, and in *base, if it is not NULL, which of
+ * them. A value of
  * more than 64 bits is an error. The scanner has checked the digits.
  */
 static struct u64 integer_value(struct token t, unsigned *base)
@@ -2095,6 +2096,9 @@ static struct u64 integer_value(struct token t, unsigned *base)
 
     if (p[0] == '0' && (p[1] == 'x' || p[1] == 'X')) {
         b = 16;
+        p += 2;
+    } else if (p[0] == '0' && (p[1] == 'b' || p[1] == 'B')) {
+        b = 2;
         p += 2;
     } else if (p[0] == '0') {
         b = 8;

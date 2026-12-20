@@ -738,6 +738,9 @@ Steps, in order:
    An empty brace list (233), `= {}`, fills an object with zeros in GNU C, as in C23: a
    scalar, an aggregate, a compound literal, and a variable length array too, which takes no
    other initializer. An array of unknown size gets no element, as in GCC.
+   Binary constants (241), `0b101`, are scanned only in GNU C, after `0b` or `0B` and a digit,
+   which must be 0 or 1; in C the `b...` is an invalid suffix. Like hex and octal ones, one too
+   large for `int` may be unsigned, and `#if` reads them too.
 5. **Attributes**, in every position. `__attribute__` (212a) is a keyword of GNU C; each attribute
    in it becomes an `attribute` node, its name as written and its arguments read as expressions
    (so `format(printf, 1, 2)` and `mode(DI)` hold names nothing declares; what each means is the
