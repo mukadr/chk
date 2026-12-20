@@ -1700,16 +1700,27 @@ static struct node *parse_for_part(struct parser *p, enum token_kind end)
  *
  * The first part of a for header may be a declaration (C99): for (int i = 0;
  * ...). It reads its own ';'. Its nodes go in a decl node, so the header keeps
- * its three parts.
+ * its three parts. The header is a scope of its own, which began at outer.
+ *
+ * Only objects may be declared there (C99 6.8.5p3), which is for the semantic
+ * phase; but a tag declared by a mention, as struct S *p with no S in scope,
+ * has a node in no list, where that phase can't see it. So the decl node's def
+ * is the first thing the header declares that is no object: a tag, an
+ * enumerator, a typedef or a function, or NULL.
  */
-static struct node *parse_for_init(struct parser *p)
+static struct node *parse_for_init(struct parser *p, struct symbol *outer)
 {
     struct node *n;
+    struct symbol *sym;
 
     if (!is_declaration_start(p))
         return parse_for_part(p, TOK_SEMI);
     n = new_node(NODE_DECL);
     n->lhs = parse_declaration(p);
+    for (sym = p->symbols; sym != outer; sym = sym->next) {    /* newest first: the first is found last */
+        if (sym->decl->kind != NODE_VAR)   /* a tag's is its struct, union or enum node */
+            n->def = sym->decl;
+    }
     return n;
 }
 
@@ -1788,7 +1799,7 @@ static struct node *parse_statement(struct parser *p)
         n = new_node(NODE_FOR);
         outer = begin_scope(p);     /* the header is a scope, which the body is inside */
         expect(p, TOK_LPAREN);
-        n->lhs = parse_for_init(p);
+        n->lhs = parse_for_init(p, outer);
         n->lhs->next = parse_for_part(p, TOK_SEMI);
         n->lhs->next->next = parse_for_part(p, TOK_RPAREN);
         n->rhs = parse_statement(p);

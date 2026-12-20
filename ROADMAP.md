@@ -1330,7 +1330,11 @@ in a block. `restrict` qualifies only a pointer to an object (186, C99 6.7.3p2),
 type: not an `int`, not what a pointer points to unless that is a pointer, and not a pointer to a
 function; in brackets, `int a[restrict 3]`, it goes on the pointer the parameter becomes. `inline`
 goes only on a function, not on an object, a parameter or a typedef, on which the parser now keeps
-it for this; and not on `main` (C99 6.7.4p1, p4).
+it for this; and not on `main` (C99 6.7.4p1, p4). A `for` header declares only objects (187, C99
+6.8.5p3), with no storage class but `auto` or `register`: no typedef, function, enumerator or tag,
+and a tag only mentioned counts, `struct S *p` where no `S` is in scope. That one has a node in no
+list, so the parser, which knows what it declared in the header's scope, gives the decl node the
+first such thing as `def`, and the semantic phase reports it.
 `check()` runs after `parse()`, so `--dump-ast` and plain `chk` report its errors alike.
 
 A pass over the tree after parsing, with a symbol table (the parser's name table, grown up), a tag
@@ -1347,9 +1351,6 @@ today.
   modifiable object of static storage duration and refers to no name of internal linkage (p3);
   and a function declared inline with external linkage is defined in the file (p6), which GCC
   makes an error, `inline int f(void);` alone
-- a declaration in a `for` header (C99) declares only objects, with no storage class but `auto`
-  or `register`: `for (static int i = 0; ;)`, `for (typedef int T; ;)` and
-  `for (struct S { int x; } s; ;)`, which declares the tag S, are errors
 
 ### Safe C checks (later)
 

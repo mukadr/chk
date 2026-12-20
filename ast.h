@@ -51,7 +51,8 @@
  *     do      lhs: the body; rhs: the condition (source order)
  *     for     lhs: init, condition, step, each an expr or empty node, and init may be a
  *             decl node (C99); rhs: the body
- *     decl    lhs: the nodes of a declaration in a for header, as a block lists them
+ *     decl    lhs: the nodes of a declaration in a for header, as a block lists them; def: the
+ *             first thing it declares that is no object, a tag, enumerator, typedef or func node
  *
  *     ident   tok: the name; decl: the var, func, param or enumerator node that declares it, the
  *             innermost one in scope where it is used, or NULL if none is
@@ -146,7 +147,8 @@ struct node {
     struct node *outer; /* var, func in a block: the declaration with linkage of the same name in scope
                            further out, which it means if it has linkage itself (C99 6.2.2), or NULL */
     struct node *def;   /* type, cast, compound, va_arg, offsetof, param: the struct, union or enum body
-                           written in its type, as in sizeof (struct S { int x; }), or NULL */
+                           written in its type, as in sizeof (struct S { int x; }), or NULL; decl:
+                           what a for header declares that is no object */
     struct type *etype; /* an expression: its type, which the semantic phase sets, or NULL until it does
                            (see ROADMAP.md, "Expression type design") */
     int value_known;    /* enumerator, an array's size or a bit-field's width: 1 once the semantic phase

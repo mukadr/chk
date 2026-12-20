@@ -3514,6 +3514,32 @@ static void check_condition(const struct node *n, const char *keyword)
 }
 
 /*
+ * The declaration in a for header, a decl node (C99 6.8.5p3): it declares only
+ * objects, and with no storage class but auto or register. The parser gives
+ * the first thing declared that is no object as def, a tag even if only
+ * mentioned: struct S *p declares S, where no S is in scope.
+ */
+static void check_for_declaration(const struct node *decl)
+{
+    const struct node *item, *d = decl->def;
+
+    for (item = decl->lhs; item != NULL; item = item->next) {
+        if (item->kind == NODE_VAR && (item->storage.kind == TOK_STATIC || item->storage.kind == TOK_EXTERN)) {
+            error_at(item->tok, "'%.*s' can't be declared '%.*s' in a for header: only auto or register",
+                item->tok.len, item->tok.start, item->storage.len, item->storage.start);
+        }
+    }
+    if (d == NULL)
+        return;
+    if (d->kind == NODE_STRUCT || d->kind == NODE_UNION || d->kind == NODE_ENUM) {
+        error_at(d->tok, "a for header declares the tag '%s %.*s', but may declare only objects",
+            tag_kind_name(d->kind), d->tok.len, d->tok.start);
+    }
+    error_at(d->tok, "'%.*s' is declared in a for header, which may declare only objects", d->tok.len,
+        d->tok.start);
+}
+
+/*
  * A statement, and the statements, declarations and expressions inside it.
  * A declaration has no statement inside it, and nor has an expression.
  */
@@ -3539,6 +3565,7 @@ static void check_statement(struct sema *s, struct node *n)
         check_declaration(s, n);
         break;
     case NODE_DECL:
+        check_for_declaration(n);
         for (item = n->lhs; item != NULL; item = item->next)
             check_declaration(s, item);
         break;
