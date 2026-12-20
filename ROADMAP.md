@@ -1289,7 +1289,8 @@ integer constant, or an integer cast to a pointer. A value C doesn't allow, as `
 overflow, makes an integer expression no constant, as GCC has it, and an operand that isn't
 evaluated may be anything, `1 ? 2 : g` (C99 6.6p3). GCC accepts more, as C99 6.6p10 lets it, and chk
 doesn't: `(long) &g`, `!&g`, `&g == &g`, `"abc"[1]`, `&a[2] - &a[0]`. A var node's `static_storage`
-says how long it lives.
+says how long it lives. A variable length array takes no initializer (175f), nor can a compound
+literal have one as its type, though a pointer to one may.
 `check()` runs after `parse()`, so `--dump-ast` and plain `chk` report its errors alike.
 
 A pass over the tree after parsing, with a symbol table (the parser's name table, grown up), a tag
@@ -1297,11 +1298,6 @@ table and types. It reports what the grammar allows but C doesn't. The parser de
 on purpose: AGENTS.md keeps it to grammar. Every check the phase owes, by topic; a design section
 named in a heading explains why the parser leaves that group. Each was checked to be accepted
 today.
-
-**Names and scopes**
-
-**Statements in context** ("Statement label design")
-
 
 **Declarations**
 
@@ -1321,8 +1317,8 @@ today.
   incomplete enums
 - storage classes ("Storage class design"): `auto` or `register` at file scope; a storage class
   other than `register` on a parameter, `typedef` included; `extern` with an initializer in a
-  block; a `static` function declared in a block; taking the address of a `register` variable
-  (a name declared `extern` and then `static` is done: step 158)
+  block; a `static` function declared in a block (a name declared `extern` and then `static` is
+  done: step 158, and the address of a `register` variable: 171b)
 - `restrict` (C99) on anything but a pointer to an object: `restrict int x;`, or a pointer to a
   function, `int (*restrict f)(void);`
 - `inline` (C99) on anything but a function: `inline int x;`, a parameter, or a typedef, where
@@ -1330,18 +1326,6 @@ today.
 - a declaration in a `for` header (C99) declares only objects, with no storage class but `auto`
   or `register`: `for (static int i = 0; ;)`, `for (typedef int T; ;)` and
   `for (struct S { int x; } s; ;)`, which declares the tag S, are errors
-
-**Constant expressions** ("Constant expression design", steps 172a–f)
-
-Nothing is evaluated today; every one of these is kept as written.
-
-- designator indexes must be constant, with the initializers
-- a global's initializer must be constant, as must each initializer of an aggregate in C89
-  ("Initializer design")
-
-**Initializers** ("Initializer checking design")
-
-- variable length arrays, which take no initializer, and compound literals of one (175f)
 
 ### Safe C checks (later)
 

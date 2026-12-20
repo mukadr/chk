@@ -753,6 +753,7 @@ static struct type *pointer_arithmetic_type(struct sema *s, struct node *n, stru
 
 static int is_null_pointer_constant(struct sema *s, const struct node *n);
 static struct type *fill_braced(struct sema *s, struct type *t, struct node *list, const struct node *var);
+static int is_variable_length_array(struct sema *s, const struct type *t);
 
 /*
  * The type of the comparison or logical operator n (C99 6.5.8, 6.5.9, 6.5.13,
@@ -2274,6 +2275,8 @@ static void check_expression(struct sema *s, struct node *n)
         else if (n->kind == NODE_COMPOUND)
             n->etype = compound_type(s, n);
         if (n->kind == NODE_COMPOUND) {
+            if (is_variable_length_array(s, n->type))    /* C99 6.5.2.5p1 */
+                error_at(n->tok, "a compound literal can't have a variable length array type");
             outer = s->constant_init;
             s->constant_init = s->file_scope;   /* at file scope, it lives as long as the program */
             n->type = fill_braced(s, n->type, n->lhs, NULL);    /* (int []) { 1, 2 } is an int [2] */
@@ -3058,6 +3061,9 @@ static void check_initializer(struct sema *s, struct node *n)
     struct node *d;
     const char *mismatch;
 
+    /* C99 6.7.8p3: its size is known only when run, so nothing could be checked against it */
+    if (is_variable_length_array(s, t))
+        error_at(n->tok, "'%.*s' is a variable length array, which can't be initialized", n->tok.len, n->tok.start);
     for (d = n->redeclares; d != NULL && t->kind == TY_ARRAY && t->size == NULL; d = d->redeclares)
         t = composite(t, d->type);  /* int a[3]; int a[] = { ... }; is filled as an int [3] */
     s->constant_init = n->static_storage;
