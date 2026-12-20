@@ -13,6 +13,7 @@ struct options {
                                        "Dname", "Dname=value" or "Uname" */
     const char **forced;            /* the files of -include options, in order, then a NULL */
     const struct target *target;    /* the machine the program is for */
+    int freestanding;               /* -ffreestanding: there is no C library, as in a kernel (C99 4p6) */
 };
 
 #endif

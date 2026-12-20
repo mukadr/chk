@@ -37,7 +37,8 @@ static void print_tokens(const char *path, const char *src, const struct options
 static int usage(void)
 {
     fprintf(stderr, "usage: chk [--dump-ast | -E] [--parse-only] [--target=NAME] [-I dir]... [-D name[=value]]...\n"
-        "           [-U name]... [-include file]... [-nostdinc] <file>\n");
+        "           [-U name]... [-include file]... [-nostdinc] [-ffreestanding]\n"
+        "           <file>\n");
     return 1;
 }
 
@@ -50,6 +51,7 @@ static int usage(void)
  * may be written with no space, -Dname. -include file reads the file first, as
  * if it were #include'd at the top. -nostdinc, which tells GCC not to look in
  * the system's directories, changes nothing: chk only looks in the -I ones.
+ * -ffreestanding makes __STDC_HOSTED__ 0, for a program with no C library.
  * --parse-only stops after the parser: the
  * semantic phase doesn't run, and --dump-ast prints the tree with no types. -E
  * stops before the parser, so the two don't go together.
@@ -62,7 +64,7 @@ int main(int argc, char **argv)
     const char **forced;
     char *macro;
     const char *target_name = NULL;
-    struct options options;
+    struct options options = { 0 };     /* the rest is set once the options are read */
     int ndirs = 0;
     int nmacros = 0;
     int nforced = 0;
@@ -100,6 +102,8 @@ int main(int argc, char **argv)
             macros[nmacros++] = argv[i] + 1;
         else if (strcmp(argv[i], "-nostdinc") == 0)
             ;
+        else if (strcmp(argv[i], "-ffreestanding") == 0)
+            options.freestanding = 1;
         else if (strcmp(argv[i], "-include") == 0 && i + 1 < argc)
             forced[nforced++] = argv[++i];
         else if (strncmp(argv[i], "--target=", 9) == 0 && target_name == NULL)

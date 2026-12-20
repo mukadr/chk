@@ -19,8 +19,9 @@ static void predefine_target(struct pp *pp, const struct target *target);
 /*
  * Start reading src, the text of the file filename. The macros that C
  * predefines with a fixed value (C99 6.10.8) are there from the start: chk is
- * a C99 implementation, and a hosted one, with a library, as opposed to a
- * freestanding one for a kernel. So are __DATE__ and __TIME__, fixed for the
+ * a C99 implementation, and a hosted one, with a library, unless
+ * -ffreestanding makes it a freestanding one, as for a kernel: then
+ * __STDC_HOSTED__ is 0. So are __DATE__ and __TIME__, fixed for the
  * run, and the macros that describe the target. __LINE__ and __FILE__ are not
  * in the table: see builtin_value. The -D and -U options come last, in order.
  * Then the files of -include options are read, in order, before src.
@@ -44,7 +45,7 @@ void pp_init(struct pp *pp, const char *filename, const char *src, const struct 
     pp->pending_bol = 0;
     pp->pending_space = 0;
     predefine(pp, "__STDC__ 1", 1);
-    predefine(pp, "__STDC_HOSTED__ 1", 1);
+    predefine(pp, options->freestanding ? "__STDC_HOSTED__ 0" : "__STDC_HOSTED__ 1", 1);
     predefine(pp, "__STDC_VERSION__ 199901L", 1);
     predefine_date_time(pp);
     predefine_target(pp, options->target);

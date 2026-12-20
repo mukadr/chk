@@ -683,8 +683,8 @@ Steps, in order:
    predefined macros, by the rules of `#define` and `#undef`, so a different redefinition is an
    error where GCC warns; `-include` (195), each file read in order before the file, looked for
    from the working directory, then the `-I` ones; `-nostdinc` (196), which changes nothing, as
-   chk looks only in the `-I` directories; `-ffreestanding`, `-std=`, `-funsigned-char`,
-   `-fshort-wchar`, `-fms-extensions`. The kernel's C files use no `-isystem` and no `-U`.
+   chk looks only in the `-I` directories; `-ffreestanding` (197), `__STDC_HOSTED__` 0; `-std=`,
+   `-funsigned-char`, `-fshort-wchar`, `-fms-extensions`. The kernel's C files use no `-isystem` and no `-U`.
 3. **C11:** `_Static_assert` (as a declaration, a member and a statement), `_Alignof` and
    `_Alignas`, `_Noreturn`, `_Thread_local`, `_Generic`.
 4. **GNU spellings and types:** `__inline__`, `__volatile__`, `__const__`, `__signed__`,
