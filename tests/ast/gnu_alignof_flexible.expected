@@ -1,0 +1,19 @@
+unit
+  struct crypto_tfm
+    field unsigned int flags
+    field void *__crt_ctx[]
+      attribute __aligned__
+        number 8
+  func unsigned int crypto_tfm_ctx_alignment
+    param void
+    block
+      var struct crypto_tfm@3:8 *tfm
+      return
+        unary __alignof__ : unsigned long
+          arrow __crt_ctx -> field 5:11 : void *[]
+            ident tfm -> var 9:24 : struct crypto_tfm@3:8 *
+  var struct crypto_tfm@3:8 global
+  var unsigned int dot
+    unary __alignof__ : unsigned long
+      dot __crt_ctx -> field 5:11 : void *[]
+        ident global -> var 12:19 : struct crypto_tfm@3:8

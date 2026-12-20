@@ -1947,7 +1947,8 @@ static struct type *generic_type(struct sema *s, struct node *n)
  * the operand may be an expression, as __alignof__ x, of its type, but not a
  * bit-field, as with sizeof. A name alone is the object's or the function's
  * own alignment, as GCC has it, which a declaration of incomplete type has
- * too: __alignof__ s, with extern struct S s, though not __alignof__ *p.
+ * too: __alignof__ s, with extern struct S s, though not __alignof__ *p. So is
+ * a member, as the kernel's __alignof__(tfm->__crt_ctx) of a flexible array.
  */
 static struct type *alignof_type(struct sema *s, struct node *n)
 {
@@ -1956,7 +1957,8 @@ static struct type *alignof_type(struct sema *s, struct node *n)
 
     if ((operand->kind == NODE_DOT || operand->kind == NODE_ARROW) && operand->decl->lhs != NULL)
         error_at(n->tok, "_Alignof can't be applied to a bit-field");
-    if (operand->kind == NODE_IDENT || has_gnu_size(s, t))
+    if (operand->kind == NODE_IDENT || operand->kind == NODE_DOT || operand->kind == NODE_ARROW ||
+        has_gnu_size(s, t))
         return type_basic(s->target->size_type);
     if (t->kind == TY_FUNC)
         error_at(n->tok, "_Alignof can't be applied to a function");
