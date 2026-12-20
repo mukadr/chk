@@ -606,6 +606,9 @@ every C99 standard header but `<complex.h>` and `<tgmath.h>` is accepted, and so
   - `__extension__` (137) is a keyword that makes no node, before a declaration, a member or an
     operand
   - anonymous struct and union members (138) are C11, a field node with no name
+  - `__restrict` (173) is another spelling of `restrict`: OpenBSD's `<sys/cdefs.h>` defines
+    `__attribute__` and `__inline` away for a compiler that isn't GCC, but not `__restrict`, which
+    every compiler it knows accepts, and `<stdio.h>` uses it in prototypes, `FILE * __restrict`
 - **The corpus has no real system headers**, which differ from one machine to the next: each
   step's tests use small headers of their own. `make selfcheck` is the real thing, outside
   `make test`.
@@ -1055,11 +1058,11 @@ pairs.
 
 Steps:
 
-- **173a:** `check_assignable`, used by `=`.
-- **173b:** initializers that aren't a brace list, of a scalar, struct or union.
-- **173c:** calls: the number of arguments, each checked, and no `void` argument.
-- **173d:** `return`.
-- **173e:** conditions of scalar type.
+- **174a:** `check_assignable`, used by `=`.
+- **174b:** initializers that aren't a brace list, of a scalar, struct or union.
+- **174c:** calls: the number of arguments, each checked, and no `void` argument.
+- **174d:** `return`.
+- **174e:** conditions of scalar type.
 
 ### Semantic phase
 
@@ -1246,11 +1249,11 @@ Nothing is evaluated today; every one of these is kept as written.
 
 **Types**
 
-- calls: the number and types of the arguments against a prototype (173c, "Assignment
+- calls: the number and types of the arguments against a prototype (174c, "Assignment
   conversion design")
-- a `return` value against the function's type (173d), and a condition (`if`, `while`, `for`) of
-  scalar type (173e)
-- assignments and initializers between types that don't convert (173a, 173b)
+- a `return` value against the function's type (174d), and a condition (`if`, `while`, `for`) of
+  scalar type (174e)
+- assignments and initializers between types that don't convert (174a, 174b)
 
 ### Safe C checks (later)
 

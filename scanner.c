@@ -16,6 +16,7 @@ static const struct {
     { "__builtin_offsetof", TOK_BUILTIN_OFFSETOF },
     { "__builtin_va_arg", TOK_BUILTIN_VA_ARG },
     { "__extension__", TOK_EXTENSION },
+    { "__restrict", TOK_RESTRICT },     /* GCC's spelling of restrict, which some headers use */
     { "auto", TOK_AUTO },
     { "break", TOK_BREAK },
     { "case", TOK_CASE },

@@ -1,0 +1,10 @@
+unit
+  typedef struct FILE@3:16 FILE
+  func long getdelim
+    param char **restrict
+    param unsigned long *restrict
+    param int
+    param struct FILE@3:16 *restrict
+  func int printf
+    param const char *restrict
+    ellipsis
