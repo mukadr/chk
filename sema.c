@@ -1088,14 +1088,27 @@ static int is_incomplete(const struct sema *s, const struct type *t)
 }
 
 /*
+ * Has void, or a function, the size 1, as GNU C has it? Then a pointer to it
+ * steps by bytes, and sizeof and __alignof__ take it, as the kernel needs: in
+ * C it has no size.
+ */
+static int has_gnu_size(const struct sema *s, const struct type *t)
+{
+    return s->gnu && (t->kind == TY_VOID || t->kind == TY_FUNC);
+}
+
+/*
  * Has the pointer t a type of known size to point to, so that an integer can
  * be added to it (C99 6.5.6)? Not an incomplete type, nor a function, which
- * is no object. Reports which, at n's operator, if not.
+ * is no object, but in GNU C: see has_gnu_size. Reports which, at n's
+ * operator, if not.
  */
 static void check_arithmetic_pointer(const struct sema *s, const struct node *n, const struct type *t)
 {
     const struct type *base = t->base;
 
+    if (has_gnu_size(s, base))
+        return;
     if (base->kind == TY_FUNC)
         error_at(n->tok, "arithmetic on a pointer to a function");
     if (is_incomplete(s, base))
@@ -1741,14 +1754,15 @@ static int is_completed_array(const struct node *d)
  * operand, a type-name or an expression, which is not converted, so that an
  * array's size is the whole array's, must have a type of known size: not a
  * function, nor an incomplete type such as void or a struct before its body,
- * nor a bit-field, which may start inside a byte.
+ * nor a bit-field, which may start inside a byte. GNU C gives void and a
+ * function the size 1: see has_gnu_size.
  */
 static struct type *sizeof_type(struct sema *s, struct node *n)
 {
     struct node *operand = n->lhs;
     struct type *t = operand->kind == NODE_TYPE ? operand->type : operand->etype;
 
-    if (t != NULL) {            /* an operand of a kind not typed yet is not checked */
+    if (t != NULL && !has_gnu_size(s, t)) {     /* an operand of a kind not typed yet is not checked */
         if (t->kind == TY_FUNC)
             error_at(n->tok, "sizeof can't be applied to a function");
         if (is_incomplete(s, t) && !(operand->kind == NODE_IDENT && is_completed_array(operand->decl)))
@@ -1821,7 +1835,7 @@ static struct type *alignof_type(struct sema *s, struct node *n)
 
     if ((operand->kind == NODE_DOT || operand->kind == NODE_ARROW) && operand->decl->lhs != NULL)
         error_at(n->tok, "_Alignof can't be applied to a bit-field");
-    if (operand->kind == NODE_IDENT)
+    if (operand->kind == NODE_IDENT || has_gnu_size(s, t))
         return type_basic(s->target->size_type);
     if (t->kind == TY_FUNC)
         error_at(n->tok, "_Alignof can't be applied to a function");

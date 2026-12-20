@@ -879,6 +879,9 @@ Steps, in order:
     `check` takes the options (250), so it knows GNU C. A `void *` and a pointer to a function
     convert to each other there, by assignment and in comparisons and `?:`, as GCC has them, so
     the kernel's `initcall_from_entry` returns a `void *` as a function pointer.
+    `void` and a function have the size 1 in GNU C (251), as GCC has it: a pointer to either
+    steps by bytes, so the kernel's arithmetic on `void *` is fine, and `sizeof` and
+    `__alignof__` take them; a struct before its body still has no size.
 
 Each is several steps; the survey's first errors pick the order within them. Some steps fix what the
 survey shows chk did wrong all along: pp-numbers (202), which the scanner read as constants, so

@@ -1,0 +1,51 @@
+unit
+  var void *p
+  var void *q
+  var const void *cp
+  var void (*fp)(void)
+  func long f
+    param void
+    block
+      expr
+        assign = : void *
+          ident p -> var 3:7 : void *
+          binary + : void *
+            ident p -> var 3:7 : void *
+            number 1 : int
+      expr
+        postfix ++ : void *
+          ident p -> var 3:7 : void *
+      expr
+        assign -= : void *
+          ident p -> var 3:7 : void *
+          number 2 : int
+      expr
+        assign = : void (*)(void)
+          ident fp -> var 5:8 : void (*)(void)
+          binary + : void (*)(void)
+            ident fp -> var 5:8 : void (*)(void)
+            number 1 : int
+      return
+        binary + : long
+          binary - : long
+            ident p -> var 3:7 : void *
+            ident q -> var 3:11 : void *
+          binary - : long
+            ident p -> var 3:7 : void *
+            ident cp -> var 4:13 : const void *
+  var unsigned long s
+    binary + : unsigned long
+      binary + : unsigned long
+        unary sizeof : unsigned long
+          type void
+        unary sizeof : unsigned long
+          type int (void)
+      unary sizeof : unsigned long
+        unary * : void
+          ident p -> var 3:7 : void *
+  var unsigned long a
+    binary + : unsigned long
+      unary __alignof__ : unsigned long
+        type void
+      unary __alignof__ : unsigned long
+        type int (void)
