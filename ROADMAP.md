@@ -955,6 +955,11 @@ Steps, in order:
     (270), which GCC lets initialize an object of static storage duration: the kernel's
     ratelimit state holds `(raw_spinlock_t) { ... }`. An array one initializing an array, which
     GCC also allows, is not there yet.
+    `__builtin_counted_by_ref` (271), GCC 16's, takes a member that is an array or a pointer:
+    its call is a pointer to the member that the member's `counted_by` attribute names, or a
+    `void *` if it has none, which the kernel's `__set_flex_counter` tells apart with `_Generic`.
+    The value isn't worked out, so the call is no constant, where GCC folds the `void *` to a
+    null pointer.
 
 Each is several steps; the survey's first errors pick the order within them. Some steps fix what the
 survey shows chk did wrong all along: pp-numbers (202), which the scanner read as constants, so

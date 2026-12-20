@@ -1815,6 +1815,49 @@ static struct type *call_type(struct sema *s, struct node *n)
     return unqualified(ret);
 }
 
+/* The attribute name t without the __ it may be written between, as __packed__ is packed. */
+static struct token bare_attribute(struct token t)
+{
+    if (t.len > 4 && strncmp(t.start, "__", 2) == 0 && strncmp(t.start + t.len - 2, "__", 2) == 0) {
+        t.start += 2;
+        t.len -= 4;
+    }
+    return t;
+}
+
+/*
+ * GNU C: the type of the call n of __builtin_counted_by_ref, as GCC 16 has
+ * it: its one argument is a struct's or union's member that is an array or a
+ * pointer, and the call a pointer to the member its counted_by attribute names,
+ * the counter of its elements, or a null void * if it has none. The kernel's
+ * __set_flex_counter stores through it.
+ */
+static struct type *counted_by_ref_type(const struct sema *s, struct node *n)
+{
+    struct node *arg = n->rhs, *a;
+    struct token name;
+    struct type *t, *agg;
+
+    if (arg == NULL || arg->next != NULL)
+        error_at(n->tok, "'__builtin_counted_by_ref' takes one argument");
+    t = arg->etype;
+    if (t == NULL)
+        return pointer_to(type_basic(TY_VOID));
+    if (t->kind != TY_ARRAY && t->kind != TY_PTR)
+        error_at(arg->tok, "the argument of '__builtin_counted_by_ref' must be an array or a pointer");
+    if (arg->kind != NODE_DOT && arg->kind != NODE_ARROW)
+        error_at(arg->tok, "the argument of '__builtin_counted_by_ref' must be a member of a struct or union");
+    for (a = arg->decl->attrs; a != NULL; a = a->next) {
+        name = bare_attribute(a->tok);
+        if (name.len == 10 && strncmp(name.start, "counted_by", 10) == 0 && a->lhs != NULL &&
+            a->lhs->kind == NODE_IDENT) {
+            agg = arg->kind == NODE_DOT ? arg->lhs->etype : converted(arg->lhs->etype)->base;
+            return pointer_to(lookup_member(s, unqualified(agg), a->lhs->tok)->type);
+        }
+    }
+    return pointer_to(type_basic(TY_VOID));
+}
+
 /* An error about argument index of the call n, which says why: mismatch. */
 static void argument_error(const struct node *n, struct token where, int index, const char *mismatch)
 {
@@ -2742,16 +2785,6 @@ enum init_constness {
 
 static enum init_constness init_constant(struct sema *s, const struct node *n);
 
-/* The attribute name t without the __ it may be written between, as __packed__ is packed. */
-static struct token bare_attribute(struct token t)
-{
-    if (t.len > 4 && strncmp(t.start, "__", 2) == 0 && strncmp(t.start + t.len - 2, "__", 2) == 0) {
-        t.start += 2;
-        t.len -= 4;
-    }
-    return t;
-}
-
 /* Does the list of attribute nodes attrs have one with the name of the attribute node a? */
 static int has_attribute_in(const struct node *attrs, const struct node *a)
 {
@@ -3290,7 +3323,9 @@ static void check_expression(struct sema *s, struct node *n)
         check_expression(s, n->lhs);
         check_expressions(s, n->rhs);
         n->etype = call_type(s, n);
-        if (n->etype != NULL)
+        if (is_builtin_call(n, "__builtin_counted_by_ref"))
+            n->etype = counted_by_ref_type(s, n);
+        else if (n->etype != NULL)
             check_arguments(s, n, converted(n->lhs->etype)->base->params);
         break;
     case NODE_INDEX:

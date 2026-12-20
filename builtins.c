@@ -12,7 +12,8 @@
  * predeclare in parser.c): the return type's letter, a ':', then a letter for
  * each parameter, and a '.' for a '...'; "v:" takes nothing. A '?' for the
  * parameters declares it with no prototype, as for one that takes any type,
- * as __builtin_constant_p does. The letters:
+ * as __builtin_constant_p does, or whose type the semantic phase works out, as
+ * __builtin_counted_by_ref's. The letters:
  *
  *     v void        b _Bool       i int         u unsigned int
  *     l long        L unsigned long   q long long   Q unsigned long long
@@ -31,7 +32,7 @@ static const struct builtin builtins[] = {
     { "__builtin_add_overflow", "b?" }, { "__builtin_addcll", "Q:QQQR" }, { "__builtin_alloca", "p:z" },
     { "__builtin_bswap16", "h:h" }, { "__builtin_bswap32", "u:u" }, { "__builtin_bswap64", "U:U" },
     { "__builtin_choose_expr", NULL }, { "__builtin_clz", "i:u" }, { "__builtin_clzl", "i:L" },
-    { "__builtin_clzll", "i:Q" }, { "__builtin_constant_p", "i?" }, { "__builtin_counted_by_ref", NULL },
+    { "__builtin_clzll", "i:Q" }, { "__builtin_constant_p", "i?" }, { "__builtin_counted_by_ref", "p?" },
     { "__builtin_ctz", "i:u" }, { "__builtin_ctzl", "i:L" }, { "__builtin_ctzll", "i:Q" },
     { "__builtin_dynamic_object_size", "z:Pi" }, { "__builtin_expect", "l:ll" },
     { "__builtin_extract_return_addr", "p:p" }, { "__builtin_ffs", "i:i" }, { "__builtin_ffsl", "i:l" },

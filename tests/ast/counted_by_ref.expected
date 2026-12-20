@@ -1,0 +1,85 @@
+unit
+  struct F
+    field unsigned char n
+    field int a[]
+      attribute __counted_by__
+        ident n
+  var struct F@3:8 *p
+  enum
+    enumerator EIGHT = 8
+      number 8 : int
+  struct G
+    field int m
+    field int b[]
+      attribute aligned
+        ident EIGHT -> enumerator 4:8
+  var struct G@5:8 *q
+  struct H
+    struct
+      field long len
+    field struct (anonymous)@6:19
+    field char *buf
+      attribute counted_by
+        ident len
+  var struct H@6:8 h
+  func void f
+    param void
+    block
+      expr
+        assign = : unsigned char
+          unary * : unsigned char
+            generic -> generic_assoc 11:5 : unsigned char *
+              call : unsigned char *
+                ident __builtin_counted_by_ref -> func built-in : void *()
+                arrow a -> field 3:33 : int []
+                  ident p -> var 3:76 : struct F@3:8 *
+              generic_assoc
+                type void *
+                unary & : unsigned long *
+                  compound unsigned long : unsigned long
+                    init : unsigned long
+                      number 0 : int
+              generic_assoc default
+                call : unsigned char *
+                  ident __builtin_counted_by_ref -> func built-in : void *()
+                  arrow a -> field 3:33 : int []
+                    ident p -> var 3:76 : struct F@3:8 *
+          number 3 : int
+      expr
+        assign = : unsigned long
+          unary * : unsigned long
+            generic -> generic_assoc 12:5 : unsigned long *
+              call : void *
+                ident __builtin_counted_by_ref -> func built-in : void *()
+                arrow b -> field 5:23 : int []
+                  ident q -> var 5:63 : struct G@5:8 *
+              generic_assoc
+                type void *
+                unary & : unsigned long *
+                  compound unsigned long : unsigned long
+                    init : unsigned long
+                      number 0 : int
+              generic_assoc default
+                call : void *
+                  ident __builtin_counted_by_ref -> func built-in : void *()
+                  arrow b -> field 5:23 : int []
+                    ident q -> var 5:63 : struct G@5:8 *
+          number 3 : int
+      expr
+        assign = : long
+          unary * : long
+            call : long *
+              ident __builtin_counted_by_ref -> func built-in : void *()
+              dot buf -> field 6:40 : char *
+                ident h -> var 6:80 : struct H@6:8
+          number 4 : int
+  static_assert
+    types_compatible : int
+      type unsigned char *
+      type unsigned char *
+    string ""
+  static_assert
+    types_compatible : int
+      type void *
+      type void *
+    string ""
