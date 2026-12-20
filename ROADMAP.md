@@ -942,6 +942,8 @@ Steps, in order:
     that is negative or not below the width is still no constant.
     A struct or union may be cast to its own type in GNU C (266), as the kernel's `(sockptr_t) dst`
     is; GCC's cast to a union from one of its members' types is not there yet.
+    `__builtin_strlen` of a string literal is folded too (267): its characters before the first
+    whose value is 0, which the kernel's `MODULE_INFO` compares with the string's `sizeof`.
 
 Each is several steps; the survey's first errors pick the order within them. Some steps fix what the
 survey shows chk did wrong all along: pp-numbers (202), which the scanner read as constants, so

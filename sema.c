@@ -2359,31 +2359,59 @@ static struct type *floating_type(struct token t)
  * 6.4.5), in a literal that is wide if wide is not 0. An escape is one
  * character, however many digits it has. In a wide literal, so is a character
  * written in UTF-8: the bytes after its first one, 10xxxxxx, add none. The
- * scanner has checked the escapes, and joined any line splices.
+ * scanner has checked the escapes, and joined any line splices. If nul is not
+ * NULL, the count stops before the first character whose value is 0, an
+ * escape such as \0 or \x00, and *nul says whether there was one.
  */
-static size_t string_chars(struct token t, int wide)
+static size_t string_chars(struct token t, int wide, int *nul)
 {
     const char *p = t.start, *end = t.start + t.len - 1;   /* end: the closing quote */
     size_t n;
-    int digits;
+    int digits, zero;
 
     if (*p == 'L')
         p++;
+    if (nul != NULL)
+        *nul = 0;
     for (p++, n = 0; p < end; n++) {
+        zero = 0;
         if (*p != '\\') {
             for (p++; wide && p < end && ((unsigned char)*p & 0xc0) == 0x80; p++)
                 ;
         } else if (p[1] == 'x') {
-            for (p += 2; p < end && isxdigit((unsigned char)*p); p++)
-                ;
+            for (p += 2, zero = 1; p < end && isxdigit((unsigned char)*p); p++)
+                zero = zero && *p == '0';
         } else if (p[1] >= '0' && p[1] <= '7') {
-            for (p++, digits = 0; digits < 3 && *p >= '0' && *p <= '7'; p++, digits++)
-                ;
+            for (p++, digits = 0, zero = 1; digits < 3 && *p >= '0' && *p <= '7'; p++, digits++)
+                zero = zero && *p == '0';
         } else {
             p += 2;     /* \n, \", and the other simple escapes */
         }
+        if (zero && nul != NULL) {
+            *nul = 1;
+            return n;
+        }
     }
     return n;
+}
+
+/*
+ * The length of the string literal n, as strlen would count it: its
+ * characters, all its pieces' joined, before the first whose value is 0. A
+ * wide one is no argument of strlen.
+ */
+static size_t string_length(const struct node *n)
+{
+    const struct node *part, *parts = n->lhs != NULL ? n->lhs : n;
+    size_t len = 0;
+    int nul;
+
+    for (part = parts; part != NULL; part = n->lhs != NULL ? part->next : NULL) {
+        len += string_chars(part->tok, 0, &nul);
+        if (nul)
+            break;
+    }
+    return len;
 }
 
 /*
@@ -2424,7 +2452,7 @@ static struct type *string_type(struct sema *s, struct node *n)
             wide = 1;
     }
     for (part = parts; part != NULL; part = n->lhs != NULL ? part->next : NULL)
-        chars += string_chars(part->tok, wide);
+        chars += string_chars(part->tok, wide, NULL);
     return sized_array(type_basic(wide ? s->target->wchar_type : TY_CHAR), u64_from((unsigned long)chars), parts->tok);
 }
 
@@ -3062,6 +3090,10 @@ static enum constness evaluate(struct sema *s, const struct node *n, struct u64 
     case NODE_CALL:     /* GNU C: one of the built-ins GCC folds */
         if (is_builtin_call(n, "__builtin_constant_p") && n->rhs != NULL) {
             *v = u64_from(n->rhs->kind == NODE_STRING || init_constant(s, n->rhs) == ARITHMETIC_CONSTANT);
+            return CONSTANT;
+        }
+        if (is_builtin_call(n, "__builtin_strlen") && n->rhs != NULL && n->rhs->kind == NODE_STRING) {
+            *v = u64_from((unsigned long)string_length(n->rhs));
             return CONSTANT;
         }
         if (!is_bit_builtin(n) || n->rhs == NULL)
@@ -3748,7 +3780,8 @@ static enum init_constness init_constant_kind(struct sema *s, const struct node 
             return NO_CONSTANT;
         return a == ARITHMETIC_CONSTANT && b == ARITHMETIC_CONSTANT ? ARITHMETIC_CONSTANT : ADDRESS_CONSTANT;
     case NODE_CALL:     /* GNU C: __builtin_constant_p, and the bit built-ins of a constant, are folded */
-        if (is_builtin_call(n, "__builtin_constant_p"))
+        if (is_builtin_call(n, "__builtin_constant_p") ||
+            (is_builtin_call(n, "__builtin_strlen") && n->rhs != NULL && n->rhs->kind == NODE_STRING))
             return ARITHMETIC_CONSTANT;
         return is_bit_builtin(n) && n->rhs != NULL ? init_constant(s, n->rhs) : NO_CONSTANT;
     default:            /* assignments, ++ and --, other calls, va_arg */

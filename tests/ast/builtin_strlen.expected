@@ -1,0 +1,57 @@
+unit
+  enum
+    enumerator PLAIN = 3
+      call : unsigned long
+        ident __builtin_strlen -> func built-in : unsigned long (const char *)
+        string "abc" : char [4]
+    enumerator JOINED = 4
+      call : unsigned long
+        ident __builtin_strlen -> func built-in : unsigned long (const char *)
+        string : char [5]
+          string "ab"
+          string "cd"
+    enumerator OCTAL = 1
+      call : unsigned long
+        ident __builtin_strlen -> func built-in : unsigned long (const char *)
+        string "a\0b" : char [4]
+    enumerator OCTAL_NOT = 1
+      call : unsigned long
+        ident __builtin_strlen -> func built-in : unsigned long (const char *)
+        string "a\08" : char [4]
+    enumerator HEX = 2
+      call : unsigned long
+        ident __builtin_strlen -> func built-in : unsigned long (const char *)
+        string : char [6]
+          string "ab"
+          string "\x00"
+          string "cd"
+    enumerator NOT_ZERO = 3
+      call : unsigned long
+        ident __builtin_strlen -> func built-in : unsigned long (const char *)
+        string "\x10\0010" : char [4]
+    enumerator EMPTY = 0
+      call : unsigned long
+        ident __builtin_strlen -> func built-in : unsigned long (const char *)
+        string "" : char [1]
+  static_assert
+    binary == : int
+      binary - : unsigned long
+        unary sizeof : unsigned long
+          string "GPL" : char [4]
+        number 1 : int
+      call : unsigned long
+        ident __builtin_strlen -> func built-in : unsigned long (const char *)
+        string "GPL" : char [4]
+    string
+      string "MODULE_INFO("
+      string "license"
+      string ", ...) contains embedded NUL byte"
+  var static const char modinfo_license[12]
+    string : char [12]
+      string "license"
+      string "="
+      string "GPL"
+  var static const unsigned long len
+    call : unsigned long
+      ident __builtin_strlen -> func built-in : unsigned long (const char *)
+      string "abc" : char [4]
