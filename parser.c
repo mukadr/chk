@@ -53,6 +53,19 @@ struct parser {
     struct symbol *buckets[SYMBOL_BUCKETS];     /* the same symbols, by the hash of their names */
 };
 
+/*
+ * The preprocessor's next token, as the parser takes it: a pp-number becomes
+ * the constant it is, or is reported (C99 5.1.1.2, phase 7).
+ */
+static struct token next_from_pp(struct parser *p)
+{
+    struct token t = pp_next_token(&p->pp);
+
+    if (t.kind == TOK_PPNUMBER)
+        t.kind = number_kind(&t);
+    return t;
+}
+
 static void advance(struct parser *p)
 {
     p->prev = p->tok;
@@ -60,7 +73,7 @@ static void advance(struct parser *p)
         p->tok = p->ahead;
         p->has_ahead = 0;
     } else {
-        p->tok = pp_next_token(&p->pp);
+        p->tok = next_from_pp(p);
     }
 }
 
@@ -72,7 +85,7 @@ static void advance(struct parser *p)
 static struct token peek(struct parser *p)
 {
     if (!p->has_ahead) {
-        p->ahead = pp_next_token(&p->pp);
+        p->ahead = next_from_pp(p);
         p->has_ahead = 1;
     }
     return p->ahead;

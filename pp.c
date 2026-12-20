@@ -992,6 +992,8 @@ static struct value eval_primary(struct if_expr *e)
     struct token t = e->toks[e->pos];
     struct value value = new_value(0, 0);
 
+    if (t.kind == TOK_PPNUMBER)     /* in #if, a pp-number must be a constant too */
+        t.kind = number_kind(&t);
     if (t.kind == TOK_FLOATCONST)
         pp_error(e->pp, t, "floating constant '%.*s' in '#%.*s'", t.len, t.start, e->directive.len,
             e->directive.start);

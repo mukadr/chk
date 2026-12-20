@@ -708,7 +708,12 @@ Steps, in order:
 10. **The semantic phase under GNU C** (milestone 2): the relaxed rules, the builtins' types,
     struct layout and attributes, the GNU expressions' types.
 
-Each is several steps; the survey's first errors pick the order within them.
+Each is several steps; the survey's first errors pick the order within them. Some steps fix what the
+survey shows chk did wrong all along: pp-numbers (202), which the scanner read as constants, so
+`kmod_ ## 9p`, a name that `-D__KBUILD_MODNAME=kmod_9p` makes, stopped at `9p`. The scanner now
+reads any pp-number (C99 6.4.8), `TOK_PPNUMBER`, and `number_kind` makes it a constant, or
+reports it at its start, where C does: as the parser takes it, and in `#if`. `-E` prints it as it
+is, as GCC does.
 
 Survey so far (`--gcc-cpp --parse-only`): 6 of 3032 files get through. The rest stop at
 `__attribute__` (1788) or `_Static_assert` (1238).

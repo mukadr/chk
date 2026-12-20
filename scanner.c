@@ -387,6 +387,37 @@ static int is_ident_char(char c)
 }
 
 /*
+ * pp-number:
+ *     digit
+ *     '.' digit
+ *     pp-number (digit | identifier-nondigit | '.')
+ *     pp-number ('e' | 'E' | 'p' | 'P') ('+' | '-')
+ *
+ * Scan a number as the preprocessor reads it (C99 6.4.8), from its first digit,
+ * or the '.' before it. It takes in more than any constant does: 1.2.3, 9p and
+ * 0x1e+1 are each one token. Only a pp-number that reaches the parser, or an
+ * #if, must be a constant: see number_kind. A macro's argument or a name made
+ * with ## may be any of them, and -E prints them as they are.
+ */
+static void scan_pp_number(struct scanner *s)
+{
+    char c;
+
+    next_char(s);
+    for (;;) {
+        c = *s->cur;
+        if ((c == 'e' || c == 'E' || c == 'p' || c == 'P') && (peek_char(s, 1) == '+' || peek_char(s, 1) == '-')) {
+            next_char(s);
+            next_char(s);
+        } else if (is_ident_char(c) || c == '.') {
+            next_char(s);
+        } else {
+            break;
+        }
+    }
+}
+
+/*
  * integer-suffix:
  *     unsigned-suffix long-suffix?
  *     long-suffix unsigned-suffix?
@@ -448,6 +479,39 @@ static void scan_float_suffix(struct scanner *s)
             ;
         scan_error(s, line, col, "invalid suffix \"%.*s\" on floating constant", (int)(end - start), start);
     }
+}
+
+/*
+ * Which constant the pp-number t is, TOK_NUMBER or TOK_FLOATCONST (C99 6.4.4.1,
+ * 6.4.4.2): it is scanned again by the rules of the constants, and must be one
+ * exactly, or it is reported, at its start, as GCC does. That is the same
+ * place for one a macro made, which is in no file.
+ */
+enum token_kind number_kind(const struct token *t)
+{
+    struct scanner sc;
+    enum token_kind kind;
+    char *text = grow(NULL, t->len + 1);    /* the spelling, as a splice may be in it */
+    int i, len = 0;
+
+    for (i = 0; i < t->len; i++) {
+        if (t->start[i] == '\\' && t->start[i + 1] == '\n')
+            i++;
+        else
+            text[len++] = t->start[i];
+    }
+    text[len] = '\0';
+    scanner_init(&sc, t->file, text);
+    sc.origin = t;
+    kind = scan_number(&sc);
+    if (kind == TOK_NUMBER)
+        scan_int_suffix(&sc);
+    else
+        scan_float_suffix(&sc);
+    if (*sc.cur != '\0')
+        scan_error(&sc, 0, 0, "'%s' is not a valid number", text);
+    free(text);
+    return kind;
 }
 
 static int is_octal_digit(char c)
@@ -669,11 +733,8 @@ struct token next_token(struct scanner *s)
             next_char(s);
         t.kind = TOK_IDENT;     /* or a keyword: that needs the clean text, below */
     } else if (is_digit(c) || (c == '.' && is_digit(peek_char(s, 1)))) {
-        t.kind = scan_number(s);
-        if (t.kind == TOK_NUMBER)
-            scan_int_suffix(s);
-        else
-            scan_float_suffix(s);
+        scan_pp_number(s);
+        t.kind = TOK_PPNUMBER;
     } else {
         next_char(s);
         switch (c) {
@@ -863,6 +924,8 @@ const char *token_name(enum token_kind kind)
         return "number";
     case TOK_FLOATCONST:
         return "floating constant";
+    case TOK_PPNUMBER:
+        return "number";
     case TOK_CHARCONST:
         return "character constant";
     case TOK_STRING:

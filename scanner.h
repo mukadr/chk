@@ -6,6 +6,7 @@ enum token_kind {
     TOK_IDENT,
     TOK_NUMBER,
     TOK_FLOATCONST,
+    TOK_PPNUMBER,       /* a number as the preprocessor reads it, whichever of the two it turns out to be */
     TOK_CHARCONST,
     TOK_STRING,
 
@@ -129,6 +130,7 @@ struct token next_token(struct scanner *s);
 struct token next_header_name(struct scanner *s);
 int at_line_end(const struct scanner *s);
 int skip_to_directive(struct scanner *s);
+enum token_kind number_kind(const struct token *t);
 const char *token_name(enum token_kind kind);
 unsigned long token_hash(struct token t);
 
