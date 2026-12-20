@@ -932,6 +932,11 @@ Steps, in order:
     The built-ins on an integer's bits, `__builtin_clz`, `ctz`, `ffs`, `popcount`, `parity` and
     `bswap`, in each width, are folded too when their argument is a constant (263b), as GCC 16
     folds them: the argument has the parameter's width, and `clz` and `ctz` of 0 are the width.
+    A typedef name may be declared again as a typedef of the same type (264), as C11 6.7p3 has it,
+    in C too, as the other C11 features: the kernel's headers declare `kernel_ulong_t` twice. The
+    same type is more than a compatible one: `int []` and `int [3]`, `int ()` and `int (int)`,
+    and an enum and its integer type are not. `tests/err/redeclared_typedef.c`, which held C99's
+    rule, now holds this one.
 
 Each is several steps; the survey's first errors pick the order within them. Some steps fix what the
 survey shows chk did wrong all along: pp-numbers (202), which the scanner read as constants, so

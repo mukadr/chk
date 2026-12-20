@@ -262,6 +262,53 @@ static int compatible(struct type *a, struct type *b)
     }
 }
 
+static int identical(const struct type *a, const struct type *b);
+
+/* Are a function's parameters, a and b, the same: both (), or prototypes whose parameters are identical? */
+static int identical_params(const struct node *a, const struct node *b)
+{
+    for (; a != NULL && b != NULL; a = a->next, b = b->next) {
+        if (a->kind != b->kind)     /* a parameter against the ellipsis */
+            return 0;
+        if (a->kind == NODE_PARAM && !identical(unqualified(adjusted(a->type)), unqualified(adjusted(b->type))))
+            return 0;
+    }
+    return a == NULL && b == NULL;
+}
+
+/*
+ * Are types a and b the same type, not only compatible (C11 6.7p3)? Each
+ * part's kind and qualifiers are the same, an array's size is known in both
+ * and the same, or unknown in both, and a function has a prototype in both,
+ * with identical parameters, or in neither. An enum is not its integer type.
+ */
+static int identical(const struct type *a, const struct type *b)
+{
+    if (a == b)
+        return 1;
+    if (a->kind != b->kind || a->quals != b->quals)
+        return 0;
+    switch (a->kind) {
+    case TY_PTR:
+        return identical(a->base, b->base);
+    case TY_ARRAY:
+        if ((a->size == NULL) != (b->size == NULL))
+            return 0;
+        if (a->size != NULL && !(a->size->value_known && b->size->value_known &&
+            u64_cmp(a->size->value, b->size->value) == 0))
+            return 0;       /* a size not known, as a variable length array's, is no same size */
+        return identical(a->base, b->base);
+    case TY_FUNC:
+        return identical(a->base, b->base) && identical_params(a->params, b->params);
+    case TY_STRUCT:
+    case TY_UNION:
+    case TY_ENUM:
+        return a->decl == b->decl;
+    default:
+        return 1;
+    }
+}
+
 /*
  * Do declarations a and b, of one name, declare compatible types? A function's
  * node holds its return type, and its parameters as lhs.
@@ -391,9 +438,18 @@ static void check_linked(struct sema *s, struct node *n)
  * C99 6.7: a name with no linkage is declared once in a scope. A name with
  * linkage may be declared again, int x; int x;, as both mean one object, but
  * then the linkage must be the same (C99 6.2.2), and the types compatible.
+ * A typedef name may be declared again as a typedef of the same type (C11
+ * 6.7p3), as the kernel's headers do.
  */
 static void check_redeclaration(struct sema *s, struct node *n)
 {
+    if (n->kind == NODE_TYPEDEF && n->redeclares != NULL && n->redeclares->kind == NODE_TYPEDEF) {
+        if (!identical(n->type, n->redeclares->type)) {
+            error_at(n->tok, "'%.*s' is declared again as a typedef of another type: the first is on line %d",
+                n->tok.len, n->tok.start, n->redeclares->tok.line);
+        }
+        return;
+    }
     /* a block's extern int x; means the x further out: the same object, of a compatible type */
     if (n->outer != NULL && n->redeclares == NULL && has_linkage(s, n) && !same_type(n, n->outer)) {
         error_at(n->tok, "'%.*s' is declared again with another type: the first is on line %d", n->tok.len,
