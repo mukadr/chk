@@ -1316,7 +1316,11 @@ a[][]`, as they would be incomplete (C99 6.7.5.2p1): every size but the outermos
 no declarator, `struct { int x; };`, declares nothing (182, C99 6.7p2), and the parser reports it
 where it reports `int;`, in a declaration; in a struct it is an anonymous member. `enum E;` was done
 in 153d. `typedef struct S;` declares the tag, and is valid C99, which GCC takes with a warning;
-chk's parser still wants a name after typedef.
+chk's parser still wants a name after typedef. A storage class goes where C allows it (183, C99
+6.9p2, 6.7.5.3p2, 6.7.8p5, 6.7.1p5): no `auto` or `register` at file scope, a function definition
+included; only `register` on a parameter, of any function type; no initializer on a block's
+`extern`, though one at file scope may have it; and only `extern`, or none, on a function declared
+in a block.
 `check()` runs after `parse()`, so `--dump-ast` and plain `chk` report its errors alike.
 
 A pass over the tree after parsing, with a symbol table (the parser's name table, grown up), a tag
@@ -1329,10 +1333,6 @@ today.
 
 - the type of a bit-field member narrower than `int`, which promotes to `int` (C99 6.3.1.1): its
   width is known since 172e
-- storage classes ("Storage class design"): `auto` or `register` at file scope; a storage class
-  other than `register` on a parameter, `typedef` included; `extern` with an initializer in a
-  block; a `static` function declared in a block (a name declared `extern` and then `static` is
-  done: step 158, and the address of a `register` variable: 171b)
 - `restrict` (C99) on anything but a pointer to an object: `restrict int x;`, or a pointer to a
   function, `int (*restrict f)(void);`
 - `inline` (C99) on anything but a function: `inline int x;`, a parameter, or a typedef, where

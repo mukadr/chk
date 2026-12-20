@@ -683,11 +683,46 @@ static void check_type(struct sema *s, struct type *t)
     }
 }
 
+/*
+ * The storage class of n, a var, func or param node, where C allows it (C99
+ * 6.9p2, 6.7.5.3p2, 6.7.8p5, 6.7.1p5): no auto or register at file scope; on a
+ * parameter, only register; no initializer on a block's extern; and on a
+ * function declared in a block, only extern.
+ */
+static void check_storage(const struct sema *s, const struct node *n)
+{
+    char text[96];
+    enum token_kind k = n->storage.kind;
+
+    if (n->storage.len == 0)
+        return;
+    if (n->kind == NODE_PARAM && k != TOK_REGISTER) {
+        sprintf(text, "can't be declared '%.*s': a parameter takes only register", n->storage.len,
+            n->storage.start);
+        type_error(n, text);
+    }
+    if (n->kind == NODE_PARAM)
+        return;
+    if (s->file_scope && (k == TOK_AUTO || k == TOK_REGISTER)) {
+        error_at(n->tok, "'%.*s' can't be declared '%.*s' at file scope", n->tok.len, n->tok.start,
+            n->storage.len, n->storage.start);
+    }
+    if (!s->file_scope && n->kind == NODE_VAR && k == TOK_EXTERN && n->lhs != NULL) {
+        error_at(n->tok, "'%.*s' is declared extern in a block, where it can't have an initializer",
+            n->tok.len, n->tok.start);
+    }
+    if (!s->file_scope && n->kind == NODE_FUNC && k != TOK_EXTERN) {
+        error_at(n->tok, "'%.*s' is a function declared in a block, which can't be '%.*s': only extern",
+            n->tok.len, n->tok.start, n->storage.len, n->storage.start);
+    }
+}
+
 /* A param node: its name, once in its list, and its type, with any body written in it. An ellipsis has none. */
 static void check_param(struct sema *s, struct node *param)
 {
     if (param->kind != NODE_PARAM)
         return;
+    check_storage(s, param);
     check_redeclaration(s, param);
     if (param->def != NULL)
         check_declaration(s, param->def);
@@ -3287,6 +3322,7 @@ static void check_declaration(struct sema *s, struct node *n)
     switch (n->kind) {
     case NODE_VAR:
         n->static_storage = s->file_scope || n->storage.kind == TOK_STATIC || n->storage.kind == TOK_EXTERN;
+        check_storage(s, n);
         check_shape(s, n);
         check_complete(s, n);   /* before check_type, for a message that names n */
         check_type(s, n->type); /* before check_redeclaration, which compares its array sizes */
@@ -3298,6 +3334,7 @@ static void check_declaration(struct sema *s, struct node *n)
         }
         break;
     case NODE_FUNC:
+        check_storage(s, n);
         check_shape(s, n);
         check_type(s, n->type);
         check_void_params(n->lhs);
