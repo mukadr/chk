@@ -1419,8 +1419,12 @@ static const char *assignment_mismatch(struct sema *s, struct type *to, struct n
         return "drops the 'volatile' of what the pointer points to";
     if (dropped & Q_RESTRICT)
         return "drops the 'restrict' of what the pointer points to";
-    /* GNU C: x86's address spaces don't enclose each other, nor the generic one, either way */
-    if ((t->base->quals ^ to->base->quals) & (Q_SEG_GS | Q_SEG_FS))
+    /*
+     * GNU C: x86's address spaces don't enclose each other, nor the generic
+     * one, either way. An array is in its elements' address space, as the
+     * kernel's per-cpu cpumask_var_t, an array, is in that of gs.
+     */
+    if ((innermost(t->base)->quals ^ innermost(to->base)->quals) & (Q_SEG_GS | Q_SEG_FS))
         return "mixes pointers to different address spaces";
     return NULL;
 }

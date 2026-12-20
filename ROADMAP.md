@@ -903,6 +903,8 @@ Steps, in order:
     A struct with a flexible array member may be a member of a struct, anywhere, or an element of
     an array, in GNU C (257), as GCC has it and the kernel's `struct pt_regs` needs; the flexible
     member itself must still be last.
+    An array is in its elements' address space (258), so a pointer to a per-cpu array, as the
+    kernel's `cpumask_var_t` is, converts to `const void __seg_gs *` in `__verify_pcpu_ptr`.
 
 Each is several steps; the survey's first errors pick the order within them. Some steps fix what the
 survey shows chk did wrong all along: pp-numbers (202), which the scanner read as constants, so
