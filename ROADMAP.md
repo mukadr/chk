@@ -1066,6 +1066,62 @@ Steps:
 - **174f:** `return`.
 - **174g:** conditions of scalar type.
 
+### Initializer checking design
+
+The parser reads an initializer as written ("Initializer design"): a brace list is an `init` node,
+with no idea of the type it fills. Since 174b, an initializer that isn't a brace list, of a scalar,
+struct or union, is checked as if by assignment. This topic matches each brace list to its type, and
+checks that an object of static storage duration gets constants (C99 6.7.8, 6.6). Each rule below
+was checked against GCC with `-pedantic-errors`.
+
+- **The current object** (C99 6.7.8p17-20). A brace list fills an aggregate, an array, struct or
+  union, item by item: an array's elements in order, a struct's named members in order (an unnamed
+  bit-field takes nothing), a union's first member only. An item that is a brace list fills the next
+  element or member whole. One that isn't fills the next scalar, going into nested aggregates
+  without braces of their own: `int m[2][2] = { 1, 2, 3, 4 }` and `struct Q q = { 1, 2, 3, 4 }`,
+  with a `struct P` and an `int [2]` in `struct Q`. An expression of struct or union type fills a
+  member of that type whole, rather than its first scalar, when it can.
+- **Each scalar** is checked as if by assignment, with the message of 174b naming the object:
+  `the initialization of 'q'`. An `init` node gets as its type the object it fills, so the dump
+  shows which aggregate each brace list is for.
+- **Errors**: more items than the aggregate has room for (`too many initializers for 'a'`), also
+  after a designator; a scalar's braces holding more than one item, or braces of their own (`int s =
+  { { 1 } }`, which GCC rejects); an empty list stays a parser error, as C99 has it.
+- **Strings.** An array of character type takes a string literal, braces around it allowed: `char
+  c[] = { "abc" }`. Its elements must have the string's element type, `char` for `"..."` (any of the
+  three character types) and `wchar_t` for `L"..."`. The string may fill the array exactly, its
+  `'\0'` left out, `char c[3] = "abc"`, but not more: `char c[2] = "abc"` is an error. An array of
+  `int` given `"ab"` is an error too.
+- **Designators** (C99 6.7.8p6-7). `.x` must name a member of the struct or union being filled,
+  anonymous members included, and `[i]` needs an array, with an integer constant expression for an
+  index, not negative and, for an array of known size, less than it. A designator makes its element
+  or member the current one, and a plain item after it continues from there: `{ .y = 1, 2 }` has too
+  many items for `struct P`. A later item may fill again what an earlier one did, which is valid C.
+- **The size of an array of unknown size** is one more than the highest index filled (C99 6.7.8p22):
+  `int a[] = { [9] = 1, 2 }` has 11 elements, a string gives its length with the `'\0'`. The
+  object's type then has a size, a made-up number node as a string's type has (161c), so `sizeof a`,
+  a redeclaration and `(int []) { 1, 2 }` see a complete array.
+- **Constant initializers** (C99 6.7.8p4, 6.6p7-9). An object of static storage duration, at file
+  scope or `static`, and a compound literal at file scope, takes only constant expressions, as every
+  item of its brace list: an arithmetic constant expression, which may hold floating constants and
+  casts between arithmetic types; a null pointer constant; or an address constant, the address of an
+  object of static storage duration or of a function (`&g`, `a`, `f`, `"x"`, `&s.m`, `&a[2]`), give
+  or take an integer constant, or an integer constant cast to a pointer, `(int *) 4`. Not constant:
+  a variable's value, `(int) &g`, a struct variable, `1 / 0`. An object of automatic storage
+  duration may take anything, its brace list too, as C99 allows.
+- **A variable length array** can't be initialized (C99 6.7.8p3), and a compound literal can't
+  have one as its type (C99 6.5.2.5p1).
+
+Steps:
+
+- **175a:** brace lists matched to their types: the current object, brace elision, each scalar
+  checked, too many items, braces around a scalar; `init` nodes typed.
+- **175b:** strings initializing arrays of character type.
+- **175c:** designators.
+- **175d:** the size of an array of unknown size, from its initializer, and of `(int []) { ... }`.
+- **175e:** constant initializers for objects of static storage duration.
+- **175f:** variable length arrays, which take no initializer, and compound literals of one.
+
 ### Semantic phase
 
 The steps, in order: the target; a pass over the tree in `sema.c`, after parsing, whose findings
@@ -1258,14 +1314,10 @@ Nothing is evaluated today; every one of these is kept as written.
 - a global's initializer must be constant, as must each initializer of an aggregate in C89
   ("Initializer design")
 
-**Initializers** ("Initializer design")
+**Initializers** ("Initializer checking design")
 
-- too many initializers for an array or a struct, and braces that don't fit the type
-- designators that don't fit the type, and which element or member a plain item after a
-  designated one is for
-- a compound literal (C99) of a variable length array; and at file scope its initializers must
-  be constant, as a global's are. A function or incomplete type, `(void) { 0 }`, is checked
-  (170c); the size of `(int []) { 1, 2 }`, which has no type until then, is counted here
+- brace lists matched to their types (175a), strings (175b), designators (175c), the size of an
+  array of unknown size (175d), constant initializers (175e), and variable length arrays (175f)
 
 ### Safe C checks (later)
 
