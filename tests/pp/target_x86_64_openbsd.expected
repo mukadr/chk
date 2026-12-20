@@ -9,13 +9,13 @@ have_unix: 1
 have_unix: 1
 have_ELF: 1
 char_bit: 8
-schar_max: 0x7f
-shrt_max: 0x7fff
-int_max: 0x7fffffff
-long_max: 0x7fffffffffffffffL
-long_long_max: 0x7fffffffffffffffLL
-wchar_max: 0x7fffffff
-wchar_min: (-0x7fffffff - 1)
+schar_max: 127
+shrt_max: 32767
+int_max: 2147483647
+long_max: 9223372036854775807L
+long_long_max: 9223372036854775807LL
+wchar_max: 2147483647
+wchar_min: (-2147483647 - 1)
 size_type: long unsigned int
 ptrdiff_type: long int
 wchar_type: int
@@ -28,24 +28,24 @@ flt_min_exp: (-125)
 flt_min_10_exp: (-37)
 flt_max_exp: 128
 flt_max_10_exp: 38
-flt_max: 3.40282346638528859811704183484516925e+38F
-flt_epsilon: 1.19209289550781250000000000000000000e-7F
-flt_min: 1.17549435082228750796873653722224568e-38F
+flt_max: 3.40282347e+38F
+flt_epsilon: 1.19209290e-7F
+flt_min: 1.17549435e-38F
 dbl_mant_dig: 53
 dbl_dig: 15
 dbl_min_exp: (-1021)
 dbl_min_10_exp: (-307)
 dbl_max_exp: 1024
 dbl_max_10_exp: 308
-dbl_max: ((double)1.79769313486231570814527423731704357e+308L)
-dbl_epsilon: ((double)2.22044604925031308084726333618164062e-16L)
-dbl_min: ((double)2.22507385850720138309023271733240406e-308L)
+dbl_max: 1.7976931348623157e+308
+dbl_epsilon: 2.2204460492503131e-16
+dbl_min: 2.2250738585072014e-308
 ldbl_mant_dig: 64
 ldbl_dig: 18
 ldbl_min_exp: (-16381)
 ldbl_min_10_exp: (-4931)
 ldbl_max_exp: 16384
 ldbl_max_10_exp: 4932
-ldbl_max: 1.18973149535723176502126385303097021e+4932L
-ldbl_epsilon: 1.08420217248550443400745280086994171e-19L
-ldbl_min: 3.36210314311209350626267781732175260e-4932L
+ldbl_max: 1.18973149535723176502e+4932L
+ldbl_epsilon: 1.08420217248550443401e-19L
+ldbl_min: 3.36210314311209350626e-4932L

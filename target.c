@@ -69,22 +69,26 @@ static const struct float_format ieee_quad = {
  * order of struct target: short, int, long, long long, pointer, float, double,
  * long double and va_list, each as { size, alignment }, then whether char is
  * signed, size_t, ptrdiff_t and wchar_t, the floating formats of float, double
- * and long double, and FLT_EVAL_METHOD.
+ * and long double, FLT_EVAL_METHOD, and whether the limits are written as
+ * Clang writes them.
  */
 static const struct target targets[] = {
     {
         "x86_64-linux",
         { 2, 2 }, { 4, 4 }, { 8, 8 }, { 8, 8 }, { 8, 8 }, { 4, 4 }, { 8, 8 }, { 16, 16 }, { 24, 8 },
         1, TY_ULONG, TY_LONG, TY_INT,
-        &ieee_single, &ieee_double, &x87_extended, 0,
+        &ieee_single, &ieee_double, &x87_extended, 0, 0,
         x86_64_linux_macros
     },
     {
-        /* laid out as x86_64-linux: OpenBSD's amd64 has the same ABI, and differs in its macros */
+        /*
+         * laid out as x86_64-linux: OpenBSD's amd64 has the same ABI, and differs in its macros, which
+         * are Clang's, OpenBSD's compiler, limits included
+         */
         "x86_64-openbsd",
         { 2, 2 }, { 4, 4 }, { 8, 8 }, { 8, 8 }, { 8, 8 }, { 4, 4 }, { 8, 8 }, { 16, 16 }, { 24, 8 },
         1, TY_ULONG, TY_LONG, TY_INT,
-        &ieee_single, &ieee_double, &x87_extended, 0,
+        &ieee_single, &ieee_double, &x87_extended, 0, 1,
         x86_64_openbsd_macros
     },
     {
@@ -95,7 +99,7 @@ static const struct target targets[] = {
         "i386-linux",
         { 2, 2 }, { 4, 4 }, { 4, 4 }, { 8, 4 }, { 4, 4 }, { 4, 4 }, { 8, 4 }, { 12, 4 }, { 4, 4 },
         1, TY_UINT, TY_INT, TY_LONG,
-        &ieee_single, &ieee_double, &x87_extended, 2,
+        &ieee_single, &ieee_double, &x87_extended, 2, 0,
         i386_linux_macros
     },
     {
@@ -103,7 +107,7 @@ static const struct target targets[] = {
         "aarch64-linux",
         { 2, 2 }, { 4, 4 }, { 8, 8 }, { 8, 8 }, { 8, 8 }, { 4, 4 }, { 8, 8 }, { 16, 16 }, { 32, 8 },
         0, TY_ULONG, TY_LONG, TY_UINT,
-        &ieee_single, &ieee_double, &ieee_quad, 0,
+        &ieee_single, &ieee_double, &ieee_quad, 0, 0,
         aarch64_linux_macros
     }
 };

@@ -56,6 +56,7 @@ struct target {
     const struct float_format *double_format;
     const struct float_format *long_double_format;
     int flt_eval_method;        /* FLT_EVAL_METHOD: 2 if float and double are computed as long double */
+    int clang_limits;           /* 1 to write the limits as Clang does, the system's compiler, and not as GCC */
     const char *const *macros;  /* the macros it predefines, as #define has them, then a NULL */
 };
 

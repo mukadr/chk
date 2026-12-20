@@ -494,18 +494,34 @@ static const char *constant_suffix(enum type_kind kind)
 /*
  * Predefine the macro name as the largest value of the integer type kind on
  * the target, as GCC writes it: in hexadecimal, a 7f or ff for each byte of
- * the type, and the type's suffix. A 4-byte long's is 0x7fffffffL. The text
- * lives until chk ends, as the macro's tokens point into it.
+ * the type, and the type's suffix. A 4-byte long's is 0x7fffffffL. Where the
+ * target follows Clang, it is in decimal, as Clang writes it: 2147483647L.
+ * The text lives until chk ends, as the macro's tokens point into it.
  */
 static void predefine_max(struct pp *pp, const struct target *target, const char *name, enum type_kind kind)
 {
+    /* the largest values of 1, 2, 4 and 8 bytes, signed and unsigned */
+    static const char *const decimal[4][2] = {
+        { "127", "255" },
+        { "32767", "65535" },
+        { "2147483647", "4294967295" },
+        { "9223372036854775807", "18446744073709551615" }
+    };
     char *definition;
     size_t len;
-    int i;
+    int i, size;
 
-    definition = alloc(strlen(name) + 2 * basic_size(target, kind) + 8);
+    size = basic_size(target, kind);
+    definition = alloc(strlen(name) + 2 * size + 24);
+    if (target->clang_limits) {
+        for (i = 0; (1 << i) < size; i++)
+            ;
+        sprintf(definition, "%s %s%s", name, decimal[i][is_unsigned_kind(kind)], constant_suffix(kind));
+        predefine(pp, definition, 0);
+        return;
+    }
     len = sprintf(definition, "%s 0x%s", name, is_unsigned_kind(kind) ? "ff" : "7f");
-    for (i = 1; i < basic_size(target, kind); i++)
+    for (i = 1; i < size; i++)
         len += sprintf(definition + len, "ff");
     strcpy(definition + len, constant_suffix(kind));
     predefine(pp, definition, 0);
@@ -563,24 +579,70 @@ static void predefinef(struct pp *pp, size_t size, const char *fmt, ...)
 }
 
 /*
+ * Write to out the number text, as GCC writes a floating limit, d.ddd...e+x
+ * with 36 digits, rounded to digits significant digits, as Clang writes it:
+ * 3.40282346638528859811704183484516925e+38 is 3.40282347e+38 with 9. The
+ * digits are rounded as text, so the machine chk runs on needn't have the
+ * target's floating types. out has room for digits + 16 characters.
+ */
+static void round_digits(char *out, const char *text, int digits)
+{
+    char d[64];
+    const char *c, *e;
+    int n = 0, i, exp;
+
+    e = strchr(text, 'e');
+    for (c = text; c < e && n < (int) sizeof(d); c++) {
+        if (*c >= '0' && *c <= '9')
+            d[n++] = *c;
+    }
+    for (i = n; i < digits; i++)
+        d[i] = '0';
+    exp = atoi(e + 1);
+    if (n > digits && d[digits] >= '5') {
+        for (i = digits - 1; i >= 0 && d[i] == '9'; i--)
+            d[i] = '0';
+        if (i >= 0) {
+            d[i]++;
+        } else {        /* 9.99... rounds up to 10.0... */
+            d[0] = '1';
+            exp++;
+        }
+    }
+    sprintf(out, "%c.%.*se%+d", d[0], digits - 1, d + 1, exp);
+}
+
+/*
  * Predefine the <float.h> macros, GCC's, of a floating type: __FLT_MAX__ and
  * the like, for the type that name stands for, FLT, DBL or LDBL. A value is
  * written as GCC writes it for that type: open, the number, suffix and close.
  * That is 3.40282346638528859811704183484516925e+38F for a float, and for a
- * double ((double)1.79769313486231570814527423731704357e+308L).
+ * double ((double)1.79769313486231570814527423731704357e+308L). With digits,
+ * the number is rounded to that many, as Clang writes it.
  */
 static void predefine_float(struct pp *pp, const char *name, const struct float_format *f, const char *open,
-    const char *suffix, const char *close)
+    const char *suffix, const char *close, int digits)
 {
+    char max[64], epsilon[64], min[64];
+
+    if (digits > 0) {
+        round_digits(max, f->max, digits);
+        round_digits(epsilon, f->epsilon, digits);
+        round_digits(min, f->min, digits);
+    } else {
+        strcpy(max, f->max);
+        strcpy(epsilon, f->epsilon);
+        strcpy(min, f->min);
+    }
     predefinef(pp, 64, "__%s_MANT_DIG__ %d", name, f->mant_dig);
     predefinef(pp, 64, "__%s_DIG__ %d", name, f->dig);
     predefinef(pp, 64, "__%s_MIN_EXP__ (%d)", name, f->min_exp);
     predefinef(pp, 64, "__%s_MIN_10_EXP__ (%d)", name, f->min_10_exp);
     predefinef(pp, 64, "__%s_MAX_EXP__ %d", name, f->max_exp);
     predefinef(pp, 64, "__%s_MAX_10_EXP__ %d", name, f->max_10_exp);
-    predefinef(pp, 128, "__%s_MAX__ %s%s%s%s", name, open, f->max, suffix, close);
-    predefinef(pp, 128, "__%s_EPSILON__ %s%s%s%s", name, open, f->epsilon, suffix, close);
-    predefinef(pp, 128, "__%s_MIN__ %s%s%s%s", name, open, f->min, suffix, close);
+    predefinef(pp, 128, "__%s_MAX__ %s%s%s%s", name, open, max, suffix, close);
+    predefinef(pp, 128, "__%s_EPSILON__ %s%s%s%s", name, open, epsilon, suffix, close);
+    predefinef(pp, 128, "__%s_MIN__ %s%s%s%s", name, open, min, suffix, close);
 }
 
 /*
@@ -593,9 +655,15 @@ static void predefine_floats(struct pp *pp, const struct target *target)
     predefine(pp, "__FLT_RADIX__ 2", 0);
     predefinef(pp, 64, "__FLT_EVAL_METHOD__ %d", target->flt_eval_method);
     predefinef(pp, 64, "__DECIMAL_DIG__ %d", target->long_double_format->decimal_dig);
-    predefine_float(pp, "FLT", target->float_format, "", "F", "");
-    predefine_float(pp, "DBL", target->double_format, "((double)", "L", ")");
-    predefine_float(pp, "LDBL", target->long_double_format, "", "L", "");
+    if (target->clang_limits) {     /* to each type's DECIMAL_DIG, and a double's as it is */
+        predefine_float(pp, "FLT", target->float_format, "", "F", "", target->float_format->decimal_dig);
+        predefine_float(pp, "DBL", target->double_format, "", "", "", target->double_format->decimal_dig);
+        predefine_float(pp, "LDBL", target->long_double_format, "", "L", "", target->long_double_format->decimal_dig);
+        return;
+    }
+    predefine_float(pp, "FLT", target->float_format, "", "F", "", 0);
+    predefine_float(pp, "DBL", target->double_format, "((double)", "L", ")", 0);
+    predefine_float(pp, "LDBL", target->long_double_format, "", "L", "", 0);
 }
 
 /*
@@ -605,7 +673,9 @@ static void predefine_floats(struct pp *pp, const struct target *target)
  * GCC does: glibc's <limits.h> chooses CHAR_MIN by it. They are not C's, so a
  * program may undefine them, as GCC allows. tests/target/macros.c checks that
  * chk and the compiler that built it agree on the default target. So are the
- * limits of its types: see predefine_limits and predefine_floats.
+ * limits of its types: see predefine_limits and predefine_floats. They are
+ * written as GCC writes them, or as Clang does where Clang is the system's
+ * compiler, as on OpenBSD: the same values, spelled otherwise.
  */
 static void predefine_target(struct pp *pp, const struct target *target)
 {
