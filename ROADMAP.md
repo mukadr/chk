@@ -1347,7 +1347,10 @@ but not `static const int n`, and refers to no name of internal linkage, `sizeof
 Whether a definition is one is known only at the file's end (6.7.4p7): every declaration of its name
 at file scope is `inline` and none is `extern`, so `inline int f(void) { ... } int f(void);` makes
 it an external definition, free of both rules. So what such a body holds is noted as it is checked,
-and judged after the last declaration.
+and judged after the last declaration. A function declared `inline` at file scope with external
+linkage is defined in the file (190b, C99 6.7.4p6), which GCC makes an error too: `inline int
+f(void);` alone, `extern inline` or `inline` after a plain declaration; not `static inline`, nor
+`inline` in a block.
 `check()` runs after `parse()`, so `--dump-ast` and plain `chk` report its errors alike.
 
 A pass over the tree after parsing, with a symbol table (the parser's name table, grown up), a tag
@@ -1356,10 +1359,8 @@ on purpose: AGENTS.md keeps it to grammar. Every check the phase owes, by topic;
 named in a heading explains why the parser leaves that group. Each was checked to be accepted
 today.
 
-**Declarations**
-
-- a function declared inline with external linkage is defined in the file (C99 6.7.4p6), which
-  GCC makes an error, `inline int f(void);` alone
+None is left: every check listed here has been made. A check found missing later goes here,
+under its topic.
 
 ### Safe C checks (later)
 

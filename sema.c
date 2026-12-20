@@ -318,6 +318,22 @@ static int is_inline_definition(const struct node *unit, struct node *f)
     return 1;
 }
 
+/*
+ * Is the function f, declared at file scope, defined in unit: does a
+ * declaration of its name there have a body?
+ */
+static int is_defined(const struct node *unit, const struct node *f)
+{
+    const struct node *n;
+
+    for (n = unit->lhs; n != NULL; n = n->next) {
+        if (n->kind == NODE_FUNC && n->rhs != NULL && n->tok.len == f->tok.len &&
+            memcmp(n->tok.start, f->tok.start, f->tok.len) == 0)
+            return 1;
+    }
+    return 0;
+}
+
 /* Is a static object of type t modifiable, not const, its elements' type for an array (C99 6.7.4p3)? */
 static int is_modifiable_object(const struct type *t)
 {
@@ -3789,6 +3805,13 @@ void check(struct node *unit, const struct target *target)
         }
         error_at(u->at->tok, "'%.*s' has internal linkage, which the inline definition of '%.*s', of external "
             "linkage, can't refer to", u->at->tok.len, u->at->tok.start, u->function->tok.len, u->function->tok.start);
+    }
+    /* C99 6.7.4p6: a function declared inline at file scope, of external linkage, is defined in the file */
+    for (n = unit->lhs; n != NULL; n = n->next) {
+        if (n->kind == NODE_FUNC && n->is_inline && !is_internal(n) && !is_defined(unit, n)) {
+            error_at(n->tok, "'%.*s' is declared inline, of external linkage, but never defined in the file",
+                n->tok.len, n->tok.start);
+        }
     }
     /* C99 6.9.2: a tentative definition takes its type as the file leaves it */
     for (i = 0; i < s.ntentative; i++) {

@@ -21,3 +21,15 @@ unit
         call : int
           ident square -> func 3:19 : int (int x)
           number 2 : int
+  func int twice
+    param int x
+    block
+      return
+        binary * : int
+          number 2 : int
+          ident x -> param 16:15 : int
+  func long f
+    param void
+    block
+      return
+        number 0 : int

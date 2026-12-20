@@ -12,3 +12,12 @@ int main(void)
     inline int local(void);             /* in a block */
     return square(2);
 }
+
+int twice(int x)                        /* an inline function of external linkage is defined in the file */
+{
+    return 2 * x;
+}
+long f(void)
+{
+    return 0;
+}
