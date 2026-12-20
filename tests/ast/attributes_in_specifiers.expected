@@ -1,0 +1,41 @@
+unit
+  struct
+    field int counter
+      attribute aligned
+        unary sizeof
+          type int
+  typedef struct (anonymous)@3:16 atomic_t
+  func static int f
+    attribute unused
+    attribute __noinline__
+    param int a
+      attribute unused
+  var static int g
+    attribute unused
+    attribute __noinline__
+  var const char c
+    attribute section
+      string ".data"
+  typedef int di
+    attribute __mode__
+      ident __DI__
+  func int k
+    attribute const
+    attribute nothrow
+    attribute noinline
+    param void
+  func void h
+    param void
+    block
+      func extern int pr
+        attribute format
+          ident printf
+          number 1
+          number 2
+        param const char *
+        ellipsis
+      var int n
+        unary sizeof : unsigned long
+          type long
+            attribute aligned
+              number 8

@@ -1,3 +1,4 @@
+#include <ctype.h>
 #include <stdarg.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -412,7 +413,7 @@ static int is_tag_start(struct parser *p)
 static int is_type_start(struct parser *p)
 {
     return is_type_specifier(p) || qualifier_flag(p->tok.kind) != 0 || is_tag_start(p) ||
-        typedef_type(p) != NULL;
+        typedef_type(p) != NULL || p->tok.kind == TOK_ATTRIBUTE;
 }
 
 /* Is kind a storage-class specifier? typedef is one too, in C's grammar. */
@@ -543,6 +544,86 @@ static int is_incomplete_set(int spec)
 
 static struct type *parse_tag_specifier(struct parser *p, struct node **def);
 
+static struct node *parse_assignment_expression(struct parser *p);
+
+/* Can the current token be an attribute's name: a name, or a keyword, as const is? */
+static int is_attribute_word(struct parser *p)
+{
+    return p->tok.kind != TOK_STRING && p->tok.kind != TOK_CHARCONST &&
+        (isalpha((unsigned char)p->tok.start[0]) || p->tok.start[0] == '_');
+}
+
+/*
+ * attributes:
+ *     attribute-specifier+
+ *
+ * attribute-specifier:
+ *     '__attribute__' '(' '(' attribute? (',' attribute?)* ')' ')'
+ *
+ * attribute:
+ *     word ('(' (assignment-expression (',' assignment-expression)*)? ')')?
+ *
+ * GNU C's attributes, as GCC reads them: each is a word, a name or a keyword
+ * such as const, which may take arguments; an empty one is allowed and makes
+ * nothing. The current token is the first __attribute__. Returns a list of
+ * attribute nodes, in source order, or NULL if every one was empty. What each
+ * attribute means, and which arguments it takes, is for the semantic phase:
+ * the arguments are read as expressions, so format(printf, 1, 2) has the name
+ * printf, and mode(DI) the name DI, which no declaration needs to declare.
+ */
+static struct node *parse_attributes(struct parser *p)
+{
+    struct node *first = NULL, **tail = &first, *arg, **arg_tail;
+
+    while (accept(p, TOK_ATTRIBUTE)) {
+        expect(p, TOK_LPAREN);
+        expect(p, TOK_LPAREN);
+        do {
+            if (p->tok.kind == TOK_COMMA || p->tok.kind == TOK_RPAREN)
+                continue;   /* an empty attribute */
+            if (!is_attribute_word(p))
+                expected(p, "the name of an attribute");
+            *tail = new_leaf(NODE_ATTRIBUTE, p->tok);
+            advance(p);
+            if (accept(p, TOK_LPAREN) && !accept(p, TOK_RPAREN)) {
+                arg_tail = &(*tail)->lhs;
+                do {
+                    arg = parse_assignment_expression(p);
+                    *arg_tail = arg;
+                    arg_tail = &arg->next;
+                } while (accept(p, TOK_COMMA));
+                expect(p, TOK_RPAREN);
+            }
+            tail = &(*tail)->next;
+        } while (accept(p, TOK_COMMA));
+        expect(p, TOK_RPAREN);
+        expect(p, TOK_RPAREN);
+    }
+    return first;
+}
+
+/*
+ * Give each node of list that a declaration declares a copy of the attribute
+ * nodes attrs, after those it has: the attributes of the specifiers apply to
+ * every declarator, each of which may have its own.
+ */
+static void add_attributes(struct node *list, struct node *attrs)
+{
+    struct node *n, *a, **tail;
+
+    for (n = list; n != NULL; n = n->next) {
+        if (n->kind == NODE_STRUCT || n->kind == NODE_UNION || n->kind == NODE_ENUM)
+            continue;   /* a body written in the specifiers, before the declarators */
+        for (tail = &n->attrs; *tail != NULL; tail = &(*tail)->next)
+            ;
+        for (a = attrs; a != NULL; a = a->next) {
+            *tail = new_leaf(NODE_ATTRIBUTE, a->tok);
+            (*tail)->lhs = a->lhs;
+            tail = &(*tail)->next;
+        }
+    }
+}
+
 /*
  * type-specifiers:
  *     type-qualifier* typedef-name type-qualifier*
@@ -588,12 +669,14 @@ static struct type *parse_tag_specifier(struct parser *p, struct node **def);
  * struct S is an error.
  */
 static struct type *parse_type_specifiers(struct parser *p, struct node **def, struct token *storage,
-    int *is_inline)
+    int *is_inline, struct node **attrs)
 {
     int spec = 0;
     int quals = 0;
     struct type *type = NULL;
+    struct node **attr_tail = attrs;
 
+    *attrs = NULL;
     if (def != NULL)
         *def = NULL;
     if (storage != NULL) {
@@ -601,7 +684,11 @@ static struct type *parse_type_specifiers(struct parser *p, struct node **def, s
         *is_inline = 0;
     }
     for (;;) {
-        if (qualifier_flag(p->tok.kind) != 0) {
+        if (p->tok.kind == TOK_ATTRIBUTE) {
+            *attr_tail = parse_attributes(p);
+            while (*attr_tail != NULL)
+                attr_tail = &(*attr_tail)->next;
+        } else if (qualifier_flag(p->tok.kind) != 0) {
             quals = add_qualifier(p, quals);
         } else if (storage != NULL && is_storage_class(p->tok.kind)) {
             if (storage->len > 0)
@@ -881,11 +968,11 @@ static struct node *parse_struct_declarator(struct parser *p, struct type *base)
  */
 static struct node *parse_struct_declaration(struct parser *p)
 {
-    struct node *first, *last, *def;
+    struct node *first, *last, *def, *attrs;
     struct type *base;
     struct token start = p->tok;
 
-    base = parse_type_specifiers(p, &def, NULL, NULL);
+    base = parse_type_specifiers(p, &def, NULL, NULL, &attrs);
     if (p->tok.kind == TOK_SEMI) {
         if (p->pp.options->ms && (base->kind == TY_STRUCT || base->kind == TY_UNION))
             ;
@@ -896,12 +983,14 @@ static struct node *parse_struct_declaration(struct parser *p)
         first->tok = start;     /* where it is, for errors; with no length, it has no name */
         first->tok.len = 0;
         first->type = base;
+        add_attributes(first, attrs);
         return with_definition(def, first);
     }
     first = last = parse_struct_declarator(p, base);
     while (accept(p, TOK_COMMA))
         last = last->next = parse_struct_declarator(p, base);
     expect(p, TOK_SEMI);
+    add_attributes(first, attrs);
     return with_definition(def, first);
 }
 
@@ -1076,7 +1165,7 @@ static struct node *parse_type_name(struct parser *p)
     struct node *n;
 
     n = new_node(NODE_TYPE);
-    n->type = parse_declarator_type(p, parse_type_specifiers(p, &n->def, NULL, NULL), NULL, NAME_NONE);
+    n->type = parse_declarator_type(p, parse_type_specifiers(p, &n->def, NULL, NULL, &n->attrs), NULL, NAME_NONE);
     return n;
 }
 
@@ -2110,25 +2199,29 @@ static struct node *parse_static_assert(struct parser *p)
  */
 static struct node *parse_declaration(struct parser *p)
 {
-    struct node *first, *last, *def;
+    struct node *first, *last, *def, *attrs;
     struct type *base;
     struct token storage;
     int is_inline;
 
     if (p->tok.kind == TOK_STATIC_ASSERT)
         return parse_static_assert(p);
-    base = parse_type_specifiers(p, &def, &storage, &is_inline);
+    base = parse_type_specifiers(p, &def, &storage, &is_inline, &attrs);
     first = parse_tag_declaration(p, base, def);
     if (first != NULL)
         return first;
-    if (is_typedef(storage))
-        return parse_typedef_declarators(p, base, def, is_inline);
+    if (is_typedef(storage)) {
+        first = parse_typedef_declarators(p, base, def, is_inline);
+        add_attributes(first, attrs);
+        return first;
+    }
     first = last = parse_init_declarator(p, base, storage, is_inline);
     while (accept(p, TOK_COMMA))
         last = last->next = parse_init_declarator(p, base, storage, is_inline);
     if (last->kind == NODE_FUNC && p->tok.kind == TOK_LBRACE)
         error(p, "a function can't be defined inside another function");
     expect(p, TOK_SEMI);
+    add_attributes(first, attrs);
     return with_definition(def, first);
 }
 
@@ -2184,7 +2277,7 @@ static struct node *parse_parameter_declaration(struct parser *p)
     param = new_node(NODE_PARAM);
     start = p->tok;
     param->type = parse_declarator_type(p, parse_type_specifiers(p, &param->def, &param->storage,
-        &param->is_inline), &param->tok, NAME_OPTIONAL);
+        &param->is_inline, &param->attrs), &param->tok, NAME_OPTIONAL);
     if (param->tok.len > 0) {
         declare(p, param);
     } else {
@@ -2269,7 +2362,7 @@ static void declare_func_name(struct parser *p)
  */
 static struct node *parse_external_declaration(struct parser *p)
 {
-    struct node *first, *last, *param, *def;
+    struct node *first, *last, *param, *def, *attrs;
     struct type *base;
     struct token storage;
     int is_inline;
@@ -2278,13 +2371,17 @@ static struct node *parse_external_declaration(struct parser *p)
     skip_extension(p);
     if (p->tok.kind == TOK_STATIC_ASSERT)
         return parse_static_assert(p);
-    base = parse_type_specifiers(p, &def, &storage, &is_inline);
+    base = parse_type_specifiers(p, &def, &storage, &is_inline, &attrs);
     first = parse_tag_declaration(p, base, def);
     if (first != NULL)
         return first;
-    if (is_typedef(storage))
-        return parse_typedef_declarators(p, base, def, is_inline);
+    if (is_typedef(storage)) {
+        first = parse_typedef_declarators(p, base, def, is_inline);
+        add_attributes(first, attrs);
+        return first;
+    }
     first = parse_init_declarator(p, base, storage, is_inline);
+    add_attributes(first, attrs);
     if (first->kind == NODE_FUNC && p->tok.kind != TOK_COMMA && p->tok.kind != TOK_SEMI) {
         outer = begin_scope(p);
         for (param = first->lhs; param != NULL; param = param->next) {
@@ -2299,8 +2396,10 @@ static struct node *parse_external_declaration(struct parser *p)
         return with_definition(def, first);
     }
     last = first;
-    while (accept(p, TOK_COMMA))
+    while (accept(p, TOK_COMMA)) {
         last = last->next = parse_init_declarator(p, base, storage, is_inline);
+        add_attributes(last, attrs);
+    }
     expect(p, TOK_SEMI);
     return with_definition(def, first);
 }

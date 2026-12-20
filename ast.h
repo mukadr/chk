@@ -36,6 +36,9 @@
  *             union (C11); lhs: a bit-field's width, or NULL
  *     static_assert
  *             tok: the keyword, for errors; lhs: the expression; rhs: the message, a string (C11)
+ *     attribute
+ *             tok: the attribute's name, as written, __packed__ or packed; lhs: its arguments,
+ *             expressions (GNU C's __attribute__)
  *     type    type: the type a type-name names, e.g. in sizeof (int *)
  *     block   lhs: declarations, then statements
  *     empty   (the statement ';')
@@ -83,6 +86,7 @@
 enum node_kind {
     NODE_ARROW,
     NODE_ASSIGN,
+    NODE_ATTRIBUTE,
     NODE_BINARY,
     NODE_BLOCK,
     NODE_BREAK,
@@ -163,6 +167,8 @@ struct node {
     int static_storage; /* var: 1 once the semantic phase has seen that it lives as long as the program,
                            declared at file scope, static or extern (C99 6.2.4) */
     int file_scope;     /* var, func: 1 once the semantic phase has seen it declared at file scope */
+    struct node *attrs; /* var, func, param, typedef, field, type: the attribute nodes written for it
+                           (GNU C), in source order, or NULL */
 };
 
 struct node *new_node(enum node_kind kind);

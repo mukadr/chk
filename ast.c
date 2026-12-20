@@ -41,6 +41,8 @@ static const char *node_name(enum node_kind kind)
         return "arrow";
     case NODE_ASSIGN:
         return "assign";
+    case NODE_ATTRIBUTE:
+        return "attribute";
     case NODE_BINARY:
         return "binary";
     case NODE_BLOCK:
@@ -493,6 +495,7 @@ static void dump_node(const struct node *n, int depth)
     printf("\n");
     if (n->def != NULL)     /* a body written in its type, before what uses it */
         dump_node(n->def, depth + 1);
+    dump_list(n->attrs, depth + 1);
     dump_list(n->lhs, depth + 1);
     dump_list(n->rhs, depth + 1);
     dump_list(n->els, depth + 1);

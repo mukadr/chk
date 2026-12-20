@@ -17,6 +17,7 @@ enum token_kind {
     TOK_BUILTIN_OFFSETOF,   /* __builtin_offsetof, GCC's, for offsetof */
     TOK_BUILTIN_VA_ARG,     /* __builtin_va_arg, GCC's, for va_arg */
     TOK_EXTENSION,          /* __extension__, GCC's */
+    TOK_ATTRIBUTE,          /* __attribute__, GCC's, a keyword in GNU C only */
     TOK_AUTO,
     TOK_BREAK,
     TOK_CASE,
