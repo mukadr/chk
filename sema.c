@@ -1094,8 +1094,8 @@ static struct type *converted(struct type *t)
  */
 static struct type *promoted(struct type *t)
 {
-    if (t->kind == TY_ENUM)
-        return type_basic(enum_integer(t));
+    if (t->kind == TY_ENUM)     /* a packed one's may be a char or a short (GNU C) */
+        t = type_basic(enum_integer(t));
     if (t->kind >= TY_BOOL && t->kind <= TY_USHORT)
         return type_basic(TY_INT);
     return t;
@@ -3708,15 +3708,18 @@ static int fits_int(const struct sema *s, struct u64 v, const struct type *t)
  * The integer type of an enum whose values reach from least, below 0 if
  * negative, to most, not below 0, as GCC has it: the first of unsigned int,
  * unsigned long and unsigned long long that holds them all, or if one is
- * negative of int, long and long long. TY_VOID if none does.
+ * negative of int, long and long long. TY_VOID if none does. GNU C's packed
+ * enum starts with char and short, as the kernel's __packed enums do: one of
+ * 0 and 1 is an unsigned char, of 1 byte.
  */
-static enum type_kind enum_type_for(const struct sema *s, struct u64 least, int negative, struct u64 most)
+static enum type_kind enum_type_for(const struct sema *s, struct u64 least, int negative, struct u64 most,
+    int packed)
 {
-    static const enum type_kind unsigned_kinds[] = { TY_UINT, TY_ULONG, TY_ULLONG };
-    static const enum type_kind signed_kinds[] = { TY_INT, TY_LONG, TY_LLONG };
+    static const enum type_kind unsigned_kinds[] = { TY_UCHAR, TY_USHORT, TY_UINT, TY_ULONG, TY_ULLONG };
+    static const enum type_kind signed_kinds[] = { TY_SCHAR, TY_SHORT, TY_INT, TY_LONG, TY_LLONG };
     size_t i;
 
-    for (i = 0; i < ARRAY_SIZE(signed_kinds); i++) {
+    for (i = packed ? 0 : 2; i < ARRAY_SIZE(signed_kinds); i++) {
         if (!negative && fits(s, most, 0, unsigned_kinds[i]))
             return unsigned_kinds[i];
         if (negative && fits(s, most, 0, signed_kinds[i]) && fits(s, least, 1, signed_kinds[i]))
@@ -3739,9 +3742,9 @@ static enum type_kind enum_type_for(const struct sema *s, struct u64 least, int 
  * values (see enum_type_for), and each enumerator has that type, once the
  * body ends; till then, one whose value no int has has the first type of
  * int, unsigned int, long and so on that has it. In C an enumerator is an
- * int.
+ * int. With packed, the enum is GNU C's packed one: see enum_type_for.
  */
-static void check_enumerators(struct sema *s, struct node *enum_tag, struct node *list)
+static void check_enumerators(struct sema *s, struct node *enum_tag, struct node *list, int packed)
 {
     static const enum type_kind kinds[] = { TY_INT, TY_UINT, TY_LONG, TY_ULONG, TY_LLONG, TY_ULLONG };
     struct node *item;
@@ -3793,7 +3796,7 @@ static void check_enumerators(struct sema *s, struct node *enum_tag, struct node
             negative = negative && u64_bit(next, 63);   /* -1 + 1 is 0 */
         }
     }
-    enum_tag->enum_integer = enum_type_for(s, least, any_negative, most);
+    enum_tag->enum_integer = enum_type_for(s, least, any_negative, most, packed);
     if (enum_tag->enum_integer == TY_VOID && enum_tag->tok.len == 0)
         error_at(list->tok, "no integer type has all the values of this enum");
     if (enum_tag->enum_integer == TY_VOID)
@@ -4868,7 +4871,7 @@ static void check_declaration(struct sema *s, struct node *n)
         break;
     case NODE_ENUM:
         check_tag_node(s, n);
-        check_enumerators(s, tag_of(n), n->lhs);
+        check_enumerators(s, tag_of(n), n->lhs, has_attribute_called(n->attrs, "packed"));
         if (n->lhs != NULL)
             s->complete = add_node(s->complete, &s->ncomplete, tag_of(n));
         break;
