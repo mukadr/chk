@@ -1002,6 +1002,10 @@ Steps, in order:
     the kernel's `SIP_HDR` tests a string or `NULL`: a pointer made of an integer is true if the
     integer isn't 0, any other address is true, and only the arm taken must be a constant. In C
     an address is no arithmetic constant, though GCC folds it even there.
+    An array is as qualified as its elements (285), as GCC has it and as C23 does: so a
+    `char (*)[32]` converts to a `const char (*)[32]`, as the kernel's `phy_interface_names` is
+    passed, and the two may be compared and subtracted. In C they still point to types that are
+    not compatible.
 
 Each is several steps; the survey's first errors pick the order within them. Some steps fix what the
 survey shows chk did wrong all along: pp-numbers (202), which the scanner read as constants, so

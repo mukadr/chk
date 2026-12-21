@@ -1210,10 +1210,27 @@ static struct type *arithmetic_type(struct sema *s, struct type *a, struct type 
     return type_basic(y + 1);   /* the unsigned type of y's rank */
 }
 
-/* Do the pointers a and b point to compatible types, whatever their qualifiers (C99 6.5.8, 6.5.9)? */
-static int same_target(struct type *a, struct type *b)
+/*
+ * The type the pointer p points to, without its qualifiers. In GNU C an
+ * array is as qualified as its elements, as GCC has it, and as C23 does
+ * (6.2.5): so its elements lose theirs too, and const char (*)[32] points to
+ * a char [32]. The kernel passes a char (*)[32] for a const char (*)[32].
+ */
+static struct type *target_type(const struct sema *s, const struct type *p)
 {
-    return compatible(unqualified(a->base), unqualified(b->base));
+    return s->gnu ? without_quals(p->base) : unqualified(p->base);
+}
+
+/* The qualifiers of what the pointer p points to: in GNU C, an array's are its elements'. See target_type. */
+static int target_quals(const struct sema *s, const struct type *p)
+{
+    return s->gnu ? innermost(p->base)->quals : p->base->quals;
+}
+
+/* Do the pointers a and b point to compatible types, whatever their qualifiers (C99 6.5.8, 6.5.9)? */
+static int same_target(const struct sema *s, const struct type *a, const struct type *b)
+{
+    return compatible(target_type(s, a), target_type(s, b));
 }
 
 /*
@@ -1276,7 +1293,7 @@ static struct type *pointer_arithmetic_type(struct sema *s, struct node *n, stru
     if (a->kind != TY_PTR || b->kind != TY_PTR)
         error_at(n->tok, "'%.*s' needs numbers, a pointer and an integer, or two pointers", n->tok.len,
             n->tok.start);
-    if (!same_target(a, b))
+    if (!same_target(s, a, b))
         error_at(n->tok, "'-' subtracts pointers to different types");
     check_arithmetic_pointer(s, n, a);
     return type_basic(s->target->ptrdiff_type);
@@ -1306,7 +1323,7 @@ static struct type *comparison_type(struct sema *s, struct node *n, struct type 
     case TOK_GT:
     case TOK_LE:
     case TOK_GE:
-        if (pointers && (!same_target(a, b) || a->base->kind == TY_FUNC))
+        if (pointers && (!same_target(s, a, b) || a->base->kind == TY_FUNC))
             error_at(n->tok, "'%.*s' compares pointers to different types, or to functions", n->tok.len,
                 n->tok.start);
         if (!pointers && (!is_real(a) || !is_real(b)))
@@ -1320,7 +1337,7 @@ static struct type *comparison_type(struct sema *s, struct node *n, struct type 
                     n->tok.len, n->tok.start);
             break;
         }
-        if (pointers && !same_target(a, b) && !is_void_pointer_pair(s, a, b) && !null)
+        if (pointers && !same_target(s, a, b) && !is_void_pointer_pair(s, a, b) && !null)
             error_at(n->tok, "'%.*s' compares pointers to different types", n->tok.len, n->tok.start);
         if (!pointers && (!is_arithmetic(a) || !is_arithmetic(b)))
             error_at(n->tok, "'%.*s' needs numbers or two pointers", n->tok.len, n->tok.start);
@@ -1392,9 +1409,9 @@ static struct type *conditional_type(struct sema *s, struct node *n)
     if (b->kind == TY_PTR && is_null_pointer_constant(s, then))
         return b;
     if (a->kind == TY_PTR && b->kind == TY_PTR) {
-        quals = a->base->quals | b->base->quals;
-        if (same_target(a, b))
-            target = composite(unqualified(a->base), unqualified(b->base));
+        quals = target_quals(s, a) | target_quals(s, b);
+        if (same_target(s, a, b))
+            target = composite(target_type(s, a), target_type(s, b));
         else if (is_void_pointer_pair(s, a, b))
             target = type_basic(TY_VOID);
         else
@@ -1585,9 +1602,9 @@ static const char *assignment_mismatch(struct sema *s, struct type *to, struct n
         return "makes an integer from a pointer";
     if (to->kind != TY_PTR || t->kind != TY_PTR)
         return "mixes types that don't convert to each other";
-    if (!same_target(to, t) && !is_void_pointer_pair(s, to, t) && !(s->gnu && differ_in_signedness(to, t)))
+    if (!same_target(s, to, t) && !is_void_pointer_pair(s, to, t) && !(s->gnu && differ_in_signedness(to, t)))
         return "mixes pointers to different types";
-    dropped = t->base->quals & ~to->base->quals;
+    dropped = target_quals(s, t) & ~target_quals(s, to);
     if (dropped & Q_CONST)
         return "drops the 'const' of what the pointer points to";
     if (dropped & Q_VOLATILE)
@@ -1929,8 +1946,8 @@ static int fits_member(struct sema *s, const struct node *m, struct node *arg)
         return compatible(to, unqualified(t));
     if (is_null_pointer_constant(s, arg))
         return 1;
-    return t->kind == TY_PTR && (same_target(to, t) || is_void_pointer_pair(s, to, t)) &&
-        (t->base->quals & ~to->base->quals & (Q_CONST | Q_VOLATILE | Q_RESTRICT)) == 0;
+    return t->kind == TY_PTR && (same_target(s, to, t) || is_void_pointer_pair(s, to, t)) &&
+        (target_quals(s, t) & ~target_quals(s, to) & (Q_CONST | Q_VOLATILE | Q_RESTRICT)) == 0;
 }
 
 /*

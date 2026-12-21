@@ -1,0 +1,36 @@
+unit
+  var char names[4][32]
+  var const char fixed[4][32]
+  struct strset_info
+    field const char (*strings)[32]
+  func int count
+    param const char (*strings)[32]
+  var struct strset_info@5:8 info
+    init : struct strset_info@5:8
+      ident names -> var 3:6 : char [4][32]
+  var int c
+  func long f
+    param void
+    block
+      expr
+        call : int
+          ident count -> func 6:5 : int (const char (*strings)[32])
+          ident names -> var 3:6 : char [4][32]
+      if
+        binary || : int
+          binary == : int
+            ident names -> var 3:6 : char [4][32]
+            ident fixed -> var 4:12 : const char [4][32]
+          binary < : int
+            ident names -> var 3:6 : char [4][32]
+            ident fixed -> var 4:12 : const char [4][32]
+        return
+          binary - : long
+            ident fixed -> var 4:12 : const char [4][32]
+            ident names -> var 3:6 : char [4][32]
+      return
+        unary sizeof : unsigned long
+          cond : const char (*)[32]
+            ident c -> var 8:5 : int
+            ident names -> var 3:6 : char [4][32]
+            ident fixed -> var 4:12 : const char [4][32]
