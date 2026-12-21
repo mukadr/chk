@@ -572,6 +572,9 @@ its own headers can be checked without running `cpp` first.
   and a kernel header misses in a few before it is found, each time it is included. Files don't
   come and go while chk runs, so it remembers each path it found no file at, in the table that
   holds the guarded headers: the median kernel file tried 4172 such paths before, and 1228 after.
+- **The scanner skips runs at once** (step 310). A name's letters, blanks, a comment's text and
+  the text of lines `#if` leaves out are skipped as a run, the column moved once, not a character
+  at a time through `next_char`; a newline or a backslash, which may start a splice, ends a run.
 - **Expansions are freed once read** (step 304). A macro's expansion is a list of tokens of its
   own, freed when the last of them has been read, as are a call's arguments once the expansion
   is made: whatever reads them takes copies. Before this, the median kernel file's peak memory was

@@ -96,6 +96,20 @@ static void next_char(struct scanner *s)
 }
 
 /*
+ * Consume the characters from s->cur up to end at once, as next_char would
+ * one by one: there must be no newline among them, nor a backslash, which
+ * might start a splice, so only the column moves. The hot loops of the scanner
+ * find such a run, of a name's letters, of blanks or of a comment's text, and
+ * leave the rest to next_char.
+ */
+static void advance_run(struct scanner *s, const char *end)
+{
+    s->col += (int)(end - s->cur);
+    s->cur = end;
+    skip_splices(s);
+}
+
+/*
  * The character n places after the current one, splices skipped: what
  * s->cur[n] would be in the spliced text. s->cur itself is never at a splice,
  * since next_char steps over them.
@@ -119,12 +133,19 @@ static void skip_comment(struct scanner *s)
     int line = s->line;
     int col = s->col;
 
+    const char *end;
+
     next_char(s);   /* '/' */
     next_char(s);   /* '*' */
     while (!(*s->cur == '*' && peek_char(s, 1) == '/')) {
         if (*s->cur == '\0')
             scan_error(s, line, col, "unterminated comment");
-        next_char(s);
+        for (end = s->cur; *end != '*' && *end != '\n' && *end != '\\' && *end != '\0'; end++)
+            ;
+        if (end > s->cur)
+            advance_run(s, end);
+        else
+            next_char(s);
     }
     next_char(s);   /* '*' */
     next_char(s);   /* '/' */
@@ -137,8 +158,16 @@ static void skip_comment(struct scanner *s)
  */
 static void skip_line_comment(struct scanner *s)
 {
-    while (*s->cur != '\n' && *s->cur != '\0')
-        next_char(s);
+    const char *end;
+
+    while (*s->cur != '\n' && *s->cur != '\0') {
+        for (end = s->cur; *end != '\n' && *end != '\\' && *end != '\0'; end++)
+            ;
+        if (end > s->cur)
+            advance_run(s, end);
+        else
+            next_char(s);
+    }
 }
 
 /*
@@ -150,13 +179,19 @@ static void skip_line_comment(struct scanner *s)
  */
 static void skip_whitespace(struct scanner *s, struct token *t)
 {
+    const char *end;
+
     for (;;) {
         switch (*s->cur) {
+        case ' ':
+        case '\t':
+            for (end = s->cur; *end == ' ' || *end == '\t'; end++)
+                ;
+            advance_run(s, end);
+            break;
         case '\n':
             t->bol = 1;
             /* fall through */
-        case ' ':
-        case '\t':
         case '\r':
         case '\v':
         case '\f':
@@ -856,6 +891,33 @@ static void clean_text(struct token *t)
 }
 
 /*
+ * Is c a character that skip_to_directive passes over as it is, wherever it
+ * comes in a line it skips? Any but whitespace, a '/' that may start a
+ * comment, a quote, a '#' that may start a directive, a backslash that may
+ * start a splice, and the end of the text.
+ */
+static int is_skipped_plainly(char c)
+{
+    switch (c) {
+    case ' ':
+    case '\t':
+    case '\n':
+    case '\r':
+    case '\v':
+    case '\f':
+    case '/':
+    case '"':
+    case '\'':
+    case '#':
+    case '\\':
+    case '\0':
+        return 0;
+    default:
+        return 1;
+    }
+}
+
+/*
  * Skip text that the preprocessor leaves out, up to the name of the next
  * directive: the 'endif' of #endif. Returns 0 if the file ends first. A '#'
  * with no name after it on its line is skipped too.
@@ -868,6 +930,7 @@ static void clean_text(struct token *t)
 int skip_to_directive(struct scanner *s)
 {
     struct token t;
+    const char *end;
     char c;
 
     t.bol = 0;
@@ -892,6 +955,10 @@ int skip_to_directive(struct scanner *s)
                 next_char(s);
             }
             match(s, c);
+        } else {
+            for (end = s->cur; is_skipped_plainly(*end); end++)
+                ;
+            advance_run(s, end);
         }
     }
 }
@@ -899,6 +966,7 @@ int skip_to_directive(struct scanner *s)
 struct token next_token(struct scanner *s)
 {
     struct token t;
+    const char *end;
     char c;
 
     t.bol = s->at_start;
@@ -930,8 +998,11 @@ struct token next_token(struct scanner *s)
             t.kind = TOK_STRING;
         }
     } else if (is_ident_start(c)) {
-        while (is_ident_char(*s->cur))
-            next_char(s);
+        while (is_ident_char(*s->cur)) {   /* again only after a splice */
+            for (end = s->cur; is_ident_char(*end); end++)
+                ;
+            advance_run(s, end);
+        }
         t.kind = TOK_IDENT;     /* or a keyword: that needs the clean text, below */
     } else if (is_digit(c) || (c == '.' && is_digit(peek_char(s, 1)))) {
         scan_pp_number(s);

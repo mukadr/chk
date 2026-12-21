@@ -1,0 +1,25 @@
+unit
+  var int tabbed
+  var int after_tabs
+  var int after_comment
+  var int name_split
+  var int after_split
+  var int after_line_comment
+  var int after_skipped
+  func int f
+    param void
+    block
+      return
+        binary + : int
+          binary + : int
+            binary + : int
+              binary + : int
+                binary + : int
+                  binary + : int
+                    ident tabbed -> var 2:5 : int
+                    ident after_tabs -> var 2:18 : int
+                  ident after_comment -> var 3:46 : int
+                ident name_split -> var 4:5 : int
+              ident after_split -> var 5:11 : int
+            ident after_line_comment -> var 8:5 : int
+          ident after_skipped -> var 12:5 : int
