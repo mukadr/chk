@@ -64,10 +64,6 @@ struct sema {
     struct node **local_labels;     /* GNU C: the label_decl nodes in scope, innermost last */
     size_t nlocal_labels;
     size_t block_labels;            /* where those of the innermost block start in local_labels */
-    struct node **bodies;           /* the bodies of tagged structs, unions and enums so far, in the file */
-    size_t nbodies;
-    struct node **complete;         /* the tags whose bodies have ended so far: see is_complete */
-    size_t ncomplete;
     struct node **tentative;        /* objects at file scope whose type is incomplete so far */
     size_t ntentative;
     struct node **members;          /* the named members of the struct being checked: see check_members */
@@ -577,18 +573,6 @@ static struct node *tag_of(struct node *n)
     return n->decl != NULL ? n->decl : n;
 }
 
-/* Has a body of tag, the first node of a tag in its scope, ended where the walk is? See is_complete. */
-static int is_complete_tag(const struct sema *s, const struct node *tag)
-{
-    size_t i;
-
-    for (i = 0; i < s->ncomplete; i++) {
-        if (s->complete[i] == tag)
-            return 1;
-    }
-    return 0;
-}
-
 /*
  * Is t complete at the point the walk has reached? Only a struct, union or
  * enum can be incomplete here: it is complete once a body of its tag has
@@ -596,9 +580,9 @@ static int is_complete_tag(const struct sema *s, const struct node *tag)
  * yet. An untagged one is its own body's, so it is complete wherever it is
  * named, after its '}'.
  */
-static int is_complete(const struct sema *s, const struct type *t)
+static int is_complete(const struct type *t)
 {
-    return !is_tagged(t) || is_complete_tag(s, t->decl);
+    return !is_tagged(t) || t->decl->complete;
 }
 
 /*
@@ -764,7 +748,7 @@ static void check_complete(struct sema *s, struct node *n)
 
     for (t = n->type; t->kind == TY_ARRAY; t = t->base)
         ;
-    if (is_complete(s, t))
+    if (is_complete(t))
         return;
     if (t != n->type) {
         error_at(n->tok, "'%.*s' is an array of incomplete type '%s %.*s'", n->tok.len, n->tok.start,
@@ -830,18 +814,18 @@ static void check_members(struct sema *s, struct node *n)
  * needs neither: struct S f(struct S s); is fine before S's body. An unnamed
  * parameter has no place of its own, so the error is at f's name.
  */
-static void check_definition(struct sema *s, struct node *f)
+static void check_definition(struct node *f)
 {
     struct node *param;
     struct type *t;
 
-    if (!is_complete(s, f->type)) {
+    if (!is_complete(f->type)) {
         error_at(f->tok, "'%.*s' returns incomplete type '%s %.*s'", f->tok.len, f->tok.start,
             tag_kind_name(tag_node_kind(f->type->kind)), f->type->tag.len, f->type->tag.start);
     }
     for (param = f->lhs; param != NULL; param = param->next) {
         t = param->type;
-        if (param->kind != NODE_PARAM || is_complete(s, t))
+        if (param->kind != NODE_PARAM || is_complete(t))
             continue;
         if (param->tok.len == 0) {
             error_at(f->tok, "a parameter of '%.*s' has incomplete type '%s %.*s'", f->tok.len, f->tok.start,
@@ -875,21 +859,17 @@ static void check_definition(struct sema *s, struct node *f)
 static void check_tag_node(struct sema *s, struct node *n)
 {
     struct node *tag;
-    size_t i;
 
     check_tag_kind(n->tok, n->kind, n->decl);
-    if (n->kind == NODE_ENUM && n->lhs == NULL && !s->gnu && !is_complete_tag(s, tag_of(n)))
+    if (n->kind == NODE_ENUM && n->lhs == NULL && !s->gnu && !tag_of(n)->complete)
         error_at(n->tok, "'enum %.*s' is used before its enumerators", n->tok.len, n->tok.start);
     if (!n->has_body || n->tok.len == 0)    /* struct S;, or an untagged body: no other can be its tag's */
         return;
     tag = tag_of(n);
-    for (i = 0; i < s->nbodies; i++) {
-        if (tag_of(s->bodies[i]) == tag) {
-            error_at(n->tok, "'%s %.*s' is defined twice in one scope: the first body is on line %d",
-                tag_kind_name(n->kind), n->tok.len, n->tok.start, s->bodies[i]->tok.line);
-        }
-    }
-    s->bodies = add_node(s->bodies, &s->nbodies, n);
+    if (tag->tag_body != NULL)
+        error_at(n->tok, "'%s %.*s' is defined twice in one scope: the first body is on line %d",
+            tag_kind_name(n->kind), n->tok.len, n->tok.start, tag->tag_body->tok.line);
+    tag->tag_body = n;
 }
 
 /* Each node of a list of expressions, such as a call's arguments. */
@@ -938,10 +918,10 @@ static void check_type(struct sema *s, struct type *t)
          * incomplete enum. GNU C has, as GCC has it, which the kernel declares
          * functions with, as a struct before its body.
          */
-        if (t->kind == TY_ENUM && !s->gnu && !is_complete(s, t))
+        if (t->kind == TY_ENUM && !s->gnu && !is_complete(t))
             error_at(t->tag, "'enum %.*s' is used before its enumerators", t->tag.len, t->tag.start);
         /* C99 6.7.5.2: any array's element is complete, in a pointer, a parameter or a cast too */
-        if (t->kind == TY_ARRAY && !is_complete(s, t->base)) {
+        if (t->kind == TY_ARRAY && !is_complete(t->base)) {
             error_at(t->base->tag, "an array of incomplete type '%s %.*s'", tag_kind_name(tag_node_kind(t->base->kind)),
                 t->base->tag.len, t->base->tag.start);
         }
@@ -1333,9 +1313,9 @@ static int same_target(const struct sema *s, const struct type *a, const struct 
  * union not yet complete, or an array of unknown size? A function type is
  * neither complete nor incomplete: it is no object type at all.
  */
-static int is_incomplete(const struct sema *s, const struct type *t)
+static int is_incomplete(const struct type *t)
 {
-    return t->kind == TY_VOID || !is_complete(s, t) || (t->kind == TY_ARRAY && t->size == NULL);
+    return t->kind == TY_VOID || !is_complete(t) || (t->kind == TY_ARRAY && t->size == NULL);
 }
 
 /*
@@ -1362,7 +1342,7 @@ static void check_arithmetic_pointer(const struct sema *s, const struct node *n,
         return;
     if (base->kind == TY_FUNC)
         error_at(n->tok, "arithmetic on a pointer to a function");
-    if (is_incomplete(s, base))
+    if (is_incomplete(base))
         error_at(n->tok, "arithmetic on a pointer to an incomplete type");
 }
 
@@ -1750,15 +1730,9 @@ static struct type *assignment_type(struct sema *s, struct node *n)
  * later declaration of it in the same scope, as struct S; then struct S { ... }
  * have. An untagged one is its own tag. NULL if there is none so far.
  */
-static struct node *body_of(const struct sema *s, struct node *tag)
+static struct node *body_of(struct node *tag)
 {
-    size_t i;
-
-    for (i = 0; i < s->nbodies; i++) {
-        if (tag_of(s->bodies[i]) == tag)
-            return s->bodies[i];
-    }
-    return tag->tok.len == 0 ? tag : NULL;
+    return tag->tok.len == 0 ? tag : tag->tag_body;
 }
 
 /* Whether the field f is a flexible array member (C99 6.7.2.1p16): an array of unknown size, int a[]. */
@@ -1778,7 +1752,7 @@ static int has_flexible(const struct sema *s, const struct type *t)
 
     if ((t->kind != TY_STRUCT && t->kind != TY_UNION) || t->decl == NULL)
         return 0;
-    body = body_of(s, t->decl);
+    body = body_of(t->decl);
     if (body == NULL)
         return 0;
     for (field = body->lhs; field != NULL; field = field->next) {
@@ -1850,11 +1824,11 @@ static struct node *find_member(struct node *fields, struct token name)
  * here, to have members to look in; an error if there is none, as there is
  * for a name that is no member.
  */
-static struct node *lookup_member(const struct sema *s, struct type *t, struct token name)
+static struct node *lookup_member(struct type *t, struct token name)
 {
     struct node *body, *field;
 
-    if (!is_complete(s, t) || (body = body_of(s, t->decl)) == NULL) {
+    if (!is_complete(t) || (body = body_of(t->decl)) == NULL) {
         error_at(name, "'%s %.*s' is incomplete here: it has no members yet", tag_kind_name(tag_node_kind(t->kind)),
             t->tag.len, t->tag.start);
     }
@@ -1876,7 +1850,7 @@ static struct node *lookup_member(const struct sema *s, struct type *t, struct t
  * pointer to one, complete there. A bit-field has its declared type, here
  * and in the dump: what it promotes to, by its width, is operand_type's.
  */
-static struct type *member_type(struct sema *s, struct node *n)
+static struct type *member_type(struct node *n)
 {
     struct type *t;
     struct node *field;
@@ -1892,7 +1866,7 @@ static struct type *member_type(struct sema *s, struct node *n)
     } else if (t->kind != TY_STRUCT && t->kind != TY_UNION) {
         error_at(n->tok, "'.' needs a struct or union on its left");
     }
-    field = lookup_member(s, t, n->tok);
+    field = lookup_member(t, n->tok);
     n->decl = field;
     return qualified(field->type, t->quals);
 }
@@ -1916,7 +1890,7 @@ static struct type *offsetof_type(struct sema *s, struct node *n)
         if (d->lhs == NULL) {   /* a name */
             if (t->kind != TY_STRUCT && t->kind != TY_UNION)
                 error_at(d->tok, "'.' needs a struct or union on its left");
-            field = lookup_member(s, t, d->tok);
+            field = lookup_member(t, d->tok);
             d->decl = field;
             t = field->type;
         } else {
@@ -1966,7 +1940,7 @@ static struct type *index_type(struct sema *s, struct node *n)
  * and what it returns must be void or complete there, as the call makes one.
  * Its arguments are checked against the parameters by a later step.
  */
-static struct type *call_type(struct sema *s, struct node *n)
+static struct type *call_type(struct node *n)
 {
     struct type *t, *ret;
 
@@ -1976,7 +1950,7 @@ static struct type *call_type(struct sema *s, struct node *n)
     if (t->kind != TY_PTR || t->base->kind != TY_FUNC)
         error_at(n->tok, "what is called is not a function or a pointer to one");
     ret = t->base->base;
-    if (!is_complete(s, ret)) {
+    if (!is_complete(ret)) {
         error_at(n->tok, "the call returns incomplete type '%s %.*s'", tag_kind_name(tag_node_kind(ret->kind)),
             ret->tag.len, ret->tag.start);
     }
@@ -2001,7 +1975,7 @@ static void note_transparent(struct type *t, const struct node *attrs)
  * the counter of its elements, or a null void * if it has none. The kernel's
  * __set_flex_counter stores through it.
  */
-static struct type *counted_by_ref_type(const struct sema *s, struct node *n)
+static struct type *counted_by_ref_type(struct node *n)
 {
     struct node *arg = n->rhs, *a;
     struct token name;
@@ -2021,7 +1995,7 @@ static struct type *counted_by_ref_type(const struct sema *s, struct node *n)
         if (name.len == 10 && strncmp(name.start, "counted_by", 10) == 0 && a->lhs != NULL &&
             a->lhs->kind == NODE_IDENT) {
             agg = arg->kind == NODE_DOT ? arg->lhs->etype : converted(arg->lhs->etype)->base;
-            return pointer_to(lookup_member(s, unqualified(agg), a->lhs->tok)->type);
+            return pointer_to(lookup_member(unqualified(agg), a->lhs->tok)->type);
         }
     }
     return pointer_to(type_basic(TY_VOID));
@@ -2056,7 +2030,7 @@ static const char *transparent_mismatch(struct sema *s, struct type *t, struct n
 {
     struct node *body, *field;
 
-    if (!s->gnu || !tag_of(t->decl)->transparent || arg->etype == NULL || (body = body_of(s, t->decl)) == NULL)
+    if (!s->gnu || !tag_of(t->decl)->transparent || arg->etype == NULL || (body = body_of(t->decl)) == NULL)
         return mismatch;
     for (field = body->lhs; field != NULL; field = field->next) {
         if (field->kind == NODE_FIELD && fits_member(s, field, arg))
@@ -2372,7 +2346,7 @@ static int member_offset(const struct sema *s, struct node *fields, const struct
             *bits += f->value;
             return 1;
         }
-        if (f->tok.len == 0 && f->lhs == NULL && (body = body_of(s, f->type->decl)) != NULL) {
+        if (f->tok.len == 0 && f->lhs == NULL && (body = body_of(f->type->decl)) != NULL) {
             inner = f->value;
             if (member_offset(s, body->lhs, target, &inner)) {
                 *bits += inner;
@@ -2426,7 +2400,7 @@ static struct type *sizeof_type(struct sema *s, struct node *n)
     if (t != NULL && !has_gnu_size(s, t)) {     /* an operand of a kind not typed yet is not checked */
         if (t->kind == TY_FUNC)
             error_at(n->tok, "sizeof can't be applied to a function");
-        if (is_incomplete(s, t) && !(operand->kind == NODE_IDENT && is_completed_array(operand->decl)))
+        if (is_incomplete(t) && !(operand->kind == NODE_IDENT && is_completed_array(operand->decl)))
             error_at(n->tok, "sizeof can't be applied to an incomplete type");
     }
     if ((operand->kind == NODE_DOT || operand->kind == NODE_ARROW) && operand->decl->lhs != NULL)
@@ -2458,7 +2432,7 @@ static struct type *generic_type(struct sema *s, struct node *n)
             check_expression(s, a->lhs);
             if (a->lhs->type->kind == TY_FUNC)
                 error_at(a->tok, "a '_Generic' association can't have a function type");
-            if (is_incomplete(s, a->lhs->type))
+            if (is_incomplete(a->lhs->type))
                 error_at(a->tok, "a '_Generic' association can't have an incomplete type");
             if (is_variably_modified(s, a->lhs->type))
                 error_at(a->tok, "a '_Generic' association can't have a variably modified type");
@@ -2502,7 +2476,7 @@ static struct type *alignof_type(struct sema *s, struct node *n)
         return type_basic(s->target->size_type);
     if (t->kind == TY_FUNC)
         error_at(n->tok, "_Alignof can't be applied to a function");
-    if (is_incomplete(s, t))
+    if (is_incomplete(t))
         error_at(n->tok, "_Alignof can't be applied to an incomplete type");
     return type_basic(s->target->size_type);
 }
@@ -2519,9 +2493,9 @@ static int is_floating(const struct type *t)
  * array is then a pointer to its first element and a function a pointer to
  * it, but no null pointer constant or void * stands in for another pointer.
  */
-static int has_member_of_type(const struct sema *s, struct type *u, struct type *t)
+static int has_member_of_type(struct type *u, struct type *t)
 {
-    struct node *body = body_of(s, u->decl), *field;
+    struct node *body = body_of(u->decl), *field;
 
     if (body == NULL)
         return 0;
@@ -2553,7 +2527,7 @@ static struct type *cast_type(const struct sema *s, struct node *n)
     if (s->gnu && (to->kind == TY_STRUCT || to->kind == TY_UNION) && n->lhs->etype != NULL &&
         compatible(to, unqualified(n->lhs->etype)))
         return to;
-    if (s->gnu && to->kind == TY_UNION && n->lhs->etype != NULL && has_member_of_type(s, to, n->lhs->etype))
+    if (s->gnu && to->kind == TY_UNION && n->lhs->etype != NULL && has_member_of_type(to, n->lhs->etype))
         return to;
     if (!is_scalar(to))
         error_at(n->tok, "a cast must be to void or to a scalar type: a number or a pointer");
@@ -2575,7 +2549,7 @@ static struct type *cast_type(const struct sema *s, struct node *n)
  * elements. Counting them waits for the step on initializers, and until then
  * such a literal has no type.
  */
-static struct type *compound_type(const struct sema *s, struct node *n)
+static struct type *compound_type(struct node *n)
 {
     struct type *t = n->type;
 
@@ -2583,7 +2557,7 @@ static struct type *compound_type(const struct sema *s, struct node *n)
         error_at(n->tok, "a compound literal can't have a function type");
     if (t->kind == TY_ARRAY && t->size == NULL)
         return NULL;
-    if (is_incomplete(s, t))
+    if (is_incomplete(t))
         error_at(n->tok, "a compound literal can't have an incomplete type");
     return t;
 }
@@ -2594,7 +2568,7 @@ static struct type *compound_type(const struct sema *s, struct node *n)
  * not converted, and the type a complete object type, which the next argument
  * is read as.
  */
-static struct type *va_arg_type(const struct sema *s, struct node *n)
+static struct type *va_arg_type(struct node *n)
 {
     struct type *t = n->type;
 
@@ -2602,7 +2576,7 @@ static struct type *va_arg_type(const struct sema *s, struct node *n)
         error_at(n->tok, "the first operand of va_arg must be a va_list");
     if (t->kind == TY_FUNC)
         error_at(n->tok, "va_arg can't read a function");
-    if (is_incomplete(s, t))
+    if (is_incomplete(t))
         error_at(n->tok, "va_arg can't read an incomplete type");
     return unqualified(t);
 }
@@ -2678,7 +2652,7 @@ static struct node *const_member(const struct sema *s, const struct type *t)
     struct node *field, *found;
     const struct type *ft;
 
-    for (field = body_of(s, t->decl)->lhs; field != NULL; field = field->next) {
+    for (field = body_of(t->decl)->lhs; field != NULL; field = field->next) {
         if (field->kind != NODE_FIELD)
             continue;
         ft = field->type;
@@ -2709,7 +2683,7 @@ static void check_modifiable(const struct sema *s, const struct node *n)
         return;
     if (t->kind == TY_ARRAY)
         error_at(n->tok, "'%.*s' can't change an array", n->tok.len, n->tok.start);
-    if (is_incomplete(s, t))
+    if (is_incomplete(t))
         error_at(n->tok, "'%.*s' can't change an object of incomplete type", n->tok.len, n->tok.start);
     if (t->quals & Q_CONST)
         error_at(n->tok, "'%.*s' can't change a const object", n->tok.len, n->tok.start);
@@ -3798,7 +3772,7 @@ static enum constness offsetof_value(struct sema *s, const struct node *n, unsig
 
     for (d = n->lhs; d != NULL; d = d->next) {
         if (d->lhs == NULL) {
-            if (!is_laid_out(t) || (body = body_of(s, t->decl)) == NULL || !member_offset(s, body->lhs, d->decl, &bits))
+            if (!is_laid_out(t) || (body = body_of(t->decl)) == NULL || !member_offset(s, body->lhs, d->decl, &bits))
                 return CONSTANT_LATER;
             t = d->decl->type;
         } else {
@@ -3900,7 +3874,7 @@ static void check_expression(struct sema *s, struct node *n)
         if (n->kind == NODE_CAST)
             n->etype = cast_type(s, n);
         else if (n->kind == NODE_COMPOUND)
-            n->etype = compound_type(s, n);
+            n->etype = compound_type(n);
         if (n->kind == NODE_COMPOUND) {
             if (is_variable_length_array(s, n->type))    /* C99 6.5.2.5p1 */
                 error_at(n->tok, "a compound literal can't have a variable length array type");
@@ -3908,10 +3882,10 @@ static void check_expression(struct sema *s, struct node *n)
             s->constant_init = s->file_scope;   /* at file scope, it lives as long as the program */
             n->type = fill_braced(s, n->type, n->lhs, NULL);    /* (int []) { 1, 2 } is an int [2] */
             s->constant_init = outer;
-            n->etype = compound_type(s, n);
+            n->etype = compound_type(n);
         }
         else if (n->kind == NODE_VA_ARG)
-            n->etype = va_arg_type(s, n);
+            n->etype = va_arg_type(n);
         else if (n->kind == NODE_OFFSETOF)
             n->etype = offsetof_type(s, n);
         break;
@@ -3956,9 +3930,9 @@ static void check_expression(struct sema *s, struct node *n)
     case NODE_CALL:
         check_expression(s, n->lhs);
         check_expressions(s, n->rhs);
-        n->etype = call_type(s, n);
+        n->etype = call_type(n);
         if (is_builtin_call(n, "__builtin_counted_by_ref"))
-            n->etype = counted_by_ref_type(s, n);
+            n->etype = counted_by_ref_type(n);
         else if (n->etype != NULL)
             check_arguments(s, n, converted(n->lhs->etype)->base->params);
         break;
@@ -3970,7 +3944,7 @@ static void check_expression(struct sema *s, struct node *n)
     case NODE_DOT:
     case NODE_ARROW:
         check_expression(s, n->lhs);
-        n->etype = member_type(s, n);
+        n->etype = member_type(n);
         break;
     default:
         /* cond */
@@ -4682,7 +4656,7 @@ static struct node *named_member(struct node *field)
 }
 
 /* The first place in t; field is NULL if t is a struct with no body, already reported. */
-static struct place first_place(const struct sema *s, struct type *t)
+static struct place first_place(struct type *t)
 {
     struct place p;
     struct node *body;
@@ -4691,7 +4665,7 @@ static struct place first_place(const struct sema *s, struct type *t)
     p.index = 0;
     p.field = NULL;
     if (t->kind == TY_STRUCT || t->kind == TY_UNION) {
-        body = body_of(s, t->decl);
+        body = body_of(t->decl);
         p.field = body != NULL ? named_member(body->lhs) : NULL;
     }
     return p;
@@ -4809,13 +4783,13 @@ static int designate(struct sema *s, struct places *ps, struct node *d)
     if (d->lhs == NULL) {
         if (top->t->kind != TY_STRUCT && top->t->kind != TY_UNION)
             error_at(d->tok, "the designator '.%.*s' needs a struct or union", d->tok.len, d->tok.start);
-        field = body_of(s, top->t->decl);
+        field = body_of(top->t->decl);
         field = field != NULL ? member_holding(field->lhs, d->tok) : NULL;
         if (field == NULL)
-            lookup_member(s, top->t, d->tok);   /* reports why: no such member */
+            lookup_member(top->t, d->tok);   /* reports why: no such member */
         top->field = field;
         while (field->tok.len == 0) {   /* into the anonymous struct or union that holds it */
-            push_place(ps, first_place(s, field->type));
+            push_place(ps, first_place(field->type));
             top = &ps->list[ps->len - 1];
             field = member_holding(top->field, d->tok);
             top->field = field;
@@ -4870,7 +4844,7 @@ static int fill_next(struct sema *s, struct places *ps, struct node *n, const st
             compatible(unqualified(t), unqualified(n->etype))) {
             check_constant(s, n, var);
         } else if (is_aggregate(t)) {
-            push_place(ps, first_place(s, t));
+            push_place(ps, first_place(t));
             continue;
         } else {
             fill_scalar(s, t, n, var);
@@ -4921,7 +4895,7 @@ static struct type *fill_braced(struct sema *s, struct type *t, struct node *lis
     }
     ps.list = NULL;
     ps.len = 0;
-    push_place(&ps, first_place(s, t));
+    push_place(&ps, first_place(t));
     for (; item != NULL && ok; item = item->next) {
         value = item;
         if (item->kind == NODE_DESIGNATION) {
@@ -4929,7 +4903,7 @@ static struct type *fill_braced(struct sema *s, struct type *t, struct node *lis
             for (d = item->lhs; d != NULL && ok; d = d->next) {
                 ok = designate(s, &ps, d);
                 if (ok && d->next != NULL)
-                    push_place(&ps, first_place(s, place_type(&ps.list[ps.len - 1])));
+                    push_place(&ps, first_place(place_type(&ps.list[ps.len - 1])));
             }
             value = item->rhs;
         }
@@ -5168,7 +5142,7 @@ static void check_declaration(struct sema *s, struct node *n)
             check_declaration(s, item);
         check_flexible(s, n);
         if (n->has_body) {      /* complete from its '}' on */
-            s->complete = add_node(s->complete, &s->ncomplete, tag_of(n));
+            tag_of(n)->complete = 1;
             lay_out(s, n, attribute_alignment(s, n->attrs, 1));   /* a type's: the last */
         }
         break;
@@ -5187,7 +5161,7 @@ static void check_declaration(struct sema *s, struct node *n)
         check_tag_node(s, n);
         check_enumerators(s, tag_of(n), n->lhs, has_attribute_called(n->attrs, "packed"));
         if (n->lhs != NULL)
-            s->complete = add_node(s->complete, &s->ncomplete, tag_of(n));
+            tag_of(n)->complete = 1;
         break;
     case NODE_STATIC_ASSERT:
         check_static_assert(s, n);
@@ -5579,7 +5553,7 @@ void check(struct node *unit, const struct options *options)
         s.nlabels = 0;  /* each function has labels of its own */
         s.ngotos = 0;
         if (n->kind == NODE_FUNC && n->rhs != NULL) {
-            check_definition(&s, n);
+            check_definition(n);
             s.function = n;
             check_statement(&s, n->rhs);
             s.function = NULL;
@@ -5609,7 +5583,7 @@ void check(struct node *unit, const struct options *options)
     /* C99 6.9.2: a tentative definition takes its type as the file leaves it */
     for (i = 0; i < s.ntentative; i++) {
         t = s.tentative[i]->type;
-        if (!is_complete(&s, t)) {
+        if (!is_complete(t)) {
             error_at(s.tentative[i]->tok, "'%.*s' has incomplete type '%s %.*s', which no body in the file completes",
                 s.tentative[i]->tok.len, s.tentative[i]->tok.start, tag_kind_name(tag_node_kind(t->kind)), t->tag.len,
                 t->tag.start);
@@ -5617,8 +5591,6 @@ void check(struct node *unit, const struct options *options)
     }
     free(s.labels);
     free(s.gotos);
-    free(s.bodies);
-    free(s.complete);
     free(s.tentative);
     free(s.members);
     free(s.inline_uses);

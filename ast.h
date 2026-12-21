@@ -220,10 +220,13 @@ struct node {
     struct {
         struct token storage;   /* var, func, param: the storage-class keyword, e.g. static; len 0 if none */
         int is_inline;          /* var, func, param, typedef: 1 if the specifiers had inline (C99) */
+        int complete;           /* first node of a tag: 1 once the walk reaches the closing brace */
         struct node *redeclares;    /* var, func, typedef, param, enumerator: an earlier declaration of
                                        the same name in the same scope, or NULL */
-        struct node *latest;    /* func at file scope: the last declaration of its name there, from which
-                                   redeclares reaches every one, once the semantic phase has read the file */
+        union {
+            struct node *latest;    /* func at file scope: the last declaration, linked back by redeclares */
+            struct node *tag_body;  /* first node of a tag: its definition once the walk reaches the body */
+        };
         struct node *outer; /* var, func in a block: the declaration with linkage of the same name in scope
                                further out, which it means if it has linkage itself (C99 6.2.2), or NULL */
         int enum_integer;   /* enum, the node of its tag: its integer type, a type_kind, once its body is
