@@ -964,40 +964,39 @@ int skip_to_directive(struct scanner *s)
     }
 }
 
-struct token next_token(struct scanner *s)
+void next_token(struct scanner *s, struct token *t)
 {
-    struct token t;
     const char *end;
     char c;
 
-    t.bol = s->at_start;
-    t.space = 0;
-    t.noexpand = 0;
-    t.name = 0;
+    t->bol = s->at_start;
+    t->space = 0;
+    t->noexpand = 0;
+    t->name = 0;
     s->at_start = 0;
-    skip_whitespace(s, &t);
+    skip_whitespace(s, t);
     s->spliced = 0;
 
     /* Remember where the token starts before consuming it. */
-    t.start = s->cur;
-    t.file = s->filename;
-    t.line = s->line;
-    t.col = s->col;
+    t->start = s->cur;
+    t->file = s->filename;
+    t->line = s->line;
+    t->col = s->col;
 
     c = *s->cur;
     if (c == '\0') {
-        t.kind = TOK_EOF;
+        t->kind = TOK_EOF;
     } else if (c == 'L' && (peek_char(s, 1) == '\'' || peek_char(s, 1) == '"')) {
         /* L'x' and L"x" are wide, of wchar_t: the L is part of the token, not a name */
         next_char(s);
         c = *s->cur;
         next_char(s);
         if (c == '\'') {
-            scan_char_const(s, t.line, t.col);
-            t.kind = TOK_CHARCONST;
+            scan_char_const(s, t->line, t->col);
+            t->kind = TOK_CHARCONST;
         } else {
-            scan_quoted(s, '"', t.line, t.col);
-            t.kind = TOK_STRING;
+            scan_quoted(s, '"', t->line, t->col);
+            t->kind = TOK_STRING;
         }
     } else if (is_ident_start(c)) {
         while (is_ident_char(*s->cur)) {   /* again only after a splice */
@@ -1005,137 +1004,136 @@ struct token next_token(struct scanner *s)
                 ;
             advance_run(s, end);
         }
-        t.kind = TOK_IDENT;     /* or a keyword: that needs the clean text, below */
+        t->kind = TOK_IDENT;     /* or a keyword: that needs the clean text, below */
     } else if (is_digit(c) || (c == '.' && is_digit(peek_char(s, 1)))) {
         scan_pp_number(s);
-        t.kind = TOK_PPNUMBER;
+        t->kind = TOK_PPNUMBER;
     } else {
         next_char(s);
         switch (c) {
         case '(':
-            t.kind = TOK_LPAREN;
+            t->kind = TOK_LPAREN;
             break;
         case ')':
-            t.kind = TOK_RPAREN;
+            t->kind = TOK_RPAREN;
             break;
         case '{':
-            t.kind = TOK_LBRACE;
+            t->kind = TOK_LBRACE;
             break;
         case '}':
-            t.kind = TOK_RBRACE;
+            t->kind = TOK_RBRACE;
             break;
         case '[':
-            t.kind = TOK_LBRACKET;
+            t->kind = TOK_LBRACKET;
             break;
         case ']':
-            t.kind = TOK_RBRACKET;
+            t->kind = TOK_RBRACKET;
             break;
         case ';':
-            t.kind = TOK_SEMI;
+            t->kind = TOK_SEMI;
             break;
         case ',':
-            t.kind = TOK_COMMA;
+            t->kind = TOK_COMMA;
             break;
         case '?':
-            t.kind = TOK_QUESTION;
+            t->kind = TOK_QUESTION;
             break;
         case ':':
-            t.kind = TOK_COLON;
+            t->kind = TOK_COLON;
             break;
         case '.':
             /* a '.' before a digit starts a number, .5: that was scanned above */
             if (*s->cur == '.' && peek_char(s, 1) == '.') {     /* ..., but .. is two dots */
                 next_char(s);
                 next_char(s);
-                t.kind = TOK_ELLIPSIS;
+                t->kind = TOK_ELLIPSIS;
             } else {
-                t.kind = TOK_DOT;
+                t->kind = TOK_DOT;
             }
             break;
         case '+':
             if (match(s, '+'))
-                t.kind = TOK_INC;
+                t->kind = TOK_INC;
             else
-                t.kind = match(s, '=') ? TOK_PLUS_ASSIGN : TOK_PLUS;
+                t->kind = match(s, '=') ? TOK_PLUS_ASSIGN : TOK_PLUS;
             break;
         case '-':
             if (match(s, '-'))
-                t.kind = TOK_DEC;
+                t->kind = TOK_DEC;
             else if (match(s, '>'))
-                t.kind = TOK_ARROW;
+                t->kind = TOK_ARROW;
             else
-                t.kind = match(s, '=') ? TOK_MINUS_ASSIGN : TOK_MINUS;
+                t->kind = match(s, '=') ? TOK_MINUS_ASSIGN : TOK_MINUS;
             break;
         case '*':
-            t.kind = match(s, '=') ? TOK_STAR_ASSIGN : TOK_STAR;
+            t->kind = match(s, '=') ? TOK_STAR_ASSIGN : TOK_STAR;
             break;
         case '/':
             /* a comment would already have been skipped as whitespace */
-            t.kind = match(s, '=') ? TOK_SLASH_ASSIGN : TOK_SLASH;
+            t->kind = match(s, '=') ? TOK_SLASH_ASSIGN : TOK_SLASH;
             break;
         case '%':
-            t.kind = match(s, '=') ? TOK_PERCENT_ASSIGN : TOK_PERCENT;
+            t->kind = match(s, '=') ? TOK_PERCENT_ASSIGN : TOK_PERCENT;
             break;
         case '!':
-            t.kind = match(s, '=') ? TOK_NE : TOK_BANG;
+            t->kind = match(s, '=') ? TOK_NE : TOK_BANG;
             break;
         case '~':
-            t.kind = TOK_TILDE;
+            t->kind = TOK_TILDE;
             break;
         case '<':
             if (match(s, '<'))
-                t.kind = match(s, '=') ? TOK_SHL_ASSIGN : TOK_SHL;
+                t->kind = match(s, '=') ? TOK_SHL_ASSIGN : TOK_SHL;
             else
-                t.kind = match(s, '=') ? TOK_LE : TOK_LT;
+                t->kind = match(s, '=') ? TOK_LE : TOK_LT;
             break;
         case '>':
             if (match(s, '>'))
-                t.kind = match(s, '=') ? TOK_SHR_ASSIGN : TOK_SHR;
+                t->kind = match(s, '=') ? TOK_SHR_ASSIGN : TOK_SHR;
             else
-                t.kind = match(s, '=') ? TOK_GE : TOK_GT;
+                t->kind = match(s, '=') ? TOK_GE : TOK_GT;
             break;
         case '=':
-            t.kind = match(s, '=') ? TOK_EQ : TOK_ASSIGN;
+            t->kind = match(s, '=') ? TOK_EQ : TOK_ASSIGN;
             break;
         case '&':
             if (match(s, '&'))
-                t.kind = TOK_ANDAND;
+                t->kind = TOK_ANDAND;
             else
-                t.kind = match(s, '=') ? TOK_AMP_ASSIGN : TOK_AMP;
+                t->kind = match(s, '=') ? TOK_AMP_ASSIGN : TOK_AMP;
             break;
         case '|':
             if (match(s, '|'))
-                t.kind = TOK_OROR;
+                t->kind = TOK_OROR;
             else
-                t.kind = match(s, '=') ? TOK_PIPE_ASSIGN : TOK_PIPE;
+                t->kind = match(s, '=') ? TOK_PIPE_ASSIGN : TOK_PIPE;
             break;
         case '\'':
-            scan_char_const(s, t.line, t.col);
-            t.kind = TOK_CHARCONST;
+            scan_char_const(s, t->line, t->col);
+            t->kind = TOK_CHARCONST;
             break;
         case '"':
-            scan_quoted(s, '"', t.line, t.col);
-            t.kind = TOK_STRING;
+            scan_quoted(s, '"', t->line, t->col);
+            t->kind = TOK_STRING;
             break;
         case '^':
-            t.kind = match(s, '=') ? TOK_CARET_ASSIGN : TOK_CARET;
+            t->kind = match(s, '=') ? TOK_CARET_ASSIGN : TOK_CARET;
             break;
         case '#':
-            t.kind = match(s, '#') ? TOK_HASHHASH : TOK_HASH;
+            t->kind = match(s, '#') ? TOK_HASHHASH : TOK_HASH;
             break;
         default:
-            t.kind = TOK_OTHER;     /* a preprocessing token, as in a macro for the assembler */
+            t->kind = TOK_OTHER;     /* a preprocessing token, as in a macro for the assembler */
         }
     }
 
-    t.len = s->cur - t.start;
+    t->len = s->cur - t->start;
     if (s->spliced)
-        clean_text(&t);
-    if (t.kind == TOK_IDENT) {
-        t.name = name_number(t.start, t.len);
-        t.kind = keyword_or_ident(t.start, t.len);
+        clean_text(t);
+    if (t->kind == TOK_IDENT) {
+        t->name = name_number(t->start, t->len);
+        t->kind = keyword_or_ident(t->start, t->len);
     }
-    return t;
 }
 
 /*
@@ -1156,9 +1154,10 @@ struct token next_header_name(struct scanner *s)
 
     t.bol = 0;
     skip_whitespace(&ahead, &t);
+    next_token(s, &t);
     if (*ahead.cur != '<')
-        return next_token(s);
-    t = next_token(s);      /* the '<', or a punctuator that starts with it: the start is what counts */
+        return t;
+    /* The '<', or a punctuator that starts with it: the start is what counts. */
     t.kind = TOK_HEADER_NAME;
     while (*s->cur != '>') {
         if (*s->cur == '\0' || *s->cur == '\n')

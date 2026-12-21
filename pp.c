@@ -285,7 +285,7 @@ static struct token macro_name(struct pp *pp, struct token directive)
 
     if (at_line_end(&pp->sc))
         pp_error(pp, directive, "'#%.*s' needs a macro name", directive.len, directive.start);
-    name = next_token(&pp->sc);
+    next_token(&pp->sc, &name);
     if (!is_identifier(name))
         pp_error(pp, name, "a macro name must be an identifier, not '%.*s'", name.len, name.start);
     reject_va_args(pp, name);
@@ -360,7 +360,7 @@ static void parse_params(struct pp *pp, struct macro *m)
         if (at_line_end(&pp->sc))
             pp_error(pp, m->name, "missing ')' in the parameters of macro '%.*s'", m->name.len,
                 m->name.start);
-        t = next_token(&pp->sc);
+        next_token(&pp->sc, &t);
         if (t.kind == TOK_RPAREN && m->nparams == 0)
             return;
         if (t.kind == TOK_ELLIPSIS) {
@@ -370,7 +370,7 @@ static void parse_params(struct pp *pp, struct macro *m)
             append(&m->params, &m->nparams, t);
             if (at_line_end(&pp->sc))
                 continue;   /* reported above */
-            t = next_token(&pp->sc);
+            next_token(&pp->sc, &t);
             if (t.kind != TOK_RPAREN)
                 pp_error(pp, t, "expected ')' after '...', found '%.*s'", t.len, t.start);
             return;
@@ -385,7 +385,7 @@ static void parse_params(struct pp *pp, struct macro *m)
         append(&m->params, &m->nparams, t);
         if (at_line_end(&pp->sc))
             continue;   /* reported above */
-        t = next_token(&pp->sc);
+        next_token(&pp->sc, &t);
         if (t.kind == TOK_RPAREN)
             return;
         if (t.kind == TOK_ELLIPSIS && !pp->options->gnu)
@@ -395,7 +395,7 @@ static void parse_params(struct pp *pp, struct macro *m)
             m->is_variadic = 1;
             if (at_line_end(&pp->sc))
                 continue;   /* reported above */
-            t = next_token(&pp->sc);
+            next_token(&pp->sc, &t);
             if (t.kind != TOK_RPAREN)
                 pp_error(pp, t, "expected ')' after '...', found '%.*s'", t.len, t.start);
             return;
@@ -473,6 +473,7 @@ static void check_redefinable(struct pp *pp, struct token directive, struct toke
 static struct macro *define(struct pp *pp, struct token directive)
 {
     struct macro *m, *old;
+    struct token t;
 
     m = grow(NULL, sizeof(*m));
     m->name = macro_name(pp, directive);
@@ -486,12 +487,14 @@ static struct macro *define(struct pp *pp, struct token directive)
     m->nbody = 0;
     m->has_paste = 0;
     if (*pp->sc.cur == '(') {
-        next_token(&pp->sc);
+        next_token(&pp->sc, &t);
         m->is_function = 1;
         parse_params(pp, m);
     }
-    while (!at_line_end(&pp->sc))
-        append(&m->body, &m->nbody, next_token(&pp->sc));
+    while (!at_line_end(&pp->sc)) {
+        next_token(&pp->sc, &t);
+        append(&m->body, &m->nbody, t);
+    }
     check_body(pp, m);
     old = find_macro(pp, m->name);
     if (old != NULL) {
@@ -898,7 +901,7 @@ static struct token last_macro_name(struct pp *pp, struct token directive)
 
     name = macro_name(pp, directive);
     if (!at_line_end(&pp->sc)) {
-        extra = next_token(&pp->sc);
+        next_token(&pp->sc, &extra);
         pp_error(pp, extra, "extra tokens after '#%.*s %.*s'", directive.len, directive.start, name.len,
             name.start);
     }
@@ -981,8 +984,12 @@ static void next_group(struct pp *pp, struct token directive)
 /* Check that the line of an #else or an #endif ends after its name. */
 static void check_line_end(struct pp *pp, struct token directive)
 {
-    if (!at_line_end(&pp->sc))
-        pp_error(pp, next_token(&pp->sc), "extra tokens after '#%.*s'", directive.len, directive.start);
+    struct token extra;
+
+    if (!at_line_end(&pp->sc)) {
+        next_token(&pp->sc, &extra);
+        pp_error(pp, extra, "extra tokens after '#%.*s'", directive.len, directive.start);
+    }
 }
 
 /*
@@ -1036,7 +1043,7 @@ static void skip_group(struct pp *pp, int kept)
     int depth = 0;      /* the #ifs opened in the group and not closed yet */
 
     while (skip_to_directive(&pp->sc)) {
-        name = next_token(&pp->sc);
+        next_token(&pp->sc, &name);
         if (is_word(name, "if") || is_word(name, "ifdef") || is_word(name, "ifndef")) {
             depth++;
         } else if (depth > 0) {
@@ -1556,7 +1563,7 @@ static void rest_of_line(struct pp *pp, struct token **line, int *n)
     *line = NULL;
     *n = 0;
     while (!at_line_end(&pp->sc)) {
-        t = next_token(&pp->sc);
+        next_token(&pp->sc, &t);
         reject_va_args(pp, t);
         append(line, n, t);
     }
@@ -1702,7 +1709,7 @@ static struct token computed_header_name(struct pp *pp, struct token directive, 
 
     append(&line, &nline, first);
     while (!at_line_end(&pp->sc)) {
-        t = next_token(&pp->sc);
+        next_token(&pp->sc, &t);
         reject_va_args(pp, t);
         append(&line, &nline, t);
     }
@@ -1959,7 +1966,7 @@ static void error_line(struct pp *pp, struct token directive)
     int i;
 
     while (!at_line_end(&pp->sc)) {
-        t = next_token(&pp->sc);
+        next_token(&pp->sc, &t);
         if (len == 0 || t.space)
             append_char(&text, &len, ' ');
         for (i = 0; i < t.len; i++)
@@ -2007,7 +2014,7 @@ static void directive(struct pp *pp)
             pp->guard = GUARD_NONE;     /* a '#' alone, outside the #ifndef that might guard the file */
         return;
     }
-    name = next_token(&pp->sc);
+    next_token(&pp->sc, &name);
     if (pp->guard == GUARD_AFTER || (pp->guard == GUARD_START && !is_word(name, "ifndef")))
         pp->guard = GUARD_NONE;     /* a directive outside the #ifndef that might guard the file */
     if (is_word(name, "define"))
@@ -2128,7 +2135,7 @@ static struct token unexpanded_token(struct pp *pp)
             e->pos++;
             return t;
         }
-        t = next_token(&pp->sc);
+        next_token(&pp->sc, &t);
         if (t.kind == TOK_EOF && pp->nifs > outer_ifs(pp)) {
             t = pp->ifs[pp->nifs - 1];
             pp_error(pp, t, "'#%.*s' without '#endif'", t.len, t.start);
@@ -2328,7 +2335,7 @@ static struct token paste(struct pp *pp, struct token name, struct token left, s
     sc.gnu = pp->options->gnu;
     t.len = 0;
     if (left.kind != TOK_SLASH || right.start[0] != '*')    /* not the start of a comment */
-        t = next_token(&sc);
+        next_token(&sc, &t);
     if (t.len != len)
         pp_error(pp, name, "pasting '%.*s' and '%.*s' doesn't make a valid token", left.len, left.start,
             right.len, right.start);
