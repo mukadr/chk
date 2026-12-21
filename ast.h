@@ -203,6 +203,8 @@ struct node {
     struct node *decl;  /* ident: the node that declares the name, or NULL; goto: its label */
     struct node *redeclares;    /* var, func, typedef, param, enumerator: an earlier declaration of
                                    the same name in the same scope, or NULL */
+    struct node *latest;    /* func at file scope: the last declaration of its name there, from which
+                               redeclares reaches every one, once the semantic phase has read the file */
     struct node *outer; /* var, func in a block: the declaration with linkage of the same name in scope
                            further out, which it means if it has linkage itself (C99 6.2.2), or NULL */
     struct node *def;   /* type, cast, compound, va_arg, offsetof, param: the struct, union or enum body

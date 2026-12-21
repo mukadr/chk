@@ -1842,6 +1842,10 @@ and judged after the last declaration. A function declared `inline` at file scop
 linkage is defined in the file (190b, C99 6.7.4p6), which GCC makes an error too: `inline int
 f(void);` alone, `extern inline` or `inline` after a plain declaration; not `static inline`, nor
 `inline` in a block.
+Both rules ask about every declaration of a name at file scope. Each question read the whole file
+until step 300; the kernel's headers declare tens of thousands of names, so they took 70% of chk's
+time on the kernel. Now, at the file's end, each function declared there is linked to the last
+declaration of its name, `latest`, from which `redeclares` reaches the rest.
 `check()` runs after `parse()`, so `--dump-ast` and plain `chk` report its errors alike.
 
 A pass over the tree after parsing, with a symbol table (the parser's name table, grown up), a tag

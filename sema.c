@@ -395,24 +395,34 @@ static int changes_layout(const struct node *attrs, int aligned_too)
         (aligned_too && has_attribute_called(attrs, "aligned"));
 }
 
-/* Is n a declaration at file scope, in unit, of the function f's name? */
-static int declares_same(const struct node *n, const struct node *f)
+/*
+ * Link every function declared at file scope, in unit, to the last
+ * declaration of its name there, as latest. The rest are reached from it
+ * through redeclares, so a question about all of them needn't read the
+ * whole file again, which, with the kernel's headers, has tens of thousands.
+ */
+static void link_latest(struct node *unit)
 {
-    return n->kind == NODE_FUNC && n->tok.len == f->tok.len && memcmp(n->tok.start, f->tok.start, f->tok.len) == 0;
+    struct node *n, *d;
+
+    for (n = unit->lhs; n != NULL; n = n->next) {
+        for (d = n; d != NULL && d->kind == NODE_FUNC; d = d->redeclares)
+            d->latest = n;      /* a name is declared a few times at most */
+    }
 }
 
 /*
- * GNU C: has a declaration of the function f at file scope, in unit, the
- * attribute gnu_inline? Then inline has GNU C's older meaning, as GCC has it,
- * which the kernel's inline asks for: an inline definition is an external
- * one, unless it is extern too, when it is an inline definition alone.
+ * GNU C: has a declaration of the function f at file scope the attribute
+ * gnu_inline? Then inline has GNU C's older meaning, as GCC has it, which the
+ * kernel's inline asks for: an inline definition is an external one, unless
+ * it is extern too, when it is an inline definition alone.
  */
-static int is_gnu_inline(const struct node *unit, const struct node *f)
+static int is_gnu_inline(const struct node *f)
 {
     const struct node *n;
 
-    for (n = unit->lhs; n != NULL; n = n->next) {
-        if (declares_same(n, f) && has_attribute_called(n->attrs, "gnu_inline"))
+    for (n = f->latest; n != NULL && n->kind == NODE_FUNC; n = n->redeclares) {
+        if (has_attribute_called(n->attrs, "gnu_inline"))
             return 1;
     }
     return 0;
@@ -420,19 +430,17 @@ static int is_gnu_inline(const struct node *unit, const struct node *f)
 
 /*
  * Is the definition f an inline definition of external linkage (C99 6.7.4p7)?
- * Every declaration of its name at file scope, in unit, is inline, and none is
- * extern; and it isn't static. Else it is an external definition, or of
- * internal linkage, and its body may have what an inline one can't. With
- * gnu_inline, it is one if a declaration is extern inline, and none static.
+ * Every declaration of its name at file scope is inline, and none is extern;
+ * and it isn't static. Else it is an external definition, or of internal
+ * linkage, and its body may have what an inline one can't. With gnu_inline,
+ * it is one if a declaration is extern inline, and none static.
  */
-static int is_inline_definition(const struct node *unit, struct node *f)
+static int is_inline_definition(struct node *f)
 {
     struct node *n;
-    int gnu = is_gnu_inline(unit, f), extern_inline = 0;
+    int gnu = is_gnu_inline(f), extern_inline = 0;
 
-    for (n = unit->lhs; n != NULL; n = n->next) {
-        if (!declares_same(n, f))
-            continue;
+    for (n = f->latest; n != NULL && n->kind == NODE_FUNC; n = n->redeclares) {
         if (gnu && n->is_inline && n->storage.kind == TOK_EXTERN)
             extern_inline = 1;
         if (is_internal(n) || (!gnu && (!n->is_inline || n->storage.kind == TOK_EXTERN)))
@@ -442,16 +450,15 @@ static int is_inline_definition(const struct node *unit, struct node *f)
 }
 
 /*
- * Is the function f, declared at file scope, defined in unit: does a
+ * Is the function f, declared at file scope, defined in the file: does a
  * declaration of its name there have a body?
  */
-static int is_defined(const struct node *unit, const struct node *f)
+static int is_defined(const struct node *f)
 {
     const struct node *n;
 
-    for (n = unit->lhs; n != NULL; n = n->next) {
-        if (n->kind == NODE_FUNC && n->rhs != NULL && n->tok.len == f->tok.len &&
-            memcmp(n->tok.start, f->tok.start, f->tok.len) == 0)
+    for (n = f->latest; n != NULL && n->kind == NODE_FUNC; n = n->redeclares) {
+        if (n->rhs != NULL)
             return 1;
     }
     return 0;
@@ -5549,9 +5556,10 @@ void check(struct node *unit, const struct options *options)
             link_gotos(&s);
         }
     }
+    link_latest(unit);
     for (i = 0; i < s.ninline_uses; i++) {
         u = &s.inline_uses[i];
-        if (!is_inline_definition(unit, u->function))
+        if (!is_inline_definition(u->function))
             continue;
         if (u->at->kind == NODE_VAR) {
             error_at(u->at->tok, "'%.*s' is a modifiable static object, which the inline definition of '%.*s', "
@@ -5563,8 +5571,7 @@ void check(struct node *unit, const struct options *options)
     }
     /* C99 6.7.4p6: a function declared inline at file scope, of external linkage, is defined in the file */
     for (n = unit->lhs; n != NULL; n = n->next) {
-        if (n->kind == NODE_FUNC && n->is_inline && !is_internal(n) && !is_defined(unit, n) &&
-            !is_gnu_inline(unit, n)) {
+        if (n->kind == NODE_FUNC && n->is_inline && !is_internal(n) && !is_defined(n) && !is_gnu_inline(n)) {
             error_at(n->tok, "'%.*s' is declared inline, of external linkage, but never defined in the file",
                 n->tok.len, n->tok.start);
         }
