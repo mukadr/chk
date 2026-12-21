@@ -1,4 +1,5 @@
 #include <ctype.h>
+#include <limits.h>
 #include <stdarg.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -10,7 +11,6 @@
 #include "sema.h"
 #include "target.h"
 #include "type.h"
-#include "u64.h"
 
 /*
  * The semantic phase walks the tree after parsing. The parser checks the
@@ -42,8 +42,8 @@ struct inline_use {
 
 /* A case label of a switch, and its value in the type of the controlling expression. */
 struct case_value {
-    struct u64 value;
-    struct u64 high;        /* the range's high end, or value for one value */
+    unsigned long long value;
+    unsigned long long high;        /* the range's high end, or value for one value */
     const struct node *label;
 };
 
@@ -249,7 +249,7 @@ static int compatible(struct type *a, struct type *b)
         return compatible(a->base, b->base);
     case TY_ARRAY:      /* two sizes whose values are known must be the same */
         if (a->size != NULL && b->size != NULL && a->size->value_known && b->size->value_known &&
-            u64_cmp(a->size->value, b->size->value) != 0)
+            a->size->value != b->size->value)
             return 0;
         return compatible(a->base, b->base);
     case TY_FUNC:
@@ -296,7 +296,7 @@ static int identical(const struct type *a, const struct type *b)
         if ((a->size == NULL) != (b->size == NULL))
             return 0;
         if (a->size != NULL && !(a->size->value_known && b->size->value_known &&
-            u64_cmp(a->size->value, b->size->value) == 0))
+            a->size->value == b->size->value))
             return 0;       /* a size not known, as a variable length array's, is no same size */
         return identical(a->base, b->base);
     case TY_FUNC:
@@ -624,8 +624,41 @@ static void shape_error(const struct node *n, const char *what)
 }
 
 static int has_flexible(const struct sema *s, const struct type *t);
-static int known_size(const struct sema *s, const struct type *t, struct u64 *size);
-static int known_align(const struct sema *s, const struct type *t, int preferred, struct u64 *align);
+/*
+ * A value is kept in an unsigned long long, of 64 bits, wrapped as C's
+ * unsigned arithmetic wraps, so a signed one is its two's complement; what
+ * overflows is the caller's to judge. See ROADMAP.md, "Constant expression
+ * design".
+ */
+
+/* a * b, of the low 64 bits; *overflow, if overflow is not NULL, is set to 1 if the whole product needs more. */
+static unsigned long long multiply(unsigned long long a, unsigned long long b, int *overflow)
+{
+    if (overflow != NULL)
+        *overflow = a != 0 && b > ULLONG_MAX / a;
+    return a * b;
+}
+
+/*
+ * a cut to its low bits bits, 1 to 64, and the rest of it made what the
+ * value of that width is in 64: copies of its top bit if it is signed, so
+ * that a negative value stays negative, or zeros.
+ */
+static unsigned long long cut(unsigned long long a, int bits, int is_signed)
+{
+    unsigned long long mask;
+
+    if (bits >= 64)
+        return a;
+    mask = (1ULL << bits) - 1;
+    a &= mask;
+    if (is_signed && (a >> (bits - 1) & 1))
+        a |= ~mask;
+    return a;
+}
+
+static int known_size(const struct sema *s, const struct type *t, unsigned long long *size);
+static int known_align(const struct sema *s, const struct type *t, int preferred, unsigned long long *align);
 
 /*
  * GNU C: is t an array whose elements are aligned to more than their size,
@@ -634,13 +667,12 @@ static int known_align(const struct sema *s, const struct type *t, int preferred
  */
 static int is_overaligned_array(const struct sema *s, const struct type *t)
 {
-    struct u64 size, align, rem;
+    unsigned long long size, align;
 
     if (t->kind != TY_ARRAY || !known_size(s, t->base, &size) || !known_align(s, t->base, 0, &align) ||
-        u64_is_zero(size))
+        size == 0)
         return 0;
-    u64_div(size, align, &rem);
-    return !u64_is_zero(rem);
+    return size % align != 0;
 }
 
 /*
@@ -1155,7 +1187,7 @@ static struct type *operand_type(const struct sema *s, const struct node *n)
     width = n->decl->lhs;
     if (!width->value_known || !is_integer(t))
         return t;
-    w = width->value.part[0];   /* no more than 64 */
+    w = (unsigned long)width->value;   /* no more than 64 */
     if (w < int_bits || (w == int_bits && !is_unsigned(promoted(t)->kind)))
         return type_basic(TY_INT);
     if (w == int_bits)
@@ -2113,9 +2145,9 @@ static int is_laid_out(const struct type *t)
  * if it isn't known yet: an incomplete type, a struct whose layout chk doesn't
  * compute yet, or an array of variable length.
  */
-static int known_size(const struct sema *s, const struct type *t, struct u64 *size)
+static int known_size(const struct sema *s, const struct type *t, unsigned long long *size)
 {
-    struct u64 n;
+    unsigned long long n;
     int overflow;
 
     if (t == NULL || is_named_unknown(t))
@@ -2125,16 +2157,16 @@ static int known_size(const struct sema *s, const struct type *t, struct u64 *si
         return 1;
     }
     if (has_gnu_size(s, t)) {
-        *size = u64_from(1);
+        *size = 1;
         return 1;
     }
     if ((t->kind > TY_VOID && t->kind < TY_PTR) || t->kind == TY_PTR || is_known_enum(t)) {
-        *size = u64_from((unsigned long)basic_size(s->target, t->kind == TY_ENUM ? enum_integer(t) : t->kind));
+        *size = basic_size(s->target, t->kind == TY_ENUM ? enum_integer(t) : t->kind);
         return 1;
     }
     if (t->kind != TY_ARRAY || t->size == NULL || !t->size->value_known || !known_size(s, t->base, &n))
         return 0;
-    *size = u64_mul(t->size->value, n, &overflow);
+    *size = multiply(t->size->value, n, &overflow);
     return !overflow;
 }
 
@@ -2150,7 +2182,7 @@ static int known_size(const struct sema *s, const struct type *t, struct u64 *si
  * a member of a struct gets, which _Alignof gives (C11 6.5.3.4); a struct's
  * is its members', so it has no other. 0 if it isn't known yet, as known_size.
  */
-static int known_align(const struct sema *s, const struct type *t, int preferred, struct u64 *align)
+static int known_align(const struct sema *s, const struct type *t, int preferred, unsigned long long *align)
 {
     const struct node *d;
 
@@ -2163,7 +2195,7 @@ static int known_align(const struct sema *s, const struct type *t, int preferred
             if (d->aligned < 0)         /* see attribute_alignment */
                 return 0;
             if (d->aligned != 0) {
-                *align = u64_from((unsigned long)d->aligned);
+                *align = d->aligned;
                 return 1;
             }
         }
@@ -2172,25 +2204,24 @@ static int known_align(const struct sema *s, const struct type *t, int preferred
         t = t->base;
     }
     if (is_laid_out(t)) {           /* the preferred one is the same */
-        *align = u64_from((unsigned long)t->decl->aligned);
+        *align = t->decl->aligned;
         return 1;
     }
     if (has_gnu_size(s, t)) {
-        *align = u64_from(t->kind == TY_FUNC ? (unsigned long)s->target->function_align : 1);
+        *align = t->kind == TY_FUNC ? (unsigned long)s->target->function_align : 1;
         return 1;
     }
     if ((t->kind > TY_VOID && t->kind < TY_PTR) || t->kind == TY_PTR || is_known_enum(t)) {
-        *align = u64_from((unsigned long)basic_align(s->target, t->kind == TY_ENUM ? enum_integer(t) : t->kind,
-            preferred));
+        *align = basic_align(s->target, t->kind == TY_ENUM ? enum_integer(t) : t->kind, preferred);
         return 1;
     }
     return 0;
 }
 
 /* v rounded up to a multiple of align, a power of 2. */
-static struct u64 round_up(struct u64 v, unsigned long align)
+static unsigned long long round_up(unsigned long long v, unsigned long align)
 {
-    return u64_and(u64_add(v, u64_from(align - 1)), u64_not(u64_from(align - 1)));
+    return (v + align - 1) & ~(unsigned long long)(align - 1);
 }
 
 /*
@@ -2198,9 +2229,9 @@ static struct u64 round_up(struct u64 v, unsigned long align)
  * bits than its type of size bits has (GCC's excess_unit_span)? Then it
  * starts at the next unit instead: an int : 5 after 30 bits, at 32.
  */
-static int spans_too_many(struct u64 pos, unsigned long width, unsigned long align, unsigned long size)
+static int spans_too_many(unsigned long long pos, unsigned long width, unsigned long align, unsigned long size)
 {
-    unsigned long start = pos.part[0] & (align - 1);    /* align is at most 128 bits */
+    unsigned long start = (unsigned long)(pos & (align - 1));    /* align is at most 128 bits */
 
     return (start + width + align - 1) / align > size / align;
 }
@@ -2231,7 +2262,7 @@ static int spans_too_many(struct u64 pos, unsigned long width, unsigned long ali
 static void lay_out(const struct sema *s, struct node *n, int requested)
 {
     struct node *tag = tag_of(n), *f;
-    struct u64 pos = u64_zero(), end = u64_zero(), size, align;
+    unsigned long long pos = 0, end = 0, size, align;
     unsigned long a, natural, width, most = 1;
     int packed = has_attribute_called(n->attrs, "packed"), loose;
 
@@ -2243,13 +2274,12 @@ static void lay_out(const struct sema *s, struct node *n, int requested)
         if (changes_layout(f->attrs, f->lhs != NULL) || f->aligned < 0)   /* an aligned bit-field: not yet */
             return;
         if (is_flexible(f))
-            size = u64_zero();
+            size = 0;
         else if (!known_size(s, f->type, &size))
             return;
         if (!known_align(s, f->type, 0, &align))
             return;
-        a = align.part[0];          /* no more than 2^28, which a typedef's aligned allows */
-        a |= align.part[1] << 16;
+        a = (unsigned long)align;   /* no more than 2^28, which a typedef's aligned allows */
         natural = a;
         loose = packed || has_attribute_called(f->attrs, "packed");    /* GNU C's packed: 1-aligned */
         if (loose)
@@ -2261,7 +2291,7 @@ static void lay_out(const struct sema *s, struct node *n, int requested)
         if (f->lhs != NULL) {       /* a bit-field */
             if (!f->lhs->value_known)
                 return;
-            width = f->lhs->value.part[0];  /* no more than 64 */
+            width = (unsigned long)f->lhs->value;   /* no more than 64 */
             if (width == 0)             /* #pragma pack doesn't move it less */
                 a = natural;
             else if (n->pack != 0)      /* which then counts, not packed, for the struct's alignment */
@@ -2270,27 +2300,27 @@ static void lay_out(const struct sema *s, struct node *n, int requested)
                 ;
             else if (width == 0)
                 pos = round_up(pos, 8 * a);
-            else if (n->pack == 0 && !loose && spans_too_many(pos, width, 8 * a, 8 * size.part[0]))
+            else if (n->pack == 0 && !loose && spans_too_many(pos, width, 8 * a, 8 * (unsigned long)size))
                 pos = round_up(pos, 8 * a);
-            size = u64_from(width);
+            size = width;
         } else {
             if (n->kind == NODE_STRUCT)
                 pos = round_up(pos, 8 * a);
-            size = u64_shl(size, 3);
+            size <<= 3;
         }
-        f->value = n->kind == NODE_STRUCT ? pos : u64_zero();
+        f->value = n->kind == NODE_STRUCT ? pos : 0;
         f->value_known = 1;
         f->aligned = (int)a;
         if (n->kind == NODE_STRUCT)
-            pos = u64_add(pos, size);
-        else if (u64_cmp(size, end) > 0)
+            pos += size;
+        else if (size > end)
             end = size;
         if (a > most && (f->lhs == NULL || f->tok.len > 0 || s->target->unnamed_bit_fields_align))
             most = a;
     }
     if ((unsigned long)requested > most)       /* aligned on the struct: no less than it says */
         most = (unsigned long)requested;
-    tag->value = round_up(u64_shr(round_up(n->kind == NODE_STRUCT ? pos : end, 8), 3), most);
+    tag->value = round_up(round_up(n->kind == NODE_STRUCT ? pos : end, 8) >> 3, most);
     tag->value_known = 1;
     tag->aligned = (int)most;
 }
@@ -2301,22 +2331,22 @@ static void lay_out(const struct sema *s, struct node *n, int requested)
  * known. The members of an anonymous struct or union inside it count as its
  * own, as find_member has them, at their offset in it.
  */
-static int member_offset(const struct sema *s, struct node *fields, const struct node *target, struct u64 *bits)
+static int member_offset(const struct sema *s, struct node *fields, const struct node *target, unsigned long long *bits)
 {
     struct node *f, *body;
-    struct u64 inner;
+    unsigned long long inner;
 
     for (f = fields; f != NULL; f = f->next) {
         if (f->kind != NODE_FIELD || !f->value_known)
             continue;
         if (f == target) {
-            *bits = u64_add(*bits, f->value);
+            *bits += f->value;
             return 1;
         }
         if (f->tok.len == 0 && f->lhs == NULL && (body = body_of(s, f->type->decl)) != NULL) {
             inner = f->value;
             if (member_offset(s, body->lhs, target, &inner)) {
-                *bits = u64_add(*bits, inner);
+                *bits += inner;
                 return 1;
             }
         }
@@ -2334,7 +2364,7 @@ static int member_offset(const struct sema *s, struct node *fields, const struct
  * struct, as GCC has it, so __alignof__ (s.d) is 4 on i386, where
  * __alignof__ (double) is 8; any other expression's is its type's.
  */
-static int alignof_value(const struct sema *s, const struct node *n, struct u64 *v)
+static int alignof_value(const struct sema *s, const struct node *n, unsigned long long *v)
 {
     const struct node *operand = n->lhs;
     int gnu = n->tok.start[1] == '_';       /* __alignof__, not _Alignof */
@@ -2343,7 +2373,7 @@ static int alignof_value(const struct sema *s, const struct node *n, struct u64 
         return known_align(s, operand->type, gnu, v);
     if ((operand->kind == NODE_DOT || operand->kind == NODE_ARROW) && operand->decl != NULL &&
         operand->decl->value_known) {
-        *v = u64_from((unsigned long)operand->decl->aligned);   /* under #pragma pack, perhaps less */
+        *v = operand->decl->aligned;   /* under #pragma pack, perhaps less */
         return 1;
     }
     if (operand->kind == NODE_DOT || operand->kind == NODE_ARROW)
@@ -2783,11 +2813,11 @@ static unsigned digit_value(char c)
  * them. A value of
  * more than 64 bits is an error. The scanner has checked the digits.
  */
-static struct u64 integer_value(struct token t, unsigned *base)
+static unsigned long long integer_value(struct token t, unsigned *base)
 {
     const char *p = t.start, *end = t.start + t.len;
-    unsigned b = 10;
-    struct u64 value = u64_zero();
+    unsigned b = 10, d;
+    unsigned long long value = 0;
 
     if (p[0] == '0' && (p[1] == 'x' || p[1] == 'X')) {
         b = 16;
@@ -2799,8 +2829,10 @@ static struct u64 integer_value(struct token t, unsigned *base)
         b = 8;
     }
     for (; p < end && isxdigit((unsigned char)*p); p++) {
-        if (!u64_mul_add(&value, b, digit_value(*p)))
+        d = digit_value(*p);
+        if (value > (ULLONG_MAX - d) / b)
             error_at(t, "integer constant '%.*s' is too large for any type", t.len, t.start);
+        value = value * b + d;
     }
     if (base != NULL)
         *base = b;
@@ -2823,7 +2855,7 @@ static struct type *integer_type(struct sema *s, struct token t)
     unsigned base;
     int is_unsigned = 0, longs = 0, bits, size;
     size_t i;
-    struct u64 value = integer_value(t, &base);
+    unsigned long long value = integer_value(t, &base);
 
     while (p > t.start && strchr("uUlL", p[-1]) != NULL)    /* back over the suffix */
         p--;
@@ -2833,7 +2865,8 @@ static struct type *integer_type(struct sema *s, struct token t)
         else
             longs++;    /* l, L, or each letter of ll or LL */
     }
-    bits = u64_bits(value);
+    for (bits = 0; value != 0; value >>= 1)    /* the bits value needs */
+        bits++;
     for (i = 0; i < ARRAY_SIZE(kinds); i++) {
         if (longs_of(kinds[i]) < longs)
             continue;
@@ -2932,12 +2965,12 @@ static size_t string_length(const struct node *n)
  * for it, at where, whose text the dump prints and whose value is known, as an
  * array size's is once checked.
  */
-static struct type *sized_array(struct type *base, struct u64 n, struct token where)
+static struct type *sized_array(struct type *base, unsigned long long n, struct token where)
 {
     struct node *size;
     char *text = alloc(24);     /* 20 digits at most, for 64 bits */
 
-    u64_format(n, 0, text);
+    format_value(n, 0, text);
     where.kind = TOK_NUMBER;
     where.start = text;
     where.len = (int)strlen(text);
@@ -2965,7 +2998,7 @@ static struct type *string_type(struct sema *s, struct node *n)
     }
     for (part = parts; part != NULL; part = n->lhs != NULL ? part->next : NULL)
         chars += string_chars(part->tok, wide, NULL);
-    return sized_array(type_basic(wide ? s->target->wchar_type : TY_CHAR), u64_from((unsigned long)chars), parts->tok);
+    return sized_array(type_basic(wide ? s->target->wchar_type : TY_CHAR), chars, parts->tok);
 }
 
 /*
@@ -3039,15 +3072,15 @@ static int is_bit_builtin(const struct node *n)
  * more than the lowest 1's place, or 0; popcount counts the 1 bits, parity
  * whether they are odd; bswap reverses the bytes.
  */
-static struct u64 bit_builtin_value(const struct sema *s, const struct node *n, struct u64 a)
+static unsigned long long bit_builtin_value(const struct sema *s, const struct node *n, unsigned long long a)
 {
     const char *name = n->lhs->decl->tok.start + strlen("__builtin_");
     const struct type *param = n->lhs->decl->lhs->type;     /* a func node's parameters are in lhs */
-    struct u64 r = u64_zero();
+    unsigned long long r = 0;
     int width = type_bits(s, param), i, ones = 0, low = -1, high = -1;
 
     for (i = 0; i < width; i++) {      /* only the bits the parameter's type has */
-        if (u64_bit(a, i)) {
+        if (a >> i & 1) {
             ones++;
             high = i;
             if (low < 0)
@@ -3056,18 +3089,18 @@ static struct u64 bit_builtin_value(const struct sema *s, const struct node *n, 
     }
     if (strncmp(name, "bswap", 5) == 0) {
         for (i = 0; i < width; i += 8)
-            r = u64_or(r, u64_shl(u64_and(u64_shr(a, i), u64_from(0xff)), width - 8 - i));
+            r |= (a >> i & 0xff) << (width - 8 - i);
         return r;
     }
     if (strncmp(name, "clz", 3) == 0)
-        return u64_from((unsigned long)(width - 1 - high));
+        return width - 1 - high;
     if (strncmp(name, "ctz", 3) == 0)
-        return u64_from((unsigned long)(low < 0 ? width : low));
+        return low < 0 ? width : low;
     if (strncmp(name, "ffs", 3) == 0)
-        return u64_from((unsigned long)(low + 1));
+        return low + 1;
     if (strncmp(name, "parity", 6) == 0)
-        return u64_from((unsigned long)(ones & 1));
-    return u64_from((unsigned long)ones);   /* popcount */
+        return ones & 1;
+    return ones;   /* popcount */
 }
 
 /*
@@ -3076,23 +3109,23 @@ static struct u64 bit_builtin_value(const struct sema *s, const struct node *n, 
  * hold the same number. To _Bool, anything but 0 is 1; to an unsigned type
  * the value wraps; to a signed one too narrow for it, GCC keeps the low bits.
  */
-static struct u64 converted_value(const struct sema *s, struct u64 v, const struct type *t)
+static unsigned long long converted_value(const struct sema *s, unsigned long long v, const struct type *t)
 {
     if (t->kind == TY_BOOL)
-        return u64_from(!u64_is_zero(v));
-    return u64_cut(v, type_bits(s, t), is_signed_type(s, t));
+        return v != 0;
+    return cut(v, type_bits(s, t), is_signed_type(s, t));
 }
 
 /* Is v, a value of the integer type t, below 0? */
-static int is_negative_value(const struct sema *s, struct u64 v, const struct type *t)
+static int is_negative_value(const struct sema *s, unsigned long long v, const struct type *t)
 {
-    return is_signed_type(s, t) && u64_bit(v, 63);
+    return is_signed_type(s, t) && v >> 63 != 0;
 }
 
 /* The magnitude of v, a value of the integer type t: |v|. */
-static struct u64 magnitude(const struct sema *s, struct u64 v, const struct type *t)
+static unsigned long long magnitude(const struct sema *s, unsigned long long v, const struct type *t)
 {
-    return is_negative_value(s, v, t) ? u64_neg(v) : v;
+    return is_negative_value(s, v, t) ? -v : v;
 }
 
 /*
@@ -3124,16 +3157,16 @@ static void overflow_error(struct sema *s, const struct node *n, const struct ty
  * or an error at n if t can't hold it: its values go from -2^(w-1) to
  * 2^(w-1) - 1, for its width w. overflow says that m needed more than 64 bits.
  */
-static struct u64 signed_value(struct sema *s, const struct node *n, struct u64 m, int negative, int overflow,
-    const struct type *t)
+static unsigned long long signed_value(struct sema *s, const struct node *n, unsigned long long m, int negative,
+    int overflow, const struct type *t)
 {
-    struct u64 limit = u64_shl(u64_from(1), type_bits(s, t) - 1);   /* 2^(w-1) */
+    unsigned long long limit = 1ULL << (type_bits(s, t) - 1);   /* 2^(w-1) */
 
     if (!negative)
-        limit = u64_sub(limit, u64_from(1));
-    if (overflow || u64_cmp(m, limit) > 0)
+        limit--;
+    if (overflow || m > limit)
         overflow_error(s, n, t);
-    return negative ? u64_neg(m) : m;
+    return negative ? -m : m;
 }
 
 /*
@@ -3142,12 +3175,12 @@ static struct u64 signed_value(struct sema *s, const struct node *n, struct u64 
  * for L'x' the character written in UTF-8, as a wchar_t. One of several
  * characters, 'ab', is GCC's: each byte shifted in from the right, as an int.
  */
-static struct u64 char_value(const struct sema *s, struct token t)
+static unsigned long long char_value(const struct sema *s, struct token t)
 {
     const char *p = t.start, *end = t.start + t.len - 1;   /* end: the closing quote */
     int wide = 0, digits, chars = 0, extra;
     unsigned long c;
-    struct u64 v = u64_zero();
+    unsigned long long v = 0;
 
     if (*p == 'L') {
         wide = 1;
@@ -3182,7 +3215,7 @@ static struct u64 char_value(const struct sema *s, struct token t)
             }
             p += 2;
         }
-        v = wide ? u64_from(c) : u64_or(u64_shl(v, 8), u64_from(c & 0xff));
+        v = wide ? c : v << 8 | (c & 0xff);
     }
     if (wide)
         return converted_value(s, v, type_basic(s->target->wchar_type));
@@ -3191,8 +3224,8 @@ static struct u64 char_value(const struct sema *s, struct token t)
     return converted_value(s, v, type_basic(TY_INT));
 }
 
-static enum constness evaluate(struct sema *s, const struct node *n, struct u64 *v);
-static enum constness offsetof_value(struct sema *s, const struct node *n, struct u64 *v);
+static enum constness evaluate(struct sema *s, const struct node *n, unsigned long long *v);
+static enum constness offsetof_value(struct sema *s, const struct node *n, unsigned long long *v);
 
 /*
  * What kind of constant an initializer is (C99 6.6p7-9): an arithmetic
@@ -3208,7 +3241,7 @@ enum init_constness {
 };
 
 static enum init_constness init_constant(struct sema *s, const struct node *n);
-static enum init_constness condition_constant(struct sema *s, const struct node *n, struct u64 *v, int *known);
+static enum init_constness condition_constant(struct sema *s, const struct node *n, unsigned long long *v, int *known);
 
 /* Does the list of attribute nodes attrs have one with the name of the attribute node a? */
 static int has_attribute_in(const struct node *attrs, const struct node *a)
@@ -3256,7 +3289,7 @@ static int is_attribute_known(const struct node *n)
  */
 static struct type *choose_type(struct sema *s, struct node *n)
 {
-    struct u64 v;
+    unsigned long long v;
 
     check_expression(s, n->lhs);
     check_expression(s, n->rhs);
@@ -3274,7 +3307,7 @@ static struct type *choose_type(struct sema *s, struct node *n)
     case CONSTANT:
         break;
     }
-    n->decl = u64_is_zero(v) ? n->els : n->rhs;
+    n->decl = v == 0 ? n->els : n->rhs;
     return n->decl->etype;
 }
 
@@ -3287,62 +3320,61 @@ static struct type *choose_type(struct sema *s, struct node *n)
  * moves its bits, as GCC's manual has it, so 1 << 31 is INT_MIN and -1 << 1
  * is -2: the kernel's flags are made so.
  */
-static struct u64 binary_value(struct sema *s, const struct node *n, struct u64 a, struct u64 b)
+static unsigned long long binary_value(struct sema *s, const struct node *n, unsigned long long a, unsigned long long b)
 {
     const struct type *t = n->etype, *rt;
     int sa, sb, overflow, count;
-    struct u64 q, rem;
+    unsigned long long q;
 
     if (n->tok.kind == TOK_SHL || n->tok.kind == TOK_SHR) {
         rt = promoted(converted(n->rhs->etype));
-        if ((is_negative_value(s, b, rt) || u64_cmp(b, u64_from((unsigned long)type_bits(s, t))) >= 0) &&
+        if ((is_negative_value(s, b, rt) || b >= (unsigned)type_bits(s, t)) &&
             reports_value_error(s)) {
             error_at(n->tok, "a shift by a count that is negative or not below the width of '%s'", type_name(t));
         }
-        count = (int)b.part[0];
+        count = (int)b;
         if (n->tok.kind == TOK_SHR) {
             if (is_negative_value(s, a, t))     /* GCC's: copies of the sign come in */
-                return u64_not(u64_shr(u64_not(a), count));
-            return u64_shr(a, count);
+                return ~(~a >> count);
+            return a >> count;
         }
         if (!is_signed_type(s, t) || s->gnu)
-            return converted_value(s, u64_shl(a, count), t);
+            return converted_value(s, a << count, t);
         if (is_negative_value(s, a, t) && reports_value_error(s))
             error_at(n->tok, "a left shift of a negative value");
-        q = u64_shl(a, count);
-        return signed_value(s, n, q, 0, u64_cmp(u64_shr(q, count), a) != 0, t);
+        q = a << count;
+        return signed_value(s, n, q, 0, (q >> count) != a, t);
     }
     a = converted_value(s, a, t);
     b = converted_value(s, b, t);
-    if ((n->tok.kind == TOK_SLASH || n->tok.kind == TOK_PERCENT) && u64_is_zero(b)) {
+    if ((n->tok.kind == TOK_SLASH || n->tok.kind == TOK_PERCENT) && b == 0) {
         if (reports_value_error(s))
             error_at(n->tok, "division by zero in a constant expression");
-        return u64_zero();      /* not evaluated: any value will do */
+        return 0;      /* not evaluated: any value will do */
     }
     if (!is_signed_type(s, t)) {
         switch (n->tok.kind) {
         case TOK_PLUS:
-            return converted_value(s, u64_add(a, b), t);
+            return converted_value(s, a + b, t);
         case TOK_MINUS:
-            return converted_value(s, u64_sub(a, b), t);
+            return converted_value(s, a - b, t);
         case TOK_STAR:
-            return converted_value(s, u64_mul(a, b, NULL), t);
+            return converted_value(s, multiply(a, b, NULL), t);
         case TOK_SLASH:
-            return u64_div(a, b, &rem);
+            return a / b;
         case TOK_PERCENT:
-            u64_div(a, b, &rem);
-            return rem;
+            return a % b;
         default:
             break;
         }
     } else if (n->tok.kind == TOK_PLUS || n->tok.kind == TOK_MINUS) {
-        q = n->tok.kind == TOK_PLUS ? u64_add(a, b) : u64_sub(a, b);
+        q = n->tok.kind == TOK_PLUS ? a + b : a - b;
         if (type_bits(s, t) < 64) {     /* both fit in fewer bits, so q is exact: does t hold it? */
-            overflow = u64_cmp(q, converted_value(s, q, t)) != 0;
+            overflow = q != converted_value(s, q, t);
         } else {        /* 64 bits: adding two of one sign, or a - b of two, gives one of the other */
-            sa = u64_bit(a, 63);
-            sb = u64_bit(b, 63) != (n->tok.kind == TOK_MINUS);
-            overflow = sa == sb && u64_bit(q, 63) != sa;
+            sa = (int)(a >> 63);
+            sb = (int)(b >> 63) != (n->tok.kind == TOK_MINUS);
+            overflow = sa == sb && (int)(q >> 63) != sa;
         }
         if (overflow)
             overflow_error(s, n, t);
@@ -3351,21 +3383,23 @@ static struct u64 binary_value(struct sema *s, const struct node *n, struct u64 
         sa = is_negative_value(s, a, t);
         sb = is_negative_value(s, b, t);
         if (n->tok.kind == TOK_STAR) {
-            q = u64_mul(magnitude(s, a, t), magnitude(s, b, t), &overflow);
+            q = multiply(magnitude(s, a, t), magnitude(s, b, t), &overflow);
             return signed_value(s, n, q, sa != sb, overflow, t);
         }
-        q = u64_div(magnitude(s, a, t), magnitude(s, b, t), &rem);  /* toward zero (C99 6.5.5) */
+        a = magnitude(s, a, t);
+        b = magnitude(s, b, t);
+        q = a / b;      /* toward zero (C99 6.5.5) */
         if (n->tok.kind == TOK_PERCENT)
-            return sa ? u64_neg(rem) : rem;     /* a % b has a's sign */
+            return sa ? -(a % b) : a % b;     /* a % b has a's sign */
         return signed_value(s, n, q, sa != sb, 0, t);
     }
     switch (n->tok.kind) {
     case TOK_AMP:
-        return u64_and(a, b);
+        return a & b;
     case TOK_PIPE:
-        return u64_or(a, b);
+        return a | b;
     default:    /* TOK_CARET */
-        return u64_xor(a, b);
+        return a ^ b;
     }
 }
 
@@ -3373,7 +3407,7 @@ static struct u64 binary_value(struct sema *s, const struct node *n, struct u64 
  * Compare a and b, the values of the comparison n's operands, in the type
  * both are converted to (C99 6.5.8, 6.5.9): 1 if the comparison holds, else 0.
  */
-static int compare_values(struct sema *s, const struct node *n, struct u64 a, struct u64 b)
+static int compare_values(struct sema *s, const struct node *n, unsigned long long a, unsigned long long b)
 {
     const struct type *t = arithmetic_type(s, converted(n->lhs->etype), converted(n->rhs->etype));
     int c;
@@ -3381,10 +3415,10 @@ static int compare_values(struct sema *s, const struct node *n, struct u64 a, st
     a = converted_value(s, a, t);
     b = converted_value(s, b, t);
     if (is_signed_type(s, t)) {         /* with the sign bit flipped, the order is the unsigned one */
-        a.part[3] ^= 0x8000;
-        b.part[3] ^= 0x8000;
+        a ^= 1ULL << 63;
+        b ^= 1ULL << 63;
     }
-    c = u64_cmp(a, b);
+    c = (a > b) - (a < b);
     switch (n->tok.kind) {
     case TOK_LT:
         return c < 0;
@@ -3407,10 +3441,10 @@ static int compare_values(struct sema *s, const struct node *n, struct u64 a, st
  */
 static enum constness evaluate_truth(struct sema *s, const struct node *n, int *truth)
 {
-    struct u64 v;
+    unsigned long long v;
     enum constness c = evaluate(s, n, &v);
 
-    *truth = c == CONSTANT && !u64_is_zero(v);
+    *truth = c == CONSTANT && v != 0;
     return c;
 }
 
@@ -3425,7 +3459,7 @@ static int is_comparison(enum token_kind k)
  * as wide as a pointer: CONSTANT then, as evaluate has it; else NOT_CONSTANT.
  * A null pointer constant is 0.
  */
-static enum constness integer_address(struct sema *s, const struct node *n, struct u64 *v)
+static enum constness integer_address(struct sema *s, const struct node *n, unsigned long long *v)
 {
     enum constness c;
     const struct type *from;
@@ -3436,11 +3470,11 @@ static enum constness integer_address(struct sema *s, const struct node *n, stru
             return integer_address(s, n->lhs, v);
         c = evaluate(s, n->lhs, v);     /* an integer: a cast takes no other number to a pointer */
         if (c == CONSTANT)
-            *v = u64_cut(*v, 8 * (int)basic_size(s->target, TY_PTR), 0);
+            *v = cut(*v, 8 * (int)basic_size(s->target, TY_PTR), 0);
         return c;
     }
     if (n->etype != NULL && is_integer(converted(n->etype)) && is_null_pointer_constant(s, n)) {
-        *v = u64_zero();
+        *v = 0;
         return CONSTANT;
     }
     return NOT_CONSTANT;
@@ -3451,9 +3485,9 @@ static enum constness integer_address(struct sema *s, const struct node *n, stru
  * folds it, as an unsigned comparison of their addresses: the kernel's
  * is_signed_type compares (T) -1 < (T) 1 for any type T, a pointer too.
  */
-static enum constness address_comparison(struct sema *s, const struct node *n, struct u64 *v)
+static enum constness address_comparison(struct sema *s, const struct node *n, unsigned long long *v)
 {
-    struct u64 a, b;
+    unsigned long long a, b;
     enum constness ca, cb;
     int cmp;
 
@@ -3463,25 +3497,25 @@ static enum constness address_comparison(struct sema *s, const struct node *n, s
         return NOT_CONSTANT;
     if (ca == CONSTANT_LATER || cb == CONSTANT_LATER)
         return CONSTANT_LATER;
-    cmp = u64_cmp(a, b);
+    cmp = (a > b) - (a < b);
     switch (n->tok.kind) {
     case TOK_LT:
-        *v = u64_from(cmp < 0);
+        *v = cmp < 0;
         break;
     case TOK_GT:
-        *v = u64_from(cmp > 0);
+        *v = cmp > 0;
         break;
     case TOK_LE:
-        *v = u64_from(cmp <= 0);
+        *v = cmp <= 0;
         break;
     case TOK_GE:
-        *v = u64_from(cmp >= 0);
+        *v = cmp >= 0;
         break;
     case TOK_EQ:
-        *v = u64_from(cmp == 0);
+        *v = cmp == 0;
         break;
     default:
-        *v = u64_from(cmp != 0);
+        *v = cmp != 0;
         break;
     }
     return CONSTANT;
@@ -3504,7 +3538,7 @@ static int is_address_comparison(const struct sema *s, const struct node *n)
  */
 static enum constness evaluate_unevaluated(struct sema *s, const struct node *n)
 {
-    struct u64 v;
+    unsigned long long v;
     enum constness c;
 
     if (s->gnu && s->array_size == 0)
@@ -3522,9 +3556,9 @@ static enum constness evaluate_unevaluated(struct sema *s, const struct node *n)
  * overflows or a division by zero, is an error at its operator: see
  * reports_value_error.
  */
-static enum constness evaluate(struct sema *s, const struct node *n, struct u64 *v)
+static enum constness evaluate(struct sema *s, const struct node *n, unsigned long long *v)
 {
-    struct u64 a, b;
+    unsigned long long a, b;
     enum constness ca, cb;
     int truth;
     const struct type *t;
@@ -3562,12 +3596,12 @@ static enum constness evaluate(struct sema *s, const struct node *n, struct u64 
          * chk doesn't do yet: the value waits, as a sizeof's of a struct does.
          */
         if (n->rhs->lhs == NULL && is_attribute_known(n)) {
-            *v = u64_from(1);
+            *v = 1;
             return CONSTANT;
         }
         return CONSTANT_LATER;
     case NODE_TYPES_COMPATIBLE:     /* qualifiers at the top, and on an array's elements, don't count */
-        *v = u64_from(compatible(without_quals(n->lhs->type), without_quals(n->rhs->type)));
+        *v = compatible(without_quals(n->lhs->type), without_quals(n->rhs->type));
         return CONSTANT;
     case NODE_CAST:
         if (!is_integer(n->etype))
@@ -3575,7 +3609,7 @@ static enum constness evaluate(struct sema *s, const struct node *n, struct u64 
         if (s->gnu && s->array_size == 0 && n->lhs->etype != NULL && converted(n->lhs->etype)->kind == TY_PTR) {
             ca = integer_address(s, n->lhs, &a);    /* (unsigned long) SEND_SIG_NOINFO, folded as GCC has it */
             if (ca == CONSTANT)     /* GCC sign-extends a pointer to a wider integer */
-                *v = converted_value(s, u64_cut(a, 8 * (int)basic_size(s->target, TY_PTR), 1), n->etype);
+                *v = converted_value(s, cut(a, 8 * (int)basic_size(s->target, TY_PTR), 1), n->etype);
             return ca;
         }
         if (n->lhs->kind == NODE_NUMBER && n->lhs->etype != NULL && !is_integer(n->lhs->etype))
@@ -3606,15 +3640,15 @@ static enum constness evaluate(struct sema *s, const struct node *n, struct u64 
         case TOK_MINUS:
             a = converted_value(s, a, n->etype);
             if (!is_signed_type(s, n->etype))
-                *v = converted_value(s, u64_neg(a), n->etype);
+                *v = converted_value(s, -a, n->etype);
             else
                 *v = signed_value(s, n, magnitude(s, a, n->etype), !is_negative_value(s, a, n->etype), 0, n->etype);
             return CONSTANT;
         case TOK_TILDE:
-            *v = converted_value(s, u64_not(converted_value(s, a, n->etype)), n->etype);
+            *v = converted_value(s, ~converted_value(s, a, n->etype), n->etype);
             return CONSTANT;
         case TOK_BANG:
-            *v = u64_from(u64_is_zero(a));
+            *v = a == 0;
             return CONSTANT;
         default:        /* & and * give no integer constant */
             return NOT_CONSTANT;
@@ -3634,7 +3668,7 @@ static enum constness evaluate(struct sema *s, const struct node *n, struct u64 
             if (ca == NOT_CONSTANT)
                 return NOT_CONSTANT;
             if (ca == CONSTANT && truth == (n->tok.kind == TOK_OROR)) {     /* 1 || x and 0 && x */
-                *v = u64_from(truth);
+                *v = truth;
                 return evaluate_unevaluated(s, n->rhs) == NOT_CONSTANT ? NOT_CONSTANT : CONSTANT;
             }
             cb = evaluate_truth(s, n->rhs, &truth);
@@ -3642,7 +3676,7 @@ static enum constness evaluate(struct sema *s, const struct node *n, struct u64 
                 return CONSTANT_LATER;      /* GNU C: the left operand's value may leave x unevaluated */
             if (cb == NOT_CONSTANT || ca == CONSTANT_LATER || cb == CONSTANT_LATER)
                 return cb == NOT_CONSTANT ? NOT_CONSTANT : CONSTANT_LATER;
-            *v = u64_from(truth);
+            *v = truth;
             return CONSTANT;
         }
         if (n->etype == NULL || !is_integer(n->etype) || !is_integer(converted(n->lhs->etype)) ||
@@ -3661,7 +3695,7 @@ static enum constness evaluate(struct sema *s, const struct node *n, struct u64 
         case TOK_GE:
         case TOK_EQ:
         case TOK_NE:
-            *v = u64_from(compare_values(s, n, a, b));
+            *v = compare_values(s, n, a, b);
             break;
         default:
             *v = binary_value(s, n, a, b);
@@ -3692,11 +3726,11 @@ static enum constness evaluate(struct sema *s, const struct node *n, struct u64 
         return ca == NOT_CONSTANT || cb == NOT_CONSTANT ? NOT_CONSTANT : CONSTANT_LATER;
     case NODE_CALL:     /* GNU C: one of the built-ins GCC folds */
         if (is_builtin_call(n, "__builtin_constant_p") && n->rhs != NULL) {
-            *v = u64_from(n->rhs->kind == NODE_STRING || init_constant(s, n->rhs) == ARITHMETIC_CONSTANT);
+            *v = n->rhs->kind == NODE_STRING || init_constant(s, n->rhs) == ARITHMETIC_CONSTANT;
             return CONSTANT;
         }
         if (is_builtin_call(n, "__builtin_strlen") && n->rhs != NULL && n->rhs->kind == NODE_STRING) {
-            *v = u64_from((unsigned long)string_length(n->rhs));
+            *v = string_length(n->rhs);
             return CONSTANT;
         }
         if (!is_bit_builtin(n) || n->rhs == NULL)
@@ -3716,12 +3750,12 @@ static enum constness evaluate(struct sema *s, const struct node *n, struct u64 
  * size of its array's elements. CONSTANT_LATER while a layout it needs isn't
  * known; an index that is no constant makes no constant either, as in GCC.
  */
-static enum constness offsetof_value(struct sema *s, const struct node *n, struct u64 *v)
+static enum constness offsetof_value(struct sema *s, const struct node *n, unsigned long long *v)
 {
     const struct type *t = n->type;
     const struct node *d;
     struct node *body;
-    struct u64 bits = u64_zero(), index, size;
+    unsigned long long bits = 0, index, size;
     enum constness c;
     int overflow;
 
@@ -3736,11 +3770,11 @@ static enum constness offsetof_value(struct sema *s, const struct node *n, struc
                 return c;
             if (!known_size(s, t->base, &size))
                 return CONSTANT_LATER;
-            bits = u64_add(bits, u64_shl(u64_mul(index, size, &overflow), 3));
+            bits += multiply(index, size, &overflow) << 3;
             t = t->base;
         }
     }
-    *v = u64_shr(bits, 3);
+    *v = bits >> 3;
     return CONSTANT;
 }
 
@@ -3760,7 +3794,7 @@ static void check_expression(struct sema *s, struct node *n)
             error_at(n->tok, "'%.*s' undeclared", n->tok.len, n->tok.start);
         if (n->decl->is_func_name && n->decl->type->size == NULL && s->function != NULL) {
             /* C99 6.4.2.2: static const char __func__[] = "name"; its size is the name's, with its '\0' */
-            n->decl->type = sized_array(n->decl->type->base, u64_from((unsigned long)s->function->tok.len + 1),
+            n->decl->type = sized_array(n->decl->type->base, s->function->tok.len + 1,
                 n->decl->tok);
         }
         n->etype = name_type(n->decl);
@@ -3917,17 +3951,17 @@ static void check_expression(struct sema *s, struct node *n)
  * unsigned value of 64 bits with its top bit set fits no signed type, though
  * its bits look like a negative value's, and a negative one no unsigned type.
  */
-static int fits(const struct sema *s, struct u64 v, int negative, enum type_kind k)
+static int fits(const struct sema *s, unsigned long long v, int negative, enum type_kind k)
 {
     struct type *t = type_basic(k);
 
-    if (negative != is_signed_type(s, t) && (negative || u64_bit(v, 63)))
+    if (negative != is_signed_type(s, t) && (negative || v >> 63 != 0))
         return 0;
-    return u64_cmp(converted_value(s, v, t), v) == 0;
+    return converted_value(s, v, t) == v;
 }
 
 /* Is v, a value of the integer type t, one that an int has? */
-static int fits_int(const struct sema *s, struct u64 v, const struct type *t)
+static int fits_int(const struct sema *s, unsigned long long v, const struct type *t)
 {
     return fits(s, v, is_negative_value(s, v, t), TY_INT);
 }
@@ -3940,8 +3974,8 @@ static int fits_int(const struct sema *s, struct u64 v, const struct type *t)
  * enum starts with char and short, as the kernel's __packed enums do: one of
  * 0 and 1 is an unsigned char, of 1 byte.
  */
-static enum type_kind enum_type_for(const struct sema *s, struct u64 least, int negative, struct u64 most,
-    int packed)
+static enum type_kind enum_type_for(const struct sema *s, unsigned long long least, int negative,
+    unsigned long long most, int packed)
 {
     static const enum type_kind unsigned_kinds[] = { TY_UCHAR, TY_USHORT, TY_UINT, TY_ULONG, TY_ULLONG };
     static const enum type_kind signed_kinds[] = { TY_SCHAR, TY_SHORT, TY_INT, TY_LONG, TY_LLONG };
@@ -3976,13 +4010,13 @@ static void check_enumerators(struct sema *s, struct node *enum_tag, struct node
 {
     static const enum type_kind kinds[] = { TY_INT, TY_UINT, TY_LONG, TY_ULONG, TY_LLONG, TY_ULLONG };
     struct node *item;
-    struct u64 next = u64_zero(), least = u64_zero(), most = u64_zero(), largest;
+    unsigned long long next = 0, least = 0, most = 0, largest;
     int next_known = 1, negative = 0, any_negative = 0, wide = 0, wrapped = 0;
     enum constness c;
     char text[22];
     size_t i;
 
-    largest = u64_sub(u64_shl(u64_from(1), type_bits(s, type_basic(TY_INT)) - 1), u64_from(1));
+    largest = (1ULL << (type_bits(s, type_basic(TY_INT)) - 1)) - 1;
     for (item = list; item != NULL; item = item->next) {
         check_redeclaration(s, item);
         if (item->lhs != NULL) {
@@ -3993,13 +4027,13 @@ static void check_enumerators(struct sema *s, struct node *enum_tag, struct node
                     item->tok.len, item->tok.start);
             }
             if (c == CONSTANT && !s->gnu && !fits_int(s, next, item->lhs->etype)) {
-                u64_format(next, is_signed_type(s, item->lhs->etype), text);
+                format_value(next, is_signed_type(s, item->lhs->etype), text);
                 error_at(item->tok, "the value of enumerator '%.*s', %s, is not one an int has", item->tok.len,
                     item->tok.start, text);
             }
             next_known = c == CONSTANT;
             negative = c == CONSTANT && is_negative_value(s, next, item->lhs->etype);
-        } else if (next_known && !s->gnu && u64_cmp(next, u64_add(largest, u64_from(1))) == 0) {
+        } else if (next_known && !s->gnu && next == largest + 1) {
             error_at(item->tok, "the value of enumerator '%.*s' would be one more than the largest int",
                 item->tok.len, item->tok.start);
         } else if (next_known && wrapped) {
@@ -4014,14 +4048,14 @@ static void check_enumerators(struct sema *s, struct node *enum_tag, struct node
             if (i > 0)          /* an int is left with no type: see ident_type */
                 item->type = type_basic(kinds[i]);
             wide |= i > 0;
-            if (negative && (!any_negative || u64_cmp(next, least) < 0))
+            if (negative && (!any_negative || next < least))
                 least = next;
-            if (!negative && u64_cmp(next, most) > 0)
+            if (!negative && next > most)
                 most = next;
             any_negative |= negative;
-            next = u64_add(next, u64_from(1));
-            wrapped = !negative && u64_is_zero(next);   /* past the largest unsigned long long */
-            negative = negative && u64_bit(next, 63);   /* -1 + 1 is 0 */
+            next++;
+            wrapped = !negative && next == 0;   /* past the largest unsigned long long */
+            negative = negative && next >> 63 != 0;   /* -1 + 1 is 0 */
         }
     }
     enum_tag->enum_integer = enum_type_for(s, least, any_negative, most, packed);
@@ -4040,7 +4074,7 @@ static void check_enumerators(struct sema *s, struct node *enum_tag, struct node
  * division by zero, makes n no constant, as GCC has it, so int a[1 / 0] in a
  * block is a variable length array.
  */
-static enum constness evaluate_quietly(struct sema *s, const struct node *n, struct u64 *v)
+static enum constness evaluate_quietly(struct sema *s, const struct node *n, unsigned long long *v)
 {
     enum constness c;
     int failed = s->failed;
@@ -4063,7 +4097,7 @@ static enum constness evaluate_quietly(struct sema *s, const struct node *n, str
  */
 static int is_null_pointer_constant(struct sema *s, const struct node *n)
 {
-    struct u64 v;
+    unsigned long long v;
     enum constness c;
 
     while ((n->kind == NODE_GENERIC || n->kind == NODE_CHOOSE_EXPR) && selection(n) != NULL)
@@ -4076,7 +4110,7 @@ static int is_null_pointer_constant(struct sema *s, const struct node *n)
     if (n->etype == NULL || !is_integer(n->etype))
         return 0;
     c = evaluate_quietly(s, n, &v);
-    return c == CONSTANT_LATER || (c == CONSTANT && u64_is_zero(v));
+    return c == CONSTANT_LATER || (c == CONSTANT && v == 0);
 }
 
 /*
@@ -4088,7 +4122,7 @@ static int is_null_pointer_constant(struct sema *s, const struct node *n)
  */
 static void check_array_size(struct sema *s, struct node *size)
 {
-    struct u64 v;
+    unsigned long long v;
     enum constness c;
     char text[22];
 
@@ -4103,11 +4137,11 @@ static void check_array_size(struct sema *s, struct node *size)
     if (c != CONSTANT)
         return;
     if (is_negative_value(s, v, converted(size->etype)) && s->gnu) {
-        u64_format(v, 1, text);
+        format_value(v, 1, text);
         error_at(size->tok, "an array size can't be negative, as %s is", text);
     }
-    if ((u64_is_zero(v) && !s->gnu) || is_negative_value(s, v, converted(size->etype))) {
-        u64_format(v, is_signed_type(s, converted(size->etype)), text);
+    if ((v == 0 && !s->gnu) || is_negative_value(s, v, converted(size->etype))) {
+        format_value(v, is_signed_type(s, converted(size->etype)), text);
         error_at(size->tok, "an array size must be greater than zero, not %s", text);
     }
     size->value_known = 1;
@@ -4117,7 +4151,7 @@ static void check_array_size(struct sema *s, struct node *size)
 /* Is the array size size, of a type that has been checked, no constant? */
 static int is_variable_size(struct sema *s, const struct node *size)
 {
-    struct u64 v;
+    unsigned long long v;
     enum constness c;
 
     if (size == NULL || size->value_known)
@@ -4182,7 +4216,7 @@ static void check_variable_size(struct sema *s, struct node *n)
 static void check_bit_field(struct sema *s, struct node *n)
 {
     struct node *width = n->lhs;
-    struct u64 v;
+    unsigned long long v;
     enum constness c;
     int bits;
     char text[22];
@@ -4195,15 +4229,15 @@ static void check_bit_field(struct sema *s, struct node *n)
         error_at(width->tok, "a bit-field's width must be an integer constant expression");
     if (c != CONSTANT)
         return;
-    u64_format(v, is_signed_type(s, converted(width->etype)), text);
+    format_value(v, is_signed_type(s, converted(width->etype)), text);
     if (is_negative_value(s, v, converted(width->etype)))
         error_at(width->tok, "a bit-field's width can't be negative, as %s is", text);
     bits = n->type->kind == TY_BOOL ? 1 : type_bits(s, n->type);
-    if (u64_cmp(v, u64_from((unsigned long)bits)) > 0) {
+    if (v > (unsigned)bits) {
         error_at(width->tok, "a bit-field's width, %s, is more than the %d bits of '%s'", text, bits,
             type_name(n->type));
     }
-    if (u64_is_zero(v) && n->tok.len != 0)
+    if (v == 0 && n->tok.len != 0)
         error_at(width->tok, "bit-field '%.*s' has a width of zero, which only one with no name may have",
             n->tok.len, n->tok.start);
     width->value_known = 1;
@@ -4239,14 +4273,14 @@ static char *string_text(const struct node *n)
  */
 static void check_static_assert(struct sema *s, struct node *n)
 {
-    struct u64 v;
+    unsigned long long v;
     enum constness c;
 
     check_expression(s, n->lhs);
     c = evaluate(s, n->lhs, &v);
     if (c == NOT_CONSTANT)
         error_at(n->lhs->tok, "the expression of '_Static_assert' must be an integer constant expression");
-    if (c == CONSTANT && u64_is_zero(v))
+    if (c == CONSTANT && v == 0)
         error_at(n->tok, "static assertion failed: \"%s\"", string_text(n->rhs));
 }
 
@@ -4262,7 +4296,7 @@ static void initializer_error(const struct node *var, struct token where, const 
 /* Whether evaluating the integer expression n meets a value C doesn't allow, as 1 / 0 or an overflow. */
 static int fails_in_value(struct sema *s, const struct node *n)
 {
-    struct u64 v;
+    unsigned long long v;
     int failed = s->failed, fails;
 
     s->failed = 0;
@@ -4381,7 +4415,7 @@ static enum init_constness both_arithmetic(struct sema *s, const struct node *a,
 static enum init_constness init_constant_kind(struct sema *s, const struct node *n)
 {
     enum init_constness a, b;
-    struct u64 v;
+    unsigned long long v;
     int known;
     struct type *t;
 
@@ -4451,7 +4485,7 @@ static enum init_constness init_constant_kind(struct sema *s, const struct node 
         case TOK_OROR:
             if (condition_constant(s, n->lhs, &v, &known) != ARITHMETIC_CONSTANT)
                 return NO_CONSTANT;
-            if (known && u64_is_zero(v) == (n->tok.kind == TOK_ANDAND))
+            if (known && (v == 0) == (n->tok.kind == TOK_ANDAND))
                 return ARITHMETIC_CONSTANT;     /* the right operand isn't evaluated */
             return condition_constant(s, n->rhs, &v, &known);
         case TOK_PLUS:
@@ -4475,7 +4509,7 @@ static enum init_constness init_constant_kind(struct sema *s, const struct node 
         if (condition_constant(s, n->lhs, &v, &known) != ARITHMETIC_CONSTANT)
             return NO_CONSTANT;
         if (known)
-            return init_constant(s, u64_is_zero(v) ? n->els : middle(n));
+            return init_constant(s, v == 0 ? n->els : middle(n));
         a = init_constant(s, middle(n));
         b = init_constant(s, n->els);
         if (a == NO_CONSTANT || b == NO_CONSTANT)
@@ -4500,7 +4534,7 @@ static enum init_constness init_constant_kind(struct sema *s, const struct node 
  * integer isn't 0, and any other address, a string's or an object's, is
  * true. The kernel's SIP_HDR tests a string or (void *) 0 so.
  */
-static enum init_constness condition_constant(struct sema *s, const struct node *n, struct u64 *v, int *known)
+static enum init_constness condition_constant(struct sema *s, const struct node *n, unsigned long long *v, int *known)
 {
     enum init_constness c = init_constant(s, n);
 
@@ -4513,7 +4547,7 @@ static enum init_constness condition_constant(struct sema *s, const struct node 
         return NO_CONSTANT;
     s->quiet++;
     if (integer_address(s, n, v) != CONSTANT)
-        *v = u64_from(1);
+        *v = 1;
     s->quiet--;
     *known = 1;
     return ARITHMETIC_CONSTANT;
@@ -4566,16 +4600,16 @@ static int is_character(const struct type *t)
 static void check_string(const struct type *t, const struct node *n, const struct node *var)
 {
     struct type *elem = unqualified(t->base), *chars = n->etype->base;
-    struct u64 len = u64_sub(n->etype->size->value, u64_from(1));
+    unsigned long long len = n->etype->size->value - 1;
     char what[160], len_text[24], size_text[24];
 
     if (chars->kind == TY_CHAR ? !is_character(elem) : elem->kind != chars->kind) {
         sprintf(what, "gives an array of '%s' a string of '%s'", type_name(elem), type_name(chars));
         initializer_error(var, n->tok, what);
     }
-    if (t->size != NULL && t->size->value_known && u64_cmp(len, t->size->value) > 0) {
-        u64_format(len, 0, len_text);
-        u64_format(t->size->value, 0, size_text);
+    if (t->size != NULL && t->size->value_known && len > t->size->value) {
+        format_value(len, 0, len_text);
+        format_value(t->size->value, 0, size_text);
         sprintf(what, "has a string of %s characters and a '\\0', for an array of %s", len_text, size_text);
         initializer_error(var, n->tok, what);
     }
@@ -4598,7 +4632,7 @@ static void fill_scalar(struct sema *s, struct type *t, struct node *n, const st
  */
 struct place {
     struct type *t;
-    struct u64 index;
+    unsigned long long index;
     struct node *field;
 };
 
@@ -4617,7 +4651,7 @@ static struct place first_place(const struct sema *s, struct type *t)
     struct node *body;
 
     p.t = t;
-    p.index = u64_zero();
+    p.index = 0;
     p.field = NULL;
     if (t->kind == TY_STRUCT || t->kind == TY_UNION) {
         body = body_of(s, t->decl);
@@ -4629,7 +4663,7 @@ static struct place first_place(const struct sema *s, struct type *t)
 static int is_past_end(const struct place *p)
 {
     if (p->t->kind == TY_ARRAY)
-        return p->t->size != NULL && p->t->size->value_known && u64_cmp(p->index, p->t->size->value) >= 0;
+        return p->t->size != NULL && p->t->size->value_known && p->index >= p->t->size->value;
     return p->field == NULL;
 }
 
@@ -4637,7 +4671,7 @@ static int is_past_end(const struct place *p)
 static void next_place(struct place *p)
 {
     if (p->t->kind == TY_ARRAY)
-        p->index = u64_add(p->index, u64_from(1));
+        p->index++;
     else if (p->t->kind == TY_STRUCT)
         p->field = named_member(p->field->next);
     else
@@ -4689,7 +4723,7 @@ static struct node *member_holding(struct node *fields, struct token name)
  */
 static int designated_index(struct sema *s, struct place *top, struct node *e)
 {
-    struct u64 v;
+    unsigned long long v;
     char text[24], size[24];
 
     if (e->etype == NULL)
@@ -4706,13 +4740,13 @@ static int designated_index(struct sema *s, struct place *top, struct node *e)
         break;
     }
     if (is_negative_value(s, v, converted(e->etype))) {
-        u64_format(v, 1, text);
+        format_value(v, 1, text);
         error_at(e->tok, "an index designator can't be negative, as %s is", text);
     }
     top->index = v;
     if (is_past_end(top)) {
-        u64_format(v, 0, text);
-        u64_format(top->t->size->value, 0, size);
+        format_value(v, 0, text);
+        format_value(top->t->size->value, 0, size);
         error_at(e->tok, "the index %s is past the end of an array of %s", text, size);
     }
     return 1;
@@ -4732,7 +4766,7 @@ static int designate(struct sema *s, struct places *ps, struct node *d)
 {
     struct place *top = &ps->list[ps->len - 1];
     struct node *field;
-    struct u64 low;
+    unsigned long long low;
     char text[24], size[24];
 
     if (d->lhs == NULL) {
@@ -4760,9 +4794,9 @@ static int designate(struct sema *s, struct places *ps, struct node *d)
     low = top->index;
     if (!designated_index(s, top, d->rhs))
         return 0;
-    if (u64_cmp(top->index, low) < 0) {     /* neither is negative */
-        u64_format(low, 0, text);
-        u64_format(top->index, 0, size);
+    if (top->index < low) {     /* neither is negative */
+        format_value(low, 0, text);
+        format_value(top->index, 0, size);
         error_at(d->lhs->tok, "the designator range [%s ... %s] is empty", text, size);
     }
     return 1;
@@ -4822,7 +4856,7 @@ static struct type *fill_braced(struct sema *s, struct type *t, struct node *lis
 {
     struct places ps;
     struct node *item, *d, *value;
-    struct u64 count = u64_zero(), filled;
+    unsigned long long count = 0, filled;
     int ok = 1;
 
     list->etype = t;
@@ -4865,8 +4899,8 @@ static struct type *fill_braced(struct sema *s, struct type *t, struct node *lis
         if (ok && !fill_next(s, &ps, value, var))
             initializer_error(var, value->tok, "has more items than the object takes");
         /* the list's own element last filled: at the index, unless that has moved past it */
-        filled = ps.len > 1 ? u64_add(ps.list[0].index, u64_from(1)) : ps.list[0].index;
-        if (u64_cmp(filled, count) > 0)
+        filled = ps.len > 1 ? ps.list[0].index + 1 : ps.list[0].index;
+        if (filled > count)
             count = filled;
     }
     free(ps.list);
@@ -4986,7 +5020,7 @@ static struct type *statement_expression_type(struct sema *s, struct node *n)
 static int attribute_alignment(struct sema *s, const struct node *attrs, int last)
 {
     struct node *arg;
-    struct u64 v;
+    unsigned long long v;
     struct token t;
     enum constness c;
     int align = 0, n;
@@ -5009,11 +5043,11 @@ static int attribute_alignment(struct sema *s, const struct node *attrs, int las
                 align = -1;
                 continue;
             }
-            if (is_negative_value(s, v, converted(arg->etype)) || u64_is_zero(v) ||
-                !u64_is_zero(u64_and(v, u64_sub(v, u64_from(1)))) || u64_cmp(v, u64_from(1UL << 28)) > 0) {
+            if (is_negative_value(s, v, converted(arg->etype)) || v == 0 ||
+                (v & (v - 1)) != 0 || v > 1UL << 28) {
                 error_at(arg->tok, "the alignment of 'aligned' must be a power of 2, at most 2^28");
             }
-            n = (int)(v.part[0] | v.part[1] << 16);     /* no more than 2^28 */
+            n = (int)v;     /* no more than 2^28 */
         }
         if (last || n > align)
             align = n;
@@ -5225,11 +5259,11 @@ static void link_gotos(struct sema *s)
 }
 
 /* Compare a and b, two values of the integer type t: below 0 if a < b, 0 if equal, above 0 if a > b. */
-static int order_values(const struct sema *s, struct u64 a, struct u64 b, const struct type *t)
+static int order_values(const struct sema *s, unsigned long long a, unsigned long long b, const struct type *t)
 {
     if (is_negative_value(s, a, t) != is_negative_value(s, b, t))
         return is_negative_value(s, a, t) ? -1 : 1;
-    return u64_cmp(a, b);   /* the same sign, so in two's complement as unsigned */
+    return (a > b) - (a < b);   /* the same sign, so in two's complement as unsigned */
 }
 
 /*
@@ -5244,7 +5278,7 @@ static int order_values(const struct sema *s, struct u64 a, struct u64 b, const 
 static void check_case(struct sema *s, const struct node *n)
 {
     const struct node *range = n->lhs->kind == NODE_RANGE ? n->lhs : NULL;
-    struct u64 v, high;
+    unsigned long long v, high;
     enum constness c, c_high;
     size_t i;
     char text[22], text_high[22];
@@ -5263,10 +5297,10 @@ static void check_case(struct sema *s, const struct node *n)
         if (order_values(s, v, s->cases[i].high, s->switch_type) > 0 ||
             order_values(s, s->cases[i].value, high, s->switch_type) > 0)
             continue;
-        u64_format(v, is_signed_type(s, s->switch_type), text);
+        format_value(v, is_signed_type(s, s->switch_type), text);
         if (range == NULL)
             error_at(n->tok, "case value %s is already used on line %d", text, s->cases[i].label->tok.line);
-        u64_format(high, is_signed_type(s, s->switch_type), text_high);
+        format_value(high, is_signed_type(s, s->switch_type), text_high);
         error_at(n->tok, "case range %s ... %s overlaps the case on line %d", text, text_high,
             s->cases[i].label->tok.line);
     }

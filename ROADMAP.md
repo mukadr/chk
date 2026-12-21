@@ -1085,10 +1085,10 @@ target as an option instead of taking the machine it runs on.
 - **A test can give options,** in a comment like `expect:`: `/* options: --target=i386-linux */`.
   The same file can then be tested for each target.
 - **The arithmetic is done in 64 bits on any machine.** A target's widest integer, `long long`,
-  has 64 bits, and C89 promises no type that wide: `unsigned long` may have 32. chk's constants
-  are held in a type of its own, `struct u64` (`u64.c`), wrapped to the target's width of the type:
-  four 16-bit parts, not two 32-bit halves, so that a product of two parts fits the 32 bits C89
-  promises.
+  has 64 bits. chk's constants are held in an `unsigned long long`, which C99 promises has at
+  least that many, wrapped to the target's width of the type. Until step 298, while chk was
+  written in C89, which promises no type that wide, they were a type of chk's own, `struct u64`,
+  of four 16-bit parts.
   `#if` keeps its `long`, until a step needs more.
 
 What the target changes in the checks, each in the step that needs it:
@@ -1375,7 +1375,7 @@ constant only right under a cast to an integer type, `(int) 3.5`. An operand tha
 evaluated must still be built of constants, but its value doesn't count, and it may hold a comma
 (C99 6.6p3): `0 && 1 / 0` is a constant, 0, but `1 || x` is none.
 
-**Values.** A value is the 64-bit helper of 161b, `struct u64`, with the arithmetic it lacks today:
+**Values.** A value is held in 64 bits, as in 161b, with the arithmetic it lacks today:
 add, subtract, multiply, divide, the remainder, the shifts, the bitwise operators, comparison
 signed and unsigned, and cutting to n bits with the sign extended. Each node is evaluated in its
 own type, which the type steps gave it, so the conversions come out as C has them, with the
@@ -1416,7 +1416,7 @@ other way to show: `enumerator B = 1`.
 - **172g:** `?:` gets its type, pointers included.
 
 Not here: an object's initializer that must be constant, an address constant, which belongs to the
-initializers; and `#if`, which computes in `long` in `pp.c` and may move to `struct u64` later.
+initializers; and `#if`, which computes in `long` in `pp.c` and may move to 64 bits later.
 
 ### Assignment conversion design
 
@@ -1721,7 +1721,7 @@ can't take a bit-field, nor a `register` variable or a member of one, `&rs.m`; a
 through a pointer, even a `register` one, is in another object. What `=`, `++` and `--` store
 into (171c) must be a modifiable lvalue: not an array, not of incomplete type, not const, and not a
 struct or union with a const member at any depth, held in a member or an array element but not
-pointed to. Constant expressions (172a) are evaluated where a constant is needed, in `struct u64`,
+pointed to. Constant expressions (172a) are evaluated where a constant is needed, in 64 bits,
 each node in its own type with the target's sizes; an operand that is not evaluated, the right one
 of `0 && x`, must still be built of constants but may divide by zero. A case value must be one, and
 two in one switch can't have the same value once converted to the controlling expression's

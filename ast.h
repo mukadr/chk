@@ -3,7 +3,6 @@
 
 #include "scanner.h"
 #include "type.h"
-#include "u64.h"
 
 /*
  * The syntax tree. One generic node struct serves every kind; a field is
@@ -215,7 +214,7 @@ struct node {
                            knows its value; 0 if it can't yet, or the size is no constant */
     int enum_integer;   /* enum, the node of its tag: its integer type, a type_kind, once its body is
                            checked; until then 0, TY_VOID, which is taken as unsigned int */
-    struct u64 value;   /* enumerator: its value, of its type; array size, bit-field width: its value;
+    unsigned long long value;   /* enumerator: its value, of its type; array size, bit-field width: its value;
                            tag of a struct or union: its size, in bytes; field: its offset in its
                            struct or union, in bits; if value_known */
     int static_storage; /* var: 1 once the semantic phase has seen that it lives as long as the program,
@@ -251,5 +250,6 @@ struct node *new_node(enum node_kind kind);
 struct node *new_leaf(enum node_kind kind, struct token tok);
 struct node *new_op(enum node_kind kind, struct token op, struct node *lhs, struct node *rhs);
 void dump_ast(const struct node *n);
+void format_value(unsigned long long v, int is_signed, char *buf);
 
 #endif

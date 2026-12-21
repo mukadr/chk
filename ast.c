@@ -34,6 +34,19 @@ struct node *new_op(enum node_kind kind, struct token op, struct node *lhs, stru
     return n;
 }
 
+/*
+ * v in decimal, into buf, which holds 22 characters: a minus sign and 20
+ * digits, and the '\0'. A signed v with its top bit set is negative: a value
+ * is kept in 64 bits, of which a signed one is the two's complement.
+ */
+void format_value(unsigned long long v, int is_signed, char *buf)
+{
+    if (is_signed && v >> 63 != 0)
+        sprintf(buf, "-%llu", -v);
+    else
+        sprintf(buf, "%llu", v);
+}
+
 static const char *node_name(enum node_kind kind)
 {
     switch (kind) {
@@ -620,7 +633,7 @@ static void dump_node(const struct node *n, int depth)
         printf(")");
     }
     if (n->kind == NODE_ENUMERATOR && n->value_known) {     /* an int, or in GNU C of its type */
-        u64_format(n->value, n->type == NULL || n->type->kind == TY_INT || n->type->kind == TY_LONG ||
+        format_value(n->value, n->type == NULL || n->type->kind == TY_INT || n->type->kind == TY_LONG ||
             n->type->kind == TY_LLONG, value);
         printf(" = %s", value);
     }
