@@ -968,6 +968,7 @@ void next_token(struct scanner *s, struct token *t)
 {
     const char *end;
     char c;
+    unsigned hash = NAME_HASH_START;
 
     t->bol = s->at_start;
     t->space = 0;
@@ -1001,7 +1002,7 @@ void next_token(struct scanner *s, struct token *t)
     } else if (is_ident_start(c)) {
         while (is_ident_char(*s->cur)) {   /* again only after a splice */
             for (end = s->cur; is_ident_char(*end); end++)
-                ;
+                hash = NAME_HASH_STEP(hash, *end);
             advance_run(s, end);
         }
         t->kind = TOK_IDENT;     /* or a keyword: that needs the clean text, below */
@@ -1131,7 +1132,7 @@ void next_token(struct scanner *s, struct token *t)
     if (s->spliced)
         clean_text(t);
     if (t->kind == TOK_IDENT) {
-        t->name = name_number(t->start, t->len);
+        t->name = hashed_name_number(t->start, t->len, hash);
         t->kind = keyword_or_ident(t->start, t->len);
     }
 }

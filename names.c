@@ -63,11 +63,18 @@ static void grow_table(void)
 /* The number of the name text: a new one if it has not been read before. The hash is FNV-1a. */
 int name_number(const char *text, int len)
 {
-    unsigned hash = 2166136261U;
+    unsigned hash = NAME_HASH_START;
     int i;
 
     for (i = 0; i < len; i++)
-        hash = (hash ^ (unsigned char)text[i]) * 16777619U;
+        hash = NAME_HASH_STEP(hash, text[i]);
+    return hashed_name_number(text, len, hash);
+}
+
+int hashed_name_number(const char *text, int len, unsigned hash)
+{
+    int i;
+
     if (nnames == nslots / 2)
         grow_table();
     i = find_slot(text, len, hash);
