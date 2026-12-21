@@ -581,6 +581,8 @@ its own headers can be checked without running `cpp` first.
   `names.c`, and the token carries its number, in what was padding. The macros are an array that
   the number indexes, so finding one hashes and compares no text, however often a token is read
   again from an expansion.
+- **Symbols are found by number too** (step 313): each name has its own list of the parser's
+  symbols, and the semantic phase's table of names with linkage is an array as well.
 - **Expansions are freed once read** (step 304). A macro's expansion is a list of tokens of its
   own, freed when the last of them has been read, as are a call's arguments once the expansion
   is made: whatever reads them takes copies. Before this, the median kernel file's peak memory was

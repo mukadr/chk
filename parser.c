@@ -7,6 +7,7 @@
 #include "ast.h"
 #include "builtins.h"
 #include "chk.h"
+#include "names.h"
 #include "pp.h"
 #include "parser.h"
 #include "target.h"
@@ -23,16 +24,14 @@
  * and a typedef name T apart. Tags have the same scopes as the other names,
  * so they are kept here with them. See ROADMAP.md, "Tag design".
  *
- * Every identifier the parser reads is looked up, and the system headers
- * declare thousands of names, so the symbols are spread over SYMBOL_BUCKETS
- * lists by a hash of the name. Each symbol is also in one list of them all,
- * newest first, which keeps the order they were declared in: a scope ends by
- * taking the newest ones off again, back to where the scope began. A bucket
- * has its newest symbol first too, so a lookup finds the innermost
- * declaration of a name, and a symbol being taken off is always the first of
- * its bucket.
+ * Every identifier the parser reads is looked up, so each name has a list of
+ * its own symbols, found by the name's number: see names.c. Each symbol is
+ * also in one list of them all, newest first, which keeps the order they were
+ * declared in: a scope ends by taking the newest ones off again, back to where
+ * the scope began. A name's list has its newest symbol first too, so a lookup
+ * finds the innermost declaration of a name, and a symbol being taken off is
+ * always the first of its list.
  */
-#define SYMBOL_BUCKETS 4096     /* a power of two, so a hash picks one with a mask */
 
 struct symbol {
     struct token name;
@@ -42,7 +41,7 @@ struct symbol {
     struct node *decl;      /* the node that declared it, or NULL for a built-in typedef name */
     int depth;              /* the depth of its scope: see struct parser */
     struct symbol *next;    /* the symbol declared before it */
-    struct symbol *shadowed;    /* the next symbol in the same bucket, older */
+    struct symbol *shadowed;    /* the next symbol of the same name, older */
 };
 
 struct parser {
@@ -53,7 +52,8 @@ struct parser {
     int has_ahead;
     struct symbol *symbols;     /* every symbol in scope, newest first */
     int depth;                  /* the scopes open around the current token: 0 at file scope */
-    struct symbol *buckets[SYMBOL_BUCKETS];     /* the same symbols, by the hash of their names */
+    struct symbol **named;      /* the same symbols, in a list for each name, by the name's number */
+    int nnamed;                 /* the numbers named has room for */
     struct node *leading_attrs; /* GNU C: attributes that started a block item, for the declaration
                                    they turned out to start: see parse_block_item */
 };
@@ -156,19 +156,15 @@ static void expect(struct parser *p, enum token_kind kind)
         expected(p, token_name(kind));
 }
 
-/* The list of symbols that a symbol named t belongs in. */
-static struct symbol **symbol_bucket(struct parser *p, struct token t)
-{
-    return &p->buckets[token_hash(t) & (SYMBOL_BUCKETS - 1)];
-}
-
 /* The innermost declaration of the name t in scope, as a tag or not, or NULL if there is none. */
 static struct symbol *lookup_in(struct parser *p, struct token t, int is_tag)
 {
     struct symbol *sym;
 
-    for (sym = *symbol_bucket(p, t); sym != NULL; sym = sym->shadowed) {
-        if (sym->is_tag == is_tag && sym->name.len == t.len && memcmp(sym->name.start, t.start, t.len) == 0)
+    if (t.name >= p->nnamed)
+        return NULL;
+    for (sym = p->named[t.name]; sym != NULL; sym = sym->shadowed) {
+        if (sym->is_tag == is_tag)
             return sym;
     }
     return NULL;
@@ -183,12 +179,18 @@ static struct symbol *lookup(struct parser *p, struct token t)
 /* Put sym in scope, as the newest symbol, at the current depth. */
 static void push_symbol(struct parser *p, struct symbol *sym)
 {
-    struct symbol **bucket;
+    int i, room;
 
+    if (sym->name.name >= p->nnamed) {
+        room = 2 * sym->name.name + 1;
+        p->named = grow(p->named, room * sizeof(*p->named));
+        for (i = p->nnamed; i < room; i++)
+            p->named[i] = NULL;
+        p->nnamed = room;
+    }
     sym->depth = p->depth;
-    bucket = symbol_bucket(p, sym->name);
-    sym->shadowed = *bucket;
-    *bucket = sym;
+    sym->shadowed = p->named[sym->name.name];
+    p->named[sym->name.name] = sym;
     sym->next = p->symbols;
     p->symbols = sym;
 }
@@ -274,7 +276,7 @@ static void end_scope(struct parser *p, struct symbol *outer)
 
     while (p->symbols != outer) {
         sym = p->symbols;
-        *symbol_bucket(p, sym->name) = sym->shadowed;
+        p->named[sym->name.name] = sym->shadowed;
         p->symbols = sym->next;
     }
     p->depth--;
@@ -295,6 +297,7 @@ static struct token builtin_name(const char *start)
     name.kind = TOK_IDENT;
     name.start = start;
     name.len = (int)strlen(start);
+    name.name = name_number(name.start, name.len);
     name.file = "<built-in>";
     return name;
 }
@@ -3096,6 +3099,7 @@ static void declare_func_name_as(struct parser *p, const char *name)
     var->tok.kind = TOK_IDENT;
     var->tok.start = name;
     var->tok.len = (int)strlen(name);
+    var->tok.name = name_number(name, var->tok.len);
     var->storage = p->tok;
     var->storage.kind = TOK_STATIC;
     var->storage.start = "static";
@@ -3229,15 +3233,14 @@ static struct node *parse_translation_unit(struct parser *p)
 struct node *parse(const char *filename, const char *src, const struct options *options)
 {
     struct parser p;
-    int i;
 
     pp_init(&p.pp, filename, src, options);
     p.has_ahead = 0;
     p.symbols = NULL;
     p.depth = 0;
     p.leading_attrs = NULL;
-    for (i = 0; i < SYMBOL_BUCKETS; i++)
-        p.buckets[i] = NULL;
+    p.named = NULL;
+    p.nnamed = 0;
     predeclare(&p);
     advance(&p);
     return parse_translation_unit(&p);

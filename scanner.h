@@ -157,6 +157,5 @@ int skip_to_directive(struct scanner *s);
 enum token_kind number_kind(const struct token *t, int gnu);
 enum token_kind gnu_keyword(const struct token *t);
 const char *token_name(enum token_kind kind);
-unsigned long token_hash(struct token t);
 
 #endif

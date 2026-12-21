@@ -1172,23 +1172,6 @@ struct token next_header_name(struct scanner *s)
     return t;
 }
 
-/*
- * A hash of the text of t, for the tables that look names up, such as the
- * parser's symbols. It is FNV-1a, kept to 32 bits, so it is the same on any
- * machine.
- */
-unsigned long token_hash(struct token t)
-{
-    unsigned long h = 2166136261UL;
-    int i;
-
-    for (i = 0; i < t.len; i++) {
-        h ^= (unsigned char)t.start[i];
-        h = (h * 16777619UL) & 0xffffffffUL;
-    }
-    return h;
-}
-
 const char *token_name(enum token_kind kind)
 {
     switch (kind) {

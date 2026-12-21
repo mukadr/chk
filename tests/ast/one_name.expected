@@ -1,0 +1,60 @@
+unit
+  struct x
+    field int tag_outer
+  typedef struct x@2:8 x
+  var int same_lrbxw
+  var long same_vscra
+  func int f
+    param struct x@2:8 *p
+    block
+      var int before
+        arrow tag_outer -> field 2:16 : int
+          ident p -> param 7:10 : struct x@2:8 *
+      block
+        struct x
+          field long tag_inner
+        var struct x@11:16 x
+        expr
+          assign = : long
+            dot tag_inner -> field 11:25 : long
+              ident x -> var 11:38 : struct x@11:16
+            ident same_vscra -> var 5:6 : long
+        block
+          enum
+            enumerator x = 3
+              number 3 : int
+          var struct x@11:16 s
+          expr
+            assign = : long
+              dot tag_inner -> field 11:25 : long
+                ident s -> var 16:22 : struct x@11:16
+              binary + : int
+                ident x -> enumerator 15:20 : int
+                ident same_lrbxw -> var 4:5 : int
+        expr
+          assign = : long
+            dot tag_inner -> field 11:25 : long
+              ident x -> var 11:38 : struct x@11:16
+            number 1 : int
+      block
+        var struct x@2:8 again
+        var struct x@2:8 *q
+          unary & : struct x@2:8 *
+            ident again -> var 23:11 : struct x@2:8
+        return
+          binary + : int
+            binary + : int
+              arrow tag_outer -> field 2:16 : int
+                ident q -> var 24:19 : struct x@2:8 *
+              ident before -> var 9:9 : int
+            index : const char
+              ident __func__ -> var 8:1 : const char [2]
+              number 0 : int
+  func void g
+    param void
+    block
+      var extern int linked
+  func void h
+    param void
+    block
+      var extern int linked

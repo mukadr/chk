@@ -23,13 +23,6 @@
  * declarations, which are initializers, enumerator values, bit-field widths
  * and the sizes of arrays in types.
  */
-#define LINKED_BUCKETS 1024     /* a power of two, so a hash picks one with a mask */
-
-/* A name with linkage, in the table of them all: see check_linked. */
-struct linked {
-    struct node *decl;      /* its first declaration with linkage in the file */
-    struct linked *next;    /* the next in the same bucket */
-};
 
 /*
  * What an inline definition of external linkage can't have (C99 6.7.4p3), in
@@ -79,7 +72,8 @@ struct sema {
     size_t ntentative;
     struct node **members;          /* the named members of the struct being checked: see check_members */
     size_t nmembers;
-    struct linked *linked[LINKED_BUCKETS];  /* the names with linkage so far, by the hash of the name */
+    struct node **linked;           /* the first declaration with linkage of each name so far, by the name's number */
+    int nlinked;                    /* the numbers linked has room for */
     struct inline_use *inline_uses; /* in the bodies of inline functions, to tell at the file's end */
     size_t ninline_uses;
 };
@@ -483,30 +477,30 @@ static int is_modifiable_object(const struct type *t)
  */
 static void check_linked(struct sema *s, struct node *n)
 {
-    struct linked **bucket;
-    struct linked *l;
     struct node *first;
+    int i, room;
 
-    bucket = &s->linked[token_hash(n->tok) & (LINKED_BUCKETS - 1)];
-    for (l = *bucket; l != NULL; l = l->next) {
-        first = l->decl;
-        if (first->tok.len != n->tok.len || memcmp(first->tok.start, n->tok.start, n->tok.len) != 0)
-            continue;
-        if (is_internal(n) != is_internal(first)) {
-            error_at(n->tok, "'%.*s' has %s linkage here, but %s linkage on line %d", n->tok.len, n->tok.start,
-                is_internal(n) ? "internal" : "external", is_internal(first) ? "internal" : "external",
-                first->tok.line);
-        }
-        if (!same_type(n, first)) {
-            error_at(n->tok, "'%.*s' is declared again with another type: the first is on line %d", n->tok.len,
-                n->tok.start, first->tok.line);
-        }
+    if (n->tok.name >= s->nlinked) {
+        room = 2 * n->tok.name + 1;
+        s->linked = grow(s->linked, room * sizeof(*s->linked));
+        for (i = s->nlinked; i < room; i++)
+            s->linked[i] = NULL;
+        s->nlinked = room;
+    }
+    first = s->linked[n->tok.name];
+    if (first == NULL) {
+        s->linked[n->tok.name] = n;
         return;
     }
-    l = alloc(sizeof(*l));
-    l->decl = n;
-    l->next = *bucket;
-    *bucket = l;
+    if (is_internal(n) != is_internal(first)) {
+        error_at(n->tok, "'%.*s' has %s linkage here, but %s linkage on line %d", n->tok.len, n->tok.start,
+            is_internal(n) ? "internal" : "external", is_internal(first) ? "internal" : "external",
+            first->tok.line);
+    }
+    if (!same_type(n, first)) {
+        error_at(n->tok, "'%.*s' is declared again with another type: the first is on line %d", n->tok.len,
+            n->tok.start, first->tok.line);
+    }
 }
 
 /*
