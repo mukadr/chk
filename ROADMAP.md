@@ -1527,6 +1527,45 @@ Steps:
 - **175e:** constant initializers for objects of static storage duration.
 - **175f:** variable length arrays, which take no initializer, and compound literals of one.
 
+### Layout design
+
+The last part of milestone 2: the size and alignment of every complete type, so `sizeof`,
+`_Alignof`, `__alignof__` and `offsetof` have values, as GCC gives them on each target: the
+System V ABIs of x86_64 and i386, and AAPCS64 for aarch64. With them, every `_Static_assert` and
+`BUILD_BUG_ON` of the kernel is checked, and a case value or an array size made of `sizeof` is
+compared, so a layout that is wrong shows as a kernel file rejected. Each step is checked
+against GCC on the three targets (`gcc`, `gcc -m32`, and an aarch64 GCC), with `_Static_assert`s
+in `ok` tests that GCC accepts too.
+
+- **Basic types** come from the target, as now: `{ size, align }`. `_Alignof` is the ABI's
+  alignment, which a member gets in a struct. GNU C's `__alignof__` is GCC's preferred one,
+  which differs on i386 alone: 8 for `long long`, `double` and `_Complex double`, though they
+  are 4-aligned in a struct. The target gives it as a third number, where it differs. A complex
+  type is twice its real type, aligned as it is; an array is its elements', as many times as
+  it has; an enum is its integer type's.
+- **Structs** lay out their members in order: each at the next multiple of its alignment, the
+  whole aligned as its most aligned member, and its size rounded up to that. A union's members
+  all start at 0, and its size is its biggest member's, rounded up. A flexible array member
+  adds no size but its alignment. In GNU C an empty struct, and a zero-length array, have size 0.
+  The layout is computed once per tag, when its body ends, and kept on its node: the size, the
+  alignment, and each member's offset, in bits for a bit-field.
+- **Bit-fields** go at the next free bit, unless that would cross a boundary of their type's
+  alignment, when they start at the next one; a zero-width one moves the next to such a
+  boundary. A named bit-field's type aligns the struct as a member of that type would; an
+  unnamed one's doesn't, on x86. aarch64's differences are checked against its GCC in that step.
+- **Attributes:** `packed` on a struct gives each member alignment 1, and bit-fields go at the
+  next bit with no boundary; on a member, that member alone. `aligned(n)` on a struct, a member
+  or a typedef raises the alignment to n, and `aligned` alone to the target's biggest, 16; on a
+  typedef it may lower it too, as GCC has it. An attribute after a struct's `}` is the type's,
+  as GCC has it, so the parser gives it to the tag's node, not to the declarators after it.
+- **`#pragma pack(n)`**, `pack(push, n)` and `pack(pop)`, which the kernel's ACPI and Hyper-V
+  headers use: a member's alignment is at most n. The preprocessor passes the pragma on as a
+  token the parser keeps for the structs defined after it.
+
+Steps, in order: attributes after a `}` (287); the alignments of basic types, arrays and enums,
+`_Alignof` and `__alignof__` given values (288); structs and unions with no bit-field (289);
+bit-fields (290); `packed` (291); `aligned` (292); `#pragma pack` (293).
+
 ### Semantic phase
 
 The steps, in order: the target; a pass over the tree in `sema.c`, after parsing, whose findings
