@@ -557,7 +557,7 @@ its own headers can be checked without running `cpp` first.
   string as well as a file.
 - **`#if` computes a value**, the first time chk evaluates anything: integer constant expressions
   on the tokens of the line, after `defined` and macro expansion, with any name left over as 0.
-  chk's own code is C89, so the arithmetic is in `long` and `unsigned long`.
+  It is in `long long` and `unsigned long long`, C99's `intmax_t` on every target (step 299).
 - **A stack of files.** `#include` saves the scanner and starts one on the new file; its end goes
   back. An if-section must end in the file it starts in. A `"file"` is looked for next to the
   including file, then in the `-I` directories; a `<file>` only in those. `#line` renames a file
