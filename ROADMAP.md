@@ -1562,7 +1562,13 @@ in `ok` tests that GCC accepts too.
   token the parser keeps for the structs defined after it.
 
 Done so far: attributes after a body's `}` are given to the tag's node (287), before any
-declarator that follows; those after a declarator stay the declarator's.
+declarator that follows; those after a declarator stay the declarator's. `_Alignof` and
+`__alignof__` have values (288) for basic types, pointers, arrays and enums, and `sizeof` for an
+enum, as its integer type; the target gives a preferred alignment where it differs, and a
+function's, which GCC's `__alignof__` gives as its code's: 4 on aarch64, 1 on x86. Of an
+expression, `__alignof__` is its type's preferred one, but a member's is the one it has in its
+struct. A `_Static_assert` whose value is not known yet still passes, so a test that a value is
+known needs one that fails.
 
 Steps, in order: attributes after a `}` (287); the alignments of basic types, arrays and enums,
 `_Alignof` and `__alignof__` given values (288); structs and unions with no bit-field (289);

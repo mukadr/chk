@@ -67,7 +67,8 @@ static const struct float_format ieee_quad = {
 /*
  * The targets chk knows, as GCC lays out their types. The fields are in the
  * order of struct target: short, int, long, long long, pointer, float, double,
- * long double and va_list, each as { size, alignment }, then whether char is
+ * long double and va_list, each as { size, alignment, preferred alignment }
+ * (see struct layout), and the alignment of a function; then whether char is
  * signed, size_t, ptrdiff_t and wchar_t, the floating formats of float, double
  * and long double, FLT_EVAL_METHOD, and whether the limits are written as
  * Clang writes them.
@@ -75,7 +76,8 @@ static const struct float_format ieee_quad = {
 static const struct target targets[] = {
     {
         "x86_64-linux",
-        { 2, 2 }, { 4, 4 }, { 8, 8 }, { 8, 8 }, { 8, 8 }, { 4, 4 }, { 8, 8 }, { 16, 16 }, { 24, 8 },
+        { 2, 2, 0 }, { 4, 4, 0 }, { 8, 8, 0 }, { 8, 8, 0 }, { 8, 8, 0 },
+        { 4, 4, 0 }, { 8, 8, 0 }, { 16, 16, 0 }, { 24, 8, 0 }, 1,
         1, TY_ULONG, TY_LONG, TY_INT,
         &ieee_single, &ieee_double, &x87_extended, 0, 0,
         x86_64_linux_macros
@@ -86,18 +88,20 @@ static const struct target targets[] = {
          * are Clang's, OpenBSD's compiler, limits included
          */
         "x86_64-openbsd",
-        { 2, 2 }, { 4, 4 }, { 8, 8 }, { 8, 8 }, { 8, 8 }, { 4, 4 }, { 8, 8 }, { 16, 16 }, { 24, 8 },
+        { 2, 2, 0 }, { 4, 4, 0 }, { 8, 8, 0 }, { 8, 8, 0 }, { 8, 8, 0 },
+        { 4, 4, 0 }, { 8, 8, 0 }, { 16, 16, 0 }, { 24, 8, 0 }, 1,
         1, TY_ULONG, TY_LONG, TY_INT,
         &ieee_single, &ieee_double, &x87_extended, 0, 1,
         x86_64_openbsd_macros
     },
     {
         /*
-         * long long and double are aligned to 4 in a struct, long double is 12 bytes, and the x87
-         * computes float and double as long double
+         * long long and double are aligned to 4 in a struct, though GCC prefers 8 for them, long
+         * double is 12 bytes, and the x87 computes float and double as long double
          */
         "i386-linux",
-        { 2, 2 }, { 4, 4 }, { 4, 4 }, { 8, 4 }, { 4, 4 }, { 4, 4 }, { 8, 4 }, { 12, 4 }, { 4, 4 },
+        { 2, 2, 0 }, { 4, 4, 0 }, { 4, 4, 0 }, { 8, 4, 8 }, { 4, 4, 0 },
+        { 4, 4, 0 }, { 8, 4, 8 }, { 12, 4, 0 }, { 4, 4, 0 }, 1,
         1, TY_UINT, TY_INT, TY_LONG,
         &ieee_single, &ieee_double, &x87_extended, 2, 0,
         i386_linux_macros
@@ -105,7 +109,8 @@ static const struct target targets[] = {
     {
         /* plain char is unsigned, and long double is IEEE's 128 bits, in software */
         "aarch64-linux",
-        { 2, 2 }, { 4, 4 }, { 8, 8 }, { 8, 8 }, { 8, 8 }, { 4, 4 }, { 8, 8 }, { 16, 16 }, { 32, 8 },
+        { 2, 2, 0 }, { 4, 4, 0 }, { 8, 8, 0 }, { 8, 8, 0 }, { 8, 8, 0 },
+        { 4, 4, 0 }, { 8, 8, 0 }, { 16, 16, 0 }, { 32, 8, 0 }, 4,
         0, TY_ULONG, TY_LONG, TY_UINT,
         &ieee_single, &ieee_double, &ieee_quad, 0, 0,
         aarch64_linux_macros
@@ -171,6 +176,64 @@ int basic_size(const struct target *target, enum type_kind kind)
         return target->pointers.size;
     default:
         return 0;   /* an array, a function or a tag: not basic */
+    }
+}
+
+/* The alignment l gives: its preferred one, if asked for and it has one. See struct layout. */
+static int align_of(const struct layout *l, int preferred)
+{
+    return preferred && l->prefer != 0 ? l->prefer : l->align;
+}
+
+/*
+ * The alignment in bytes of a basic type, or of a pointer, on the target, as
+ * basic_size takes kind: the one a struct's member gets, or with preferred,
+ * GCC's preferred one, which its __alignof__ gives. A complex type is aligned
+ * as its real type is.
+ */
+int basic_align(const struct target *target, enum type_kind kind, int preferred)
+{
+    switch (kind) {
+    case TY_BOOL:
+    case TY_CHAR:
+    case TY_SCHAR:
+    case TY_UCHAR:
+        return 1;
+    case TY_SHORT:
+    case TY_USHORT:
+        return align_of(&target->shorts, preferred);
+    case TY_INT:
+    case TY_UINT:
+        return align_of(&target->ints, preferred);
+    case TY_LONG:
+    case TY_ULONG:
+        return align_of(&target->longs, preferred);
+    case TY_LLONG:
+    case TY_ULLONG:
+        return align_of(&target->long_longs, preferred);
+    case TY_INT128:
+    case TY_UINT128:
+    case TY_FLOAT128:
+        return 16;
+    case TY_FLOAT:
+    case TY_FLOAT32:
+    case TY_CFLOAT:
+        return align_of(&target->floats, preferred);
+    case TY_DOUBLE:
+    case TY_FLOAT64:
+    case TY_FLOAT32X:
+    case TY_CDOUBLE:
+        return align_of(&target->doubles, preferred);
+    case TY_LDOUBLE:
+    case TY_FLOAT64X:
+    case TY_CLDOUBLE:
+        return align_of(&target->long_doubles, preferred);
+    case TY_VA_LIST:
+        return align_of(&target->va_lists, preferred);
+    case TY_PTR:
+        return align_of(&target->pointers, preferred);
+    default:
+        return 0;   /* void, an array, a function or a tag: not basic */
     }
 }
 

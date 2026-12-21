@@ -2042,12 +2042,18 @@ static int is_completed_array(const struct node *d)
     return 0;
 }
 
+/* Is the enum t complete, its integer type known: has the semantic phase seen its body? */
+static int is_known_enum(const struct type *t)
+{
+    return t->kind == TY_ENUM && t->decl != NULL && t->decl->enum_integer != TY_VOID;
+}
+
 /*
  * The size of the type t, in *size, if it needs no struct's layout: a basic
- * type's or a pointer's, which the target gives, or an array's of those, of
- * a constant size; in GNU C, void's or a function's, 1 (see has_gnu_size).
- * 0 if it isn't known yet: a struct, a union or an enum, whose integer type
- * this doesn't look up yet, or an array of variable length.
+ * type's or a pointer's, which the target gives, an enum's, its integer
+ * type's, or an array's of those, of a constant size; in GNU C, void's or a
+ * function's, 1 (see has_gnu_size). 0 if it isn't known yet: a struct, a
+ * union, an enum before its body, or an array of variable length.
  */
 static int known_size(const struct sema *s, const struct type *t, struct u64 *size)
 {
@@ -2060,14 +2066,61 @@ static int known_size(const struct sema *s, const struct type *t, struct u64 *si
         *size = u64_from(1);
         return 1;
     }
-    if ((t->kind > TY_VOID && t->kind < TY_PTR) || t->kind == TY_PTR) {
-        *size = u64_from((unsigned long)basic_size(s->target, t->kind));
+    if ((t->kind > TY_VOID && t->kind < TY_PTR) || t->kind == TY_PTR || is_known_enum(t)) {
+        *size = u64_from((unsigned long)basic_size(s->target, t->kind == TY_ENUM ? enum_integer(t) : t->kind));
         return 1;
     }
     if (t->kind != TY_ARRAY || t->size == NULL || !t->size->value_known || !known_size(s, t->base, &n))
         return 0;
     *size = u64_mul(t->size->value, n, &overflow);
     return !overflow;
+}
+
+/*
+ * The alignment of the type t, in *align, as known_size has its size: a
+ * basic type's or a pointer's, which the target gives, an enum's, its
+ * integer type's, or an array's, its elements', even of variable length; in
+ * GNU C, void's, 1, or a function's, which the target gives, its code's. With
+ * preferred, GCC's preferred one,
+ * which its __alignof__ gives, and which differs on i386 alone, else the one
+ * a member of a struct gets, which _Alignof gives (C11 6.5.3.4). 0 if it
+ * isn't known yet: a struct, a union, or an enum before its body.
+ */
+static int known_align(const struct sema *s, const struct type *t, int preferred, struct u64 *align)
+{
+    if (t == NULL)
+        return 0;
+    while (t->kind == TY_ARRAY)
+        t = t->base;
+    if (has_gnu_size(s, t)) {
+        *align = u64_from(t->kind == TY_FUNC ? (unsigned long)s->target->function_align : 1);
+        return 1;
+    }
+    if ((t->kind > TY_VOID && t->kind < TY_PTR) || t->kind == TY_PTR || is_known_enum(t)) {
+        *align = u64_from((unsigned long)basic_align(s->target, t->kind == TY_ENUM ? enum_integer(t) : t->kind,
+            preferred));
+        return 1;
+    }
+    return 0;
+}
+
+/*
+ * The value of _Alignof n, in *v, if it is known (see known_align). GNU C's
+ * spellings, __alignof__ and __alignof, give GCC's preferred alignment, and
+ * take an expression too: a member's alignment is the one it has in its
+ * struct, as GCC has it, so __alignof__ (s.d) is 4 on i386, where
+ * __alignof__ (double) is 8; any other expression's is its type's.
+ */
+static int alignof_value(const struct sema *s, const struct node *n, struct u64 *v)
+{
+    const struct node *operand = n->lhs;
+    int gnu = n->tok.start[1] == '_';       /* __alignof__, not _Alignof */
+
+    if (operand->kind == NODE_TYPE)
+        return known_align(s, operand->type, gnu, v);
+    if (operand->kind == NODE_DOT || operand->kind == NODE_ARROW)
+        return known_align(s, operand->etype, 0, v);
+    return known_align(s, operand->etype, 1, v);
 }
 
 /*
@@ -3307,6 +3360,8 @@ static enum constness evaluate(struct sema *s, const struct node *n, struct u64 
         if (n->tok.kind == TOK_SIZEOF && t != NULL && is_variably_modified(s, t))
             return NOT_CONSTANT;        /* the size of a variable length array is known only as it runs */
         if (n->tok.kind == TOK_SIZEOF && known_size(s, t, v))
+            return CONSTANT;
+        if (n->tok.kind == TOK_ALIGNOF && alignof_value(s, n, v))
             return CONSTANT;
         if (n->tok.kind == TOK_SIZEOF || n->tok.kind == TOK_ALIGNOF)
             return CONSTANT_LATER;      /* the sizes of structs, and alignments, wait for their layout */

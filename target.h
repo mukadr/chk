@@ -5,11 +5,14 @@
 
 /*
  * The size of a type in bytes, and its alignment: the alignment is the one a
- * member of a struct gets, so on i386 a double member is aligned to 4.
+ * member of a struct gets, so on i386 a double member is aligned to 4, which
+ * _Alignof gives. prefer is GCC's preferred alignment, which its __alignof__
+ * gives, where it differs, else 0: on i386, 8 for long long and double.
  */
 struct layout {
     int size;
     int align;
+    int prefer;
 };
 
 /*
@@ -48,6 +51,7 @@ struct target {
     struct layout doubles;
     struct layout long_doubles;
     struct layout va_lists;     /* __builtin_va_list */
+    int function_align;         /* GNU C's __alignof__ of a function type, which GCC gives as its code's */
     int char_signed;            /* 1 if plain char is signed */
     enum type_kind size_type;   /* the type of sizeof, size_t */
     enum type_kind ptrdiff_type;    /* the type of a pointer difference, ptrdiff_t */
@@ -64,5 +68,6 @@ const struct target *find_target(const char *name);
 const struct target *default_target(void);
 int has_int128(const struct target *target);
 int basic_size(const struct target *target, enum type_kind kind);
+int basic_align(const struct target *target, enum type_kind kind, int preferred);
 
 #endif
