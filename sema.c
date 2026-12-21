@@ -2345,7 +2345,9 @@ static void check_modifiable(const struct sema *s, const struct node *n)
  * assignment, that of ++ and --, and that of &, which also takes a function
  * designator, a function's name or *fp, so &f is the function's address. An
  * lvalue stored into must be a modifiable one, and one & takes must have an
- * address. The error points at the operator.
+ * address. The error points at the operator. GNU C's & takes the name of an
+ * object of type void too, as GCC has it, declared extern: the kernel's
+ * linker symbols, as extern const void __nosave_begin, are only addresses.
  */
 static void check_lvalue(const struct sema *s, const struct node *n)
 {
@@ -2364,6 +2366,10 @@ static void check_lvalue(const struct sema *s, const struct node *n)
         error_at(n->tok, "lvalue required as increment operand");
     if (n->tok.kind == TOK_DEC)
         error_at(n->tok, "lvalue required as decrement operand");
+    if (s->gnu && n->tok.kind == TOK_AMP && operand->kind == NODE_IDENT && operand->decl->kind == NODE_VAR) {
+        check_address(n);
+        return;
+    }
     if (operand->etype == NULL || operand->etype->kind != TY_FUNC)
         error_at(n->tok, "lvalue required as unary '&' operand");
 }

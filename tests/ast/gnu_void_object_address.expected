@@ -1,0 +1,19 @@
+unit
+  var extern const void __start_notes
+  var extern const void __stop_notes
+  var extern void plain
+  var const void *notes
+    unary & : const void *
+      ident __start_notes -> var 3:19 : const void
+  var void *where
+    unary & : void *
+      ident plain -> var 4:13 : void
+  func unsigned int size
+    param void
+    block
+      return
+        binary - : long
+          unary & : const void *
+            ident __stop_notes -> var 3:34 : const void
+          unary & : const void *
+            ident __start_notes -> var 3:19 : const void

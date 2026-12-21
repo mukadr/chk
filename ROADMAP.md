@@ -985,6 +985,9 @@ Steps, in order:
     `inline` asks for: its inline definition is an external one, free of 190a's rule, and an
     inline declaration needs no definition, 190b's; with `extern` too it is an inline definition
     alone, which 190a's rule holds, where GCC only warns.
+    `&` takes the name of an object of type void (279), such as the kernel's linker symbol
+    `extern const void __start_notes`. In C chk keeps C99's rule that no void expression is an
+    lvalue, though GCC takes `&` of a qualified void object even with `-pedantic-errors`.
 
 Each is several steps; the survey's first errors pick the order within them. Some steps fix what the
 survey shows chk did wrong all along: pp-numbers (202), which the scanner read as constants, so
