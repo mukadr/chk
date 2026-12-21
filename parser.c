@@ -66,17 +66,15 @@ static void error_at(struct parser *p, struct token t, const char *fmt, ...);
  * character that is no token of C, such as @. In GNU C, a name may be one of
  * GCC's other spellings of a keyword, such as __inline__.
  */
-static struct token next_from_pp(struct parser *p)
+static void next_from_pp(struct parser *p, struct token *t)
 {
-    struct token t = pp_next_token(&p->pp);
-
-    if (t.kind == TOK_PPNUMBER)
-        t.kind = number_kind(&t, p->pp.options->gnu);
-    if (t.kind == TOK_OTHER)
-        error_at(p, t, "unexpected character '%.*s'", t.len, t.start);
-    if (t.kind == TOK_IDENT && p->pp.options->gnu)
-        t.kind = gnu_keyword(&t);
-    return t;
+    pp_next_token(&p->pp, t);
+    if (t->kind == TOK_PPNUMBER)
+        t->kind = number_kind(t, p->pp.options->gnu);
+    if (t->kind == TOK_OTHER)
+        error_at(p, *t, "unexpected character '%.*s'", t->len, t->start);
+    if (t->kind == TOK_IDENT && p->pp.options->gnu)
+        t->kind = gnu_keyword(t);
 }
 
 static void advance(struct parser *p)
@@ -86,7 +84,7 @@ static void advance(struct parser *p)
         p->tok = p->ahead;
         p->has_ahead = 0;
     } else {
-        p->tok = next_from_pp(p);
+        next_from_pp(p, &p->tok);
     }
 }
 
@@ -98,7 +96,7 @@ static void advance(struct parser *p)
 static struct token peek(struct parser *p)
 {
     if (!p->has_ahead) {
-        p->ahead = next_from_pp(p);
+        next_from_pp(p, &p->ahead);
         p->has_ahead = 1;
     }
     return p->ahead;

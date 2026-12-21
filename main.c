@@ -23,7 +23,7 @@ static void print_tokens(const char *path, const char *src, const struct options
     int first = 1;
 
     pp_init(&pp, path, src, options);
-    for (t = pp_next_token(&pp); t.kind != TOK_EOF; t = pp_next_token(&pp)) {
+    for (pp_next_token(&pp, &t); t.kind != TOK_EOF; pp_next_token(&pp, &t)) {
         if (t.bol && !first)
             printf("\n");
         else if (t.space && !first)

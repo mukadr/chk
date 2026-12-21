@@ -2103,44 +2103,48 @@ static struct token end_of_argument(void)
  * for the parser to reject. At the end of an included file, reading goes on
  * in the file that included it.
  */
-static struct token unexpanded_token(struct pp *pp)
+static void unexpanded_token(struct pp *pp, struct token *t)
 {
-    struct token t;
     struct expansion *e;
 
     if (pp->has_peeked) {
         pp->has_peeked = 0;
-        return pp->peeked;
+        *t = pp->peeked;
+        return;
     }
     for (;;) {
         e = pp->expanding;
         if (e != NULL && e->pos == e->ntoks) {
-            if (e->macro == NULL)
-                return end_of_argument();
+            if (e->macro == NULL) {
+                *t = end_of_argument();
+                return;
+            }
             pp->expanding = e->next;
             free(e->toks);      /* its tokens have been handed on, as copies */
             free(e);
             continue;
         }
         if (e != NULL) {
-            if (e->toks != NULL)
-                return e->toks[e->pos++];
-            t = e->macro->body[e->pos];
-            t.file = e->name.file;
-            t.line = e->name.line;
-            t.col = e->name.col;
-            t.bol = e->pos == 0 && e->name.bol;
+            if (e->toks != NULL) {
+                *t = e->toks[e->pos++];
+                return;
+            }
+            *t = e->macro->body[e->pos];
+            t->file = e->name.file;
+            t->line = e->name.line;
+            t->col = e->name.col;
+            t->bol = e->pos == 0 && e->name.bol;
             if (e->pos == 0)
-                t.space = e->name.space;
+                t->space = e->name.space;
             e->pos++;
-            return t;
+            return;
         }
-        next_token(&pp->sc, &t);
-        if (t.kind == TOK_EOF && pp->nifs > outer_ifs(pp)) {
-            t = pp->ifs[pp->nifs - 1];
-            pp_error(pp, t, "'#%.*s' without '#endif'", t.len, t.start);
+        next_token(&pp->sc, t);
+        if (t->kind == TOK_EOF && pp->nifs > outer_ifs(pp)) {
+            *t = pp->ifs[pp->nifs - 1];
+            pp_error(pp, *t, "'#%.*s' without '#endif'", t->len, t->start);
         }
-        if (t.kind == TOK_EOF && pp->nincludes > 0) {
+        if (t->kind == TOK_EOF && pp->nincludes > 0) {
             if (pp->guard == GUARD_AFTER)
                 remember_guard(pp);
             pp->nincludes--;
@@ -2152,11 +2156,11 @@ static struct token unexpanded_token(struct pp *pp)
             pp->guard_ifs = pp->includes[pp->nincludes].guard_ifs;
             continue;
         }
-        if (t.kind != TOK_HASH || !t.bol) {
-            if (pp->guard != GUARD_INSIDE && t.kind != TOK_EOF)
+        if (t->kind != TOK_HASH || !t->bol) {
+            if (pp->guard != GUARD_INSIDE && t->kind != TOK_EOF)
                 pp->guard = GUARD_NONE;     /* a token outside the #ifndef that might guard the file */
-            reject_va_args(pp, t);
-            return t;
+            reject_va_args(pp, *t);
+            return;
         }
         directive(pp);
     }
@@ -2165,13 +2169,15 @@ static struct token unexpanded_token(struct pp *pp)
 /*
  * Is the next token a '('? The name of a function-like macro is a call only
  * if one follows, perhaps on a later line; otherwise the name is left alone.
- * The token is put back either way.
+ * Consume the '(' and put any other token back.
  */
-static int next_is_lparen(struct pp *pp)
+static int take_lparen(struct pp *pp)
 {
-    pp->peeked = unexpanded_token(pp);
+    unexpanded_token(pp, &pp->peeked);
+    if (pp->peeked.kind == TOK_LPAREN)
+        return 1;
     pp->has_peeked = 1;
-    return pp->peeked.kind == TOK_LPAREN;
+    return 0;
 }
 
 /* The arguments of a call: one list of tokens each. */
@@ -2217,7 +2223,7 @@ static void collect_args(struct pp *pp, struct macro *m, struct token name, stru
     a->n = 1;
     a->left_out = 0;
     for (;;) {
-        t = unexpanded_token(pp);
+        unexpanded_token(pp, &t);
         if (t.kind == TOK_EOF)
             pp_error(pp, name, "unterminated call to macro '%.*s'", name.len, name.start);
         if (t.kind == TOK_RPAREN && depth == 0)
@@ -2267,7 +2273,7 @@ static void expand_argument(struct pp *pp, struct token *toks, int n, struct tok
     *nout = 0;
     e = push_expansion(pp, NULL, toks, n);
     for (;;) {
-        t = pp_next_token(pp);
+        pp_next_token(pp, &t);
         if (t.kind == TOK_EOF && pp->expanding == e)
             break;
         append(out, nout, t);
@@ -2555,10 +2561,11 @@ static struct token has_operator(struct pp *pp, struct token name)
     long value;
     char *text;
 
-    if (unexpanded_token(pp).kind != TOK_LPAREN)
+    unexpanded_token(pp, &t);
+    if (t.kind != TOK_LPAREN)
         pp_error(pp, name, "expected '(' after '%.*s'", name.len, name.start);
     for (;;) {
-        t = unexpanded_token(pp);
+        unexpanded_token(pp, &t);
         if (t.kind == TOK_EOF)
             pp_error(pp, name, "unterminated '%.*s'", name.len, name.start);
         if (t.kind == TOK_RPAREN && depth == 0)
@@ -2614,13 +2621,19 @@ static void pragma_operator(struct pp *pp, struct token op)
 {
     struct token t;
 
-    t = unexpanded_token(pp);
+    unexpanded_token(pp, &t);
     if (t.kind != TOK_LPAREN)
         pragma_expected(pp, t, "'('");
-    t = pp->options->gnu ? pp_next_token(pp) : unexpanded_token(pp);
+    if (pp->options->gnu)
+        pp_next_token(pp, &t);
+    else
+        unexpanded_token(pp, &t);
     if (t.kind != TOK_STRING)
         pragma_expected(pp, t, "a string literal");
-    t = pp->options->gnu ? pp_next_token(pp) : unexpanded_token(pp);
+    if (pp->options->gnu)
+        pp_next_token(pp, &t);
+    else
+        unexpanded_token(pp, &t);
     if (t.kind != TOK_RPAREN)
         pragma_expected(pp, t, "')'");
     pp->pending_bol |= op.bol;
@@ -2638,42 +2651,43 @@ static void pragma_operator(struct pp *pp, struct token op)
  * their values, unless they are the names of macros in pp->macros, and a use
  * of _Pragma is carried out.
  */
-struct token pp_next_token(struct pp *pp)
+void pp_next_token(struct pp *pp, struct token *t)
 {
-    struct token t;
     struct macro *m;
     struct args a;
 
     for (;;) {
-        t = unexpanded_token(pp);
-        t.bol |= pp->pending_bol;
-        t.space |= pp->pending_space;
+        unexpanded_token(pp, t);
+        t->bol |= pp->pending_bol;
+        t->space |= pp->pending_space;
         pp->pending_bol = 0;
         pp->pending_space = 0;
-        if (t.kind == TOK_EOF || t.noexpand || !is_identifier(t))
-            return t;
-        if (is_word(t, "_Pragma")) {
-            pragma_operator(pp, t);
+        if (t->kind == TOK_EOF || t->noexpand || !is_identifier(*t))
+            return;
+        if (is_word(*t, "_Pragma")) {
+            pragma_operator(pp, *t);
             continue;
         }
-        m = find_macro(pp, t);
-        if (m == NULL && is_has_operator(pp, t))
-            return has_operator(pp, t);
-        if (m == NULL)
-            return is_builtin(pp, t) ? builtin_value(pp, t) : t;
+        m = find_macro(pp, *t);
+        if (m == NULL) {
+            if (is_has_operator(pp, *t))
+                *t = has_operator(pp, *t);
+            else if (is_builtin(pp, *t))
+                *t = builtin_value(pp, *t);
+            return;
+        }
         if (is_expanding(pp, m)) {
-            t.noexpand = 1;
-            return t;
+            t->noexpand = 1;
+            return;
         }
         if (!m->is_function) {
-            expand(pp, m, t, NULL);
+            expand(pp, m, *t, NULL);
             continue;
         }
-        if (!next_is_lparen(pp))
-            return t;
-        unexpanded_token(pp);   /* the '(' */
-        collect_args(pp, m, t, &a);
-        expand(pp, m, t, &a);
+        if (!take_lparen(pp))
+            return;
+        collect_args(pp, m, *t, &a);
+        expand(pp, m, *t, &a);
         free_args(&a);
     }
 }

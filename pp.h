@@ -99,6 +99,6 @@ struct pp {
 
 char *read_file(const char *path);
 void pp_init(struct pp *pp, const char *filename, const char *src, const struct options *options);
-struct token pp_next_token(struct pp *pp);
+void pp_next_token(struct pp *pp, struct token *t);
 
 #endif
