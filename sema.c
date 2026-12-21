@@ -3422,6 +3422,11 @@ static void check_expression(struct sema *s, struct node *n)
         /* C99 6.5.1: a name is an expression only if it is declared; C89 took an undeclared f() as a function */
         if (n->decl == NULL)
             error_at(n->tok, "'%.*s' undeclared", n->tok.len, n->tok.start);
+        if (n->decl->is_func_name && n->decl->type->size == NULL && s->function != NULL) {
+            /* C99 6.4.2.2: static const char __func__[] = "name"; its size is the name's, with its '\0' */
+            n->decl->type = sized_array(n->decl->type->base, u64_from((unsigned long)s->function->tok.len + 1),
+                n->decl->tok);
+        }
         n->etype = name_type(n->decl);
         /* a name of internal linkage: declared at file scope or extern, not a block's static object */
         if ((n->decl->kind == NODE_FUNC || (n->decl->kind == NODE_VAR &&

@@ -221,6 +221,8 @@ struct node {
                            declared at file scope, static or extern (C99 6.2.4); __func__'s from the
                            parser */
     int file_scope;     /* var, func: 1 once the semantic phase has seen it declared at file scope */
+    int is_func_name;   /* var: 1 for __func__, and GNU C's __FUNCTION__ and __PRETTY_FUNCTION__, which
+                           the parser declares for a function's body (C99 6.4.2.2) */
     struct node *attrs; /* var, func, param, typedef, field, type: the attribute nodes written for it
                            (GNU C), in source order, or NULL */
     int has_body;       /* struct, union, enum: 1 if it has a body, even one with no members (GNU C) */

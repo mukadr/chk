@@ -3,14 +3,14 @@ unit
     param void
     block
       return
-        ident __func__ -> var 3:1 : const char []
+        ident __func__ -> var 3:1 : const char [5]
   func int same
     param const char *s
     block
       var const char *start
-        ident __func__ -> var 8:1 : const char []
+        ident __func__ -> var 8:1 : const char [5]
       block
         return
           binary == : int
             ident s -> param 7:22 : const char *
-            ident __func__ -> var 8:1 : const char []
+            ident __func__ -> var 8:1 : const char [5]
