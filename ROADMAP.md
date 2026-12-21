@@ -605,6 +605,10 @@ its own headers can be checked without running `cpp` first.
   are now 112 and 240 bytes.
 - **The build uses `-O3`** (step 323). With GCC 16 on x86-64, chk used about 5% less user CPU
   time checking the kernel than with `-O2`. The executable gained about 35 KiB of code.
+- **Names are hashed as they are scanned** (step 324), carrying the hash across line splices.
+  **The keyword checks are saved by name number** (step 325), including the answer that a name
+  is an ordinary identifier. The scanner keeps C's answer separate from the extra GNU keywords
+  that the parser recognizes after macro expansion.
 - **Predefined macros:** the fixed ones are ordinary table entries, defined by `predefine` as if
   by `#define`; `__LINE__` and `__FILE__` are worked out where they are used. None of them may be
   defined or undefined. `SOURCE_DATE_EPOCH` fixes `__DATE__` and `__TIME__` for the tests.

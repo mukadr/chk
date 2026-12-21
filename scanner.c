@@ -793,7 +793,7 @@ static enum token_kind ends_maybe_underscores(const char *start, size_t len, siz
  * letters are read in turn, as keyword_or_ident() reads them. Its text stays
  * as written, so an error shows it that way.
  */
-enum token_kind gnu_keyword(const struct token *t)
+static enum token_kind gnu_keyword_or_ident(const struct token *t)
 {
     const char *s = t->start;
     size_t len = t->len;
@@ -866,6 +866,43 @@ enum token_kind gnu_keyword(const struct token *t)
         return ends(s, len, 1, "ypeof", TOK_TYPEOF);
     }
     return TOK_IDENT;
+}
+
+/*
+ * A name always spells the same keyword, if any. Keep the two answers apart:
+ * the scanner needs C's even in GNU C, where the parser recognizes extra
+ * keywords only after preprocessing. TOK_IDENT and the keyword kinds fit in
+ * a byte. Zero (TOK_EOF) means not looked up yet.
+ */
+struct keyword {
+    unsigned char c;
+    unsigned char gnu;
+};
+
+static struct keyword *keywords;
+static int nkeywords;
+
+static enum token_kind c_keyword(const struct token *t)
+{
+    int old;
+
+    if (t->name >= nkeywords) {
+        old = nkeywords;
+        nkeywords = 2 * t->name;
+        keywords = grow(keywords, nkeywords * sizeof(*keywords));
+        memset(keywords + old, 0, (nkeywords - old) * sizeof(*keywords));
+    }
+    if (keywords[t->name].c == TOK_EOF)
+        keywords[t->name].c = keyword_or_ident(t->start, t->len);
+    return keywords[t->name].c;
+}
+
+/* The scanner has already made room for this name in c_keyword. */
+enum token_kind gnu_keyword(const struct token *t)
+{
+    if (keywords[t->name].gnu == TOK_EOF)
+        keywords[t->name].gnu = gnu_keyword_or_ident(t);
+    return keywords[t->name].gnu;
 }
 
 /*
@@ -1133,7 +1170,7 @@ void next_token(struct scanner *s, struct token *t)
         clean_text(t);
     if (t->kind == TOK_IDENT) {
         t->name = hashed_name_number(t->start, t->len, hash);
-        t->kind = keyword_or_ident(t->start, t->len);
+        t->kind = c_keyword(t);
     }
 }
 
