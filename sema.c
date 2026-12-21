@@ -1313,7 +1313,9 @@ static const struct node *middle(const struct node *n)
  * a null pointer constant have the pointer's type; two pointers to compatible
  * types a pointer to their composite, and a pointer to an object and a void *
  * a void *, each with what the two point to qualified by both qualifiers.
- * GNU C's c ?: b takes c for a, as its value is c's.
+ * GNU C's c ?: b takes c for a, as its value is c's. GNU C lets one void go
+ * with anything, as GCC has it, and the whole is void: the kernel's
+ * nfs_errorf has a void call in one arm and an int in the other.
  */
 static struct type *conditional_type(struct sema *s, struct node *n)
 {
@@ -1333,6 +1335,8 @@ static struct type *conditional_type(struct sema *s, struct node *n)
         return a;
     if (a->kind == TY_VOID && b->kind == TY_VOID)
         return a;
+    if (s->gnu && (a->kind == TY_VOID || b->kind == TY_VOID))
+        return type_basic(TY_VOID);
     if (a->kind == TY_PTR && is_null_pointer_constant(s, n->els))
         return a;
     if (b->kind == TY_PTR && is_null_pointer_constant(s, then))

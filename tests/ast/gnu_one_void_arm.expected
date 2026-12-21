@@ -1,0 +1,34 @@
+unit
+  func void logfc
+    param const char *fmt
+  struct S
+    field int a
+  var struct S@4:8 s
+  var int c
+  func void f
+    param void
+    block
+      expr
+        cond : void
+          ident c -> var 5:5 : int
+          call : void
+            ident logfc -> func 3:6 : void (const char *fmt)
+            string "e" : char [2]
+          stmt_expr : int
+            block
+              expr
+                number 0 : int
+      expr
+        cond : void
+          ident c -> var 5:5 : int
+          ident s -> var 4:21 : struct S@4:8
+          cast void : void
+            number 0 : int
+      expr
+        cond : void
+          ident c -> var 5:5 : int
+          cast int * : int *
+            number 0 : int
+          call : void
+            ident logfc -> func 3:6 : void (const char *fmt)
+            string "p" : char [2]

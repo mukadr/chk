@@ -973,6 +973,8 @@ Steps, in order:
     (275), as an unsigned comparison of the addresses, which the kernel's `is_signed_type` of a
     pointer type needs in its trace events. Comparing the addresses of objects, `&a[1] > &a[0]`,
     and a difference of pointers, which GCC folds too, even in C, are not there yet.
+    One operand of `?:` may be void and the other anything (276), and the whole is void: the
+    kernel's `nfs_errorf` has a void call in one arm and an `int` in the other.
 
 Each is several steps; the survey's first errors pick the order within them. Some steps fix what the
 survey shows chk did wrong all along: pp-numbers (202), which the scanner read as constants, so
