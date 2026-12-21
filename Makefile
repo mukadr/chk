@@ -1,8 +1,8 @@
 CC = cc
 CFLAGS = -std=c11 -Wall -Wextra -pedantic -g -O2
 
-OBJS = main.o alloc.o builtins.o scanner.o pp.o parser.o ast.o type.o target.o sema.o
-HDRS = alloc.h ast.h builtins.h chk.h options.h parser.h pp.h scanner.h sema.h target.h type.h
+OBJS = main.o alloc.o builtins.o names.o scanner.o pp.o parser.o ast.o type.o target.o sema.o
+HDRS = alloc.h ast.h builtins.h chk.h names.h options.h parser.h pp.h scanner.h sema.h target.h type.h
 
 # Clang, for make msan: MemorySanitizer is Clang's.
 MSAN_CC = clang
@@ -13,7 +13,8 @@ chk: $(OBJS)
 main.o: alloc.h ast.h chk.h options.h parser.h pp.h scanner.h sema.h target.h type.h
 alloc.o: alloc.h
 builtins.o: builtins.h chk.h
-scanner.o: alloc.h chk.h scanner.h
+names.o: alloc.h names.h
+scanner.o: alloc.h chk.h names.h scanner.h
 pp.o: alloc.h builtins.h chk.h options.h pp.h scanner.h target.h type.h
 parser.o: alloc.h ast.h builtins.h chk.h options.h parser.h pp.h scanner.h target.h type.h
 ast.o: alloc.h ast.h scanner.h type.h

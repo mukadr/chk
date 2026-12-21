@@ -54,8 +54,8 @@ void pp_init(struct pp *pp, const char *filename, const char *src, const struct 
     pp->options = options;
     pp->includes = NULL;
     pp->nincludes = 0;
-    for (i = 0; i < MACRO_BUCKETS; i++)
-        pp->macros[i] = NULL;
+    pp->macros = NULL;
+    pp->nmacros = 0;
     pp->ifs = NULL;
     pp->nifs = 0;
     pp->expanding = NULL;
@@ -178,26 +178,28 @@ static void reject_va_args(struct pp *pp, struct token t)
 }
 
 /*
- * The list of macros that a macro named t belongs in. Every identifier the
- * preprocessor reads is looked up, and the system headers define thousands of
- * macros, so they are spread over MACRO_BUCKETS lists by a hash of the name,
- * and a lookup only walks one short list.
+ * The macro named by t, a name the scanner read, or NULL. Every identifier the
+ * preprocessor reads is looked up, so this is an index into an array, with no
+ * text compared.
  */
-static struct macro **macro_bucket(struct pp *pp, struct token t)
-{
-    return &pp->macros[token_hash(t) & (MACRO_BUCKETS - 1)];
-}
-
-/* The macro named by t, or NULL. */
 static struct macro *find_macro(struct pp *pp, struct token t)
 {
-    struct macro *m;
+    return t.name < pp->nmacros ? pp->macros[t.name] : NULL;
+}
 
-    for (m = *macro_bucket(pp, t); m != NULL; m = m->next) {
-        if (same_text(m->name, t))
-            return m;
+/* Make m the macro of the name t, or, if m is NULL, t the name of no macro. */
+static void set_macro(struct pp *pp, struct token t, struct macro *m)
+{
+    int i, room;
+
+    if (t.name >= pp->nmacros) {
+        room = 2 * t.name + 1;
+        pp->macros = grow(pp->macros, room * sizeof(*pp->macros));
+        for (i = pp->nmacros; i < room; i++)
+            pp->macros[i] = NULL;
+        pp->nmacros = room;
     }
-    return NULL;
+    pp->macros[t.name] = m;
 }
 
 /* Is t one of GNU C's operators that test what GCC has, such as __has_attribute? */
@@ -467,7 +469,6 @@ static void check_redefinable(struct pp *pp, struct token directive, struct toke
 static struct macro *define(struct pp *pp, struct token directive)
 {
     struct macro *m, *old;
-    struct macro **bucket;
 
     m = grow(NULL, sizeof(*m));
     m->name = macro_name(pp, directive);
@@ -493,9 +494,7 @@ static struct macro *define(struct pp *pp, struct token directive)
             pp_error(pp, m->name, "macro '%.*s' redefined differently", m->name.len, m->name.start);
         return old;
     }
-    bucket = macro_bucket(pp, m->name);
-    m->next = *bucket;
-    *bucket = m;
+    set_macro(pp, m->name, m);
     return m;
 }
 
@@ -911,16 +910,10 @@ static struct token last_macro_name(struct pp *pp, struct token directive)
 static void undef(struct pp *pp, struct token directive)
 {
     struct token name;
-    struct macro **link;
 
     name = last_macro_name(pp, directive);
     check_redefinable(pp, directive, name);
-    for (link = macro_bucket(pp, name); *link != NULL; link = &(*link)->next) {
-        if (same_text((*link)->name, name)) {
-            *link = (*link)->next;
-            return;
-        }
-    }
+    set_macro(pp, name, NULL);
 }
 
 /*

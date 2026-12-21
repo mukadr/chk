@@ -6,7 +6,6 @@
 #include "target.h"
 
 /* How many lists the macros are spread over: a power of two, so a hash picks one with a mask. */
-#define MACRO_BUCKETS 4096
 
 /* How many lists the paths an #include has tried are spread over, as the macros are. */
 #define PATH_BUCKETS 4096
@@ -38,7 +37,6 @@ struct macro {
     int nparams;
     struct token *body;     /* the replacement list, as written */
     int nbody;
-    struct macro *next;     /* the next macro in the same bucket */
 };
 
 /*
@@ -77,7 +75,8 @@ struct pp {
     const struct options *options;  /* the command line's: its include_dirs are the -I directories */
     struct include *includes;       /* the files that led to it with #include, innermost last */
     int nincludes;
-    struct macro *macros[MACRO_BUCKETS];    /* the macros defined so far, by the hash of their names */
+    struct macro **macros;  /* the macros defined so far, by the numbers of their names; NULL for no macro */
+    int nmacros;            /* the numbers macros has room for */
     struct token *ifs;      /* the #if, #ifdef, #ifndef or #else of each open if-section, innermost last */
     int nifs;
     struct expansion *expanding;    /* the innermost expansion in progress, or NULL */

@@ -5,6 +5,7 @@
 #include <string.h>
 #include "alloc.h"
 #include "chk.h"
+#include "names.h"
 #include "scanner.h"
 
 
@@ -972,6 +973,7 @@ struct token next_token(struct scanner *s)
     t.bol = s->at_start;
     t.space = 0;
     t.noexpand = 0;
+    t.name = 0;
     s->at_start = 0;
     skip_whitespace(s, &t);
     s->spliced = 0;
@@ -1129,8 +1131,10 @@ struct token next_token(struct scanner *s)
     t.len = s->cur - t.start;
     if (s->spliced)
         clean_text(&t);
-    if (t.kind == TOK_IDENT)
+    if (t.kind == TOK_IDENT) {
+        t.name = name_number(t.start, t.len);
         t.kind = keyword_or_ident(t.start, t.len);
+    }
     return t;
 }
 
@@ -1169,8 +1173,8 @@ struct token next_header_name(struct scanner *s)
 }
 
 /*
- * A hash of the text of t, for the tables that look names up: the macros and
- * the parser's symbols. It is FNV-1a, kept to 32 bits, so it is the same on any
+ * A hash of the text of t, for the tables that look names up, such as the
+ * parser's symbols. It is FNV-1a, kept to 32 bits, so it is the same on any
  * machine.
  */
 unsigned long token_hash(struct token t)

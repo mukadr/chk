@@ -132,6 +132,7 @@ struct token {
     int len;
     int line;
     int col;
+    int name;               /* the number of an identifier's or a keyword's text: see names.c. Otherwise 0 */
     unsigned bol : 1;       /* 1 if the token is the first on its line, as a directive's '#' must be */
     unsigned space : 1;     /* 1 if whitespace, a newline or a comment comes before it */
     unsigned noexpand : 1;  /* 1 for a macro's name that must never be expanded: see pp.c */

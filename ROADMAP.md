@@ -577,6 +577,10 @@ its own headers can be checked without running `cpp` first.
   at a time through `next_char`; a newline or a backslash, which may start a splice, ends a run.
 - **A wide string is no name** (step 311). `L"x"` and `L'x'` are each one token that starts with a
   letter, so the preprocessor took them for identifiers, and accepted `#define L"x" 1`.
+- **Each name has a number** (step 312). The scanner looks a name up once, in the table of
+  `names.c`, and the token carries its number, in what was padding. The macros are an array that
+  the number indexes, so finding one hashes and compares no text, however often a token is read
+  again from an expansion.
 - **Expansions are freed once read** (step 304). A macro's expansion is a list of tokens of its
   own, freed when the last of them has been read, as are a call's arguments once the expansion
   is made: whatever reads them takes copies. Before this, the median kernel file's peak memory was
