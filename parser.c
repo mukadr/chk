@@ -1351,10 +1351,10 @@ static struct node *parse_enum_body(struct parser *p)
 
 /*
  * struct-specifier:
- *     ('struct' | 'union') attribute-specifier* identifier? '{' struct-declaration+ '}'
+ *     ('struct' | 'union') attribute-specifier* identifier? '{' struct-declaration+ '}' attribute-specifier*
  *     ('struct' | 'union') attribute-specifier* identifier
  * enum-specifier:
- *     'enum' attribute-specifier* identifier? '{' enumerator (',' enumerator)* ','? '}'
+ *     'enum' attribute-specifier* identifier? '{' enumerator (',' enumerator)* ','? '}' attribute-specifier*
  *     'enum' attribute-specifier* identifier
  *
  * The three are read alike: only the body and the kind of type and node
@@ -1371,15 +1371,17 @@ static struct node *parse_enum_body(struct parser *p)
  *   none, declares S in the current scope, with a node of its own in no list.
  * An untagged type is linked to its body. In GNU C, attributes may follow the
  * keyword, as in struct __attribute__((packed)) S { ... }: the type's, which
- * its node keeps in attrs. Where no node is made, a type only named, GCC
- * ignores them, and so does chk.
+ * its node keeps in attrs. So are those right after a body's '}', as GCC has
+ * it, as in the kernel's struct S { ... } __packed;, even where declarators
+ * follow them. Where no node is made, a type only named, GCC ignores them,
+ * and so does chk.
  */
 static struct type *parse_tag_specifier(struct parser *p, struct node **def)
 {
     enum type_kind kind;
     struct token tag;
     struct type *type;
-    struct node *n, *attrs = NULL;
+    struct node *n, *attrs = NULL, **tail;
     struct symbol *sym;
 
     if (p->tok.kind == TOK_ENUM)
@@ -1419,6 +1421,11 @@ static struct type *parse_tag_specifier(struct parser *p, struct node **def)
     n->has_body = 1;
     n->lhs = kind == TY_ENUM ? parse_enum_body(p) : parse_struct_body(p);
     expect(p, TOK_RBRACE);
+    if (p->tok.kind == TOK_ATTRIBUTE) {     /* a keyword in GNU C only */
+        for (tail = &n->attrs; *tail != NULL; tail = &(*tail)->next)
+            ;
+        *tail = parse_attributes(p);
+    }
     if (def != NULL)
         *def = n;
     return type;

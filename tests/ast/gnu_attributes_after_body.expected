@@ -1,0 +1,25 @@
+unit
+  struct A
+    attribute packed
+    field char c
+    field int i
+  struct D
+    attribute packed
+    field char c
+    field int i
+  var struct D@4:8 d
+  struct E
+    attribute aligned
+      number 8
+    field char c
+  var struct E@5:8 e
+  var struct E@5:8 f
+    attribute unused
+  struct
+    attribute packed
+    field char c
+    field int i
+  typedef struct (anonymous)@6:16 F
+  enum G
+    attribute packed
+    enumerator ONE = 0

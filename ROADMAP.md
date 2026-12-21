@@ -979,9 +979,8 @@ Steps, in order:
     A parameter of a `transparent_union` type takes what one of the union's members would (277),
     as the kernel's `release_pages` takes pages or folios: a member's type, or for a pointer
     member a null pointer constant, a `void *`, or a pointer with fewer qualifiers, but not one
-    whose type differs in signedness. The attribute is seen on a typedef, or after the keyword;
-    after the `}`, as in `union U { ... } __attribute__((transparent_union));`, the parser
-    doesn't give it to the union yet. GCC only warns where a qualifier would be dropped.
+    whose type differs in signedness. The attribute is seen on a typedef, after the keyword, or
+    after the `}` (287). GCC only warns where a qualifier would be dropped.
     A function with `gnu_inline` takes GNU C's older meaning of `inline` (278), which the kernel's
     `inline` asks for: its inline definition is an external one, free of 190a's rule, and an
     inline declaration needs no definition, 190b's; with `extern` too it is an inline definition
@@ -1561,6 +1560,9 @@ in `ok` tests that GCC accepts too.
 - **`#pragma pack(n)`**, `pack(push, n)` and `pack(pop)`, which the kernel's ACPI and Hyper-V
   headers use: a member's alignment is at most n. The preprocessor passes the pragma on as a
   token the parser keeps for the structs defined after it.
+
+Done so far: attributes after a body's `}` are given to the tag's node (287), before any
+declarator that follows; those after a declarator stay the declarator's.
 
 Steps, in order: attributes after a `}` (287); the alignments of basic types, arrays and enums,
 `_Alignof` and `__alignof__` given values (288); structs and unions with no bit-field (289);
