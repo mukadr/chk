@@ -1,0 +1,60 @@
+unit
+  struct fpu
+  struct trace_event_fields
+    field const char *name
+    field int is_signed
+  var static struct trace_event_fields@5:8 fields[1]
+    init : struct trace_event_fields@5:8 [1]
+      init : struct trace_event_fields@5:8
+        string "fpu" : char [4]
+        binary < : int
+          cast struct fpu@4:8 * : struct fpu@4:8 *
+            unary - : int
+              number 1 : int
+          cast struct fpu@4:8 * : struct fpu@4:8 *
+            number 1 : int
+  enum
+    enumerator SIGNED_POINTER = 0
+      binary < : int
+        cast int * : int *
+          unary - : int
+            number 1 : int
+        cast int * : int *
+          number 1 : int
+    enumerator SIGNED_INT = 1
+      binary < : int
+        cast int : int
+          unary - : int
+            number 1 : int
+        cast int : int
+          number 1 : int
+    enumerator EQUAL = 1
+      binary == : int
+        cast int * : int *
+          number 0 : int
+        cast void * : void *
+          number 0 : int
+    enumerator NULL_CONSTANT = 1
+      binary != : int
+        cast int * : int *
+          number 4 : int
+        number 0 : int
+    enumerator THROUGH = 1
+      binary >= : int
+        cast char * : char *
+          cast int * : int *
+            number 8 : int
+        cast char * : char *
+          number 8 : int
+    enumerator LESS = 0
+      binary <= : int
+        cast int * : int *
+          number 4 : int
+        cast int * : int *
+          number 3 : int
+    enumerator SAME = 1
+      binary <= : int
+        cast int * : int *
+          number 3 : int
+        cast int * : int *
+          number 3 : int

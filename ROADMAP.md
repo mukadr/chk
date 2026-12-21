@@ -969,6 +969,10 @@ Steps, in order:
     `__FUNCTION__` and `__PRETTY_FUNCTION__` are declared in every function body as `__func__`
     is (273), which in C they are the same as.
     The macro `__BASE_FILE__` spells the name of the file chk was given (274), in a header too.
+    A comparison of two pointers made of integer constants, `(int *) -1 < (int *) 1`, is folded
+    (275), as an unsigned comparison of the addresses, which the kernel's `is_signed_type` of a
+    pointer type needs in its trace events. Comparing the addresses of objects, `&a[1] > &a[0]`,
+    and a difference of pointers, which GCC folds too, even in C, are not there yet.
 
 Each is several steps; the survey's first errors pick the order within them. Some steps fix what the
 survey shows chk did wrong all along: pp-numbers (202), which the scanner read as constants, so

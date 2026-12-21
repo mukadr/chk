@@ -1,0 +1,8 @@
+unit
+  enum
+    enumerator WRAPPED = 1
+      binary == : int
+        cast int * : int *
+          number 0x100000000LL : long long
+        cast int * : int *
+          number 0 : int

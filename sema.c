@@ -2990,6 +2990,86 @@ static enum constness evaluate_truth(struct sema *s, const struct node *n, int *
     return c;
 }
 
+static int is_comparison(enum token_kind k)
+{
+    return k == TOK_LT || k == TOK_GT || k == TOK_LE || k == TOK_GE || k == TOK_EQ || k == TOK_NE;
+}
+
+/*
+ * GNU C: the address the pointer n is, if it is made of an integer constant,
+ * as (int *) -1 or (void *) 0 is, into *v, the address as an unsigned number
+ * as wide as a pointer: CONSTANT then, as evaluate has it; else NOT_CONSTANT.
+ * A null pointer constant is 0.
+ */
+static enum constness integer_address(struct sema *s, const struct node *n, struct u64 *v)
+{
+    enum constness c;
+    const struct type *from;
+
+    if (n->kind == NODE_CAST && n->lhs->etype != NULL) {
+        from = converted(n->lhs->etype);
+        if (from->kind == TY_PTR)
+            return integer_address(s, n->lhs, v);
+        c = evaluate(s, n->lhs, v);     /* an integer: a cast takes no other number to a pointer */
+        if (c == CONSTANT)
+            *v = u64_cut(*v, 8 * (int)basic_size(s->target, TY_PTR), 0);
+        return c;
+    }
+    if (n->etype != NULL && is_integer(converted(n->etype)) && is_null_pointer_constant(s, n)) {
+        *v = u64_zero();
+        return CONSTANT;
+    }
+    return NOT_CONSTANT;
+}
+
+/*
+ * GNU C: the comparison n of two pointers made of integer constants, as GCC
+ * folds it, as an unsigned comparison of their addresses: the kernel's
+ * is_signed_type compares (T) -1 < (T) 1 for any type T, a pointer too.
+ */
+static enum constness address_comparison(struct sema *s, const struct node *n, struct u64 *v)
+{
+    struct u64 a, b;
+    enum constness ca, cb;
+    int cmp;
+
+    ca = integer_address(s, n->lhs, &a);
+    cb = integer_address(s, n->rhs, &b);
+    if (ca == NOT_CONSTANT || cb == NOT_CONSTANT)
+        return NOT_CONSTANT;
+    if (ca == CONSTANT_LATER || cb == CONSTANT_LATER)
+        return CONSTANT_LATER;
+    cmp = u64_cmp(a, b);
+    switch (n->tok.kind) {
+    case TOK_LT:
+        *v = u64_from(cmp < 0);
+        break;
+    case TOK_GT:
+        *v = u64_from(cmp > 0);
+        break;
+    case TOK_LE:
+        *v = u64_from(cmp <= 0);
+        break;
+    case TOK_GE:
+        *v = u64_from(cmp >= 0);
+        break;
+    case TOK_EQ:
+        *v = u64_from(cmp == 0);
+        break;
+    default:
+        *v = u64_from(cmp != 0);
+        break;
+    }
+    return CONSTANT;
+}
+
+/* Does the comparison n, in GNU C, compare pointers, which address_comparison may fold? */
+static int is_address_comparison(const struct sema *s, const struct node *n)
+{
+    return s->gnu && n->kind == NODE_BINARY && is_comparison(n->tok.kind) && n->lhs->etype != NULL &&
+        n->rhs->etype != NULL && (converted(n->lhs->etype)->kind == TY_PTR || converted(n->rhs->etype)->kind == TY_PTR);
+}
+
 /*
  * Evaluate the operand n of a constant that is not evaluated, the right one
  * of 0 && x or the arm ?: doesn't take: it must still be built of constants
@@ -3108,6 +3188,8 @@ static enum constness evaluate(struct sema *s, const struct node *n, struct u64 
             return NOT_CONSTANT;
         }
     case NODE_BINARY:
+        if (is_address_comparison(s, n))
+            return address_comparison(s, n, v);
         if (n->tok.kind == TOK_COMMA) {
             if (!s->unevaluated)
                 return NOT_CONSTANT;
@@ -3906,6 +3988,8 @@ static enum init_constness init_constant_kind(struct sema *s, const struct node 
         case TOK_COMMA:
             return NO_CONSTANT;
         default:
+            if (is_address_comparison(s, n))
+                return evaluate_quietly(s, n, &v) == NOT_CONSTANT ? NO_CONSTANT : ARITHMETIC_CONSTANT;
             return both_arithmetic(s, n->lhs, n->rhs);
         }
     case NODE_COND:
