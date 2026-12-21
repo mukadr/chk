@@ -163,8 +163,7 @@ static int is_word(struct token t, const char *w)
  */
 static int is_identifier(struct token t)
 {
-    return t.kind != TOK_STRING && t.kind != TOK_CHARCONST &&   /* L"x" starts with a letter too */
-        (isalpha((unsigned char)t.start[0]) || t.start[0] == '_');
+    return t.name != 0;
 }
 
 /*
@@ -1548,6 +1547,7 @@ static int replace_defined(struct pp *pp, struct token *toks, int n)
             pp_error(pp, i < n ? toks[i] : name, "expected ')' after 'defined(%.*s'", name.len, name.start);
         i += paren;
         result.kind = TOK_NUMBER;
+        result.name = 0;
         result.start = is_defined(pp, name) ? "1" : "0";
         result.len = 1;
         toks[out++] = result;
@@ -1591,7 +1591,8 @@ static int if_value(struct pp *pp, struct token directive)
     expand_argument(pp, line, nline, &e.toks, &ntoks);
     t = directive;
     t.kind = TOK_EOF;
-    t.start = "";       /* not 'if', which would count as a name */
+    t.name = 0;
+    t.start = "";
     t.len = 0;
     append(&e.toks, &ntoks, t);
     value = eval_conditional(&e);
@@ -2498,6 +2499,7 @@ static struct token builtin_value(struct pp *pp, struct token t)
     size_t len = 0;
     const char *c;
 
+    t.name = 0;
     if (is_word(t, "__LINE__") || is_word(t, "__COUNTER__")) {
         buf = grow(NULL, 3 * sizeof(int) + 1);      /* more digits than an int has */
         sprintf(buf, "%d", is_word(t, "__LINE__") ? t.line : pp->counter++);
@@ -2589,6 +2591,7 @@ static struct token has_operator(struct pp *pp, struct token name)
     text = alloc(3 * sizeof(long) + 1);
     sprintf(text, "%ld", value);
     name.kind = TOK_NUMBER;
+    name.name = 0;
     name.start = text;
     name.len = (int)strlen(text);
     free(raw);
