@@ -45,14 +45,19 @@ static int find_slot(const char *text, int len, unsigned hash)
 /* Make the table twice as big, or make it if there is none yet, and put every name in again. */
 static void grow_table(void)
 {
-    int i;
+    int i, slot;
 
     nslots = nslots > 0 ? 2 * nslots : FIRST_SLOTS;
     slots = grow(slots, nslots * sizeof(*slots));
     memset(slots, 0, nslots * sizeof(*slots));
     names = grow(names, (nslots / 2 + 1) * sizeof(*names));
-    for (i = 1; i <= nnames; i++)
-        slots[find_slot(names[i].text, names[i].len, names[i].hash)] = i;
+    /* These names are distinct already. Only look for an empty slot, even if two hashes match. */
+    for (i = 1; i <= nnames; i++) {
+        slot = (int)(names[i].hash & (unsigned)(nslots - 1));
+        while (slots[slot] != 0)
+            slot = (slot + 1) & (nslots - 1);
+        slots[slot] = i;
+    }
 }
 
 /* The number of the name text: a new one if it has not been read before. The hash is FNV-1a. */
