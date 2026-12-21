@@ -2097,6 +2097,8 @@ static struct token unexpanded_token(struct pp *pp)
             if (e->macro == NULL)
                 return end_of_argument();
             pp->expanding = e->next;
+            free(e->toks);      /* its tokens have been handed on, as copies */
+            free(e);
             continue;
         }
         if (e != NULL)
@@ -2147,6 +2149,17 @@ struct args {
     int n;
     int left_out;   /* 1 if a variadic macro's '...' got no argument at all, as GNU C allows */
 };
+
+/* Free the arguments of a call once its expansion is made: it holds copies of what it needs. */
+static void free_args(struct args *a)
+{
+    int i;
+
+    for (i = 0; i < a->n; i++)
+        free(a->toks[i]);
+    free(a->toks);
+    free(a->ntoks);
+}
 
 /*
  * The arguments of a call to m, after its '(', up to and including the ')'.
@@ -2228,6 +2241,7 @@ static void expand_argument(struct pp *pp, struct token *toks, int n, struct tok
         append(out, nout, t);
     }
     pp->expanding = e->next;
+    free(e);    /* but not toks, which are the caller's */
 }
 
 /*
@@ -2347,8 +2361,10 @@ static void expand(struct pp *pp, struct macro *m, struct token name, struct arg
     if (a != NULL && a->n > 0) {
         expanded = grow(NULL, a->n * sizeof(*expanded));
         nexpanded = grow(NULL, a->n * sizeof(*nexpanded));
-        for (p = 0; p < a->n; p++)
+        for (p = 0; p < a->n; p++) {
+            expanded[p] = NULL;
             nexpanded[p] = -1;
+        }
     }
     for (i = 0; i < m->nbody; i++) {
         pasting = m->body[i].kind == TOK_HASHHASH;
@@ -2393,6 +2409,10 @@ static void expand(struct pp *pp, struct macro *m, struct token name, struct arg
             }
         }
     }
+    for (p = 0; a != NULL && p < a->n; p++)
+        free(expanded[p]);      /* NULL for one never expanded */
+    free(expanded);
+    free(nexpanded);
     if (ntoks == 0) {
         pp->pending_bol |= name.bol;
         pp->pending_space |= name.space;
@@ -2606,5 +2626,6 @@ struct token pp_next_token(struct pp *pp)
         unexpanded_token(pp);   /* the '(' */
         collect_args(pp, m, t, &a);
         expand(pp, m, t, &a);
+        free_args(&a);
     }
 }
