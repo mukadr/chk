@@ -229,7 +229,7 @@ struct node {
     int pack;           /* struct, union with a body: the #pragma pack in effect at it, the most a
                            member is aligned to, or 0 (see pragma_pack in pp.c) */
     int aligned;        /* typedef: the alignment GNU C's aligned attribute gives it, once the semantic
-                           phase has seen it, or 0 */
+                           phase has seen it, or 0; -1 if its value isn't known */
     int transparent;    /* union, the first of its tag: 1 once the semantic phase has seen GNU C's
                            transparent_union on it or on a typedef of it */
     int asm_quals;      /* asm: any of ASM_VOLATILE, ASM_INLINE and ASM_GOTO, or 0 */

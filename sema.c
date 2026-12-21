@@ -2115,6 +2115,8 @@ static int known_align(const struct sema *s, const struct type *t, int preferred
         return 0;
     for (;;) {
         for (d = t->named; d != NULL; d = d->type->named) {     /* GNU C: through typedefs of typedefs */
+            if (d->aligned < 0)         /* see typedef_alignment */
+                return 0;
             if (d->aligned != 0) {
                 *align = u64_from((unsigned long)d->aligned);
                 return 1;
@@ -4750,13 +4752,15 @@ static struct type *statement_expression_type(struct sema *s, struct node *n)
  * it, or 0 if none of them is aligned: aligned(n) gives n, which must be an
  * integer constant, a power of 2, and aligned alone the biggest. Of several,
  * the last, as GCC has it on a typedef. It may lower the type's alignment as
- * well as raise it, as typedef int i2 __attribute__((aligned(2))) does.
+ * well as raise it, as typedef int i2 __attribute__((aligned(2))) does. -1
+ * if the last's value isn't known yet, nor then the typedef's alignment.
  */
 static int typedef_alignment(struct sema *s, const struct node *attrs)
 {
     struct node *arg;
     struct u64 v;
     struct token t;
+    enum constness c;
     int align = 0, n;
 
     for (; attrs != NULL; attrs = attrs->next) {
@@ -4768,8 +4772,13 @@ static int typedef_alignment(struct sema *s, const struct node *attrs)
             n = BIGGEST_ALIGNMENT;
         } else {
             check_expression(s, arg);
-            if (evaluate(s, arg, &v) != CONSTANT || !is_integer(arg->etype))
+            c = evaluate(s, arg, &v);
+            if (c == NOT_CONSTANT || !is_integer(arg->etype))
                 error_at(arg->tok, "the alignment of 'aligned' must be an integer constant expression");
+            if (c == CONSTANT_LATER) {  /* the kernel's aligned(sizeof (struct S)), before S is laid out */
+                align = -1;
+                continue;
+            }
             if (is_negative_value(s, v, converted(arg->etype)) || u64_is_zero(v) ||
                 !u64_is_zero(u64_and(v, u64_sub(v, u64_from(1)))) || u64_cmp(v, u64_from(1UL << 28)) > 0) {
                 error_at(arg->tok, "the alignment of 'aligned' must be a power of 2, at most 2^28");

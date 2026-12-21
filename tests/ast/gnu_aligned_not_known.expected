@@ -1,0 +1,22 @@
+unit
+  typedef int later
+    attribute aligned
+      cast int : int
+        number 8.0 : double
+  typedef int known
+    attribute aligned
+      cast int : int
+        number 8.0 : double
+    attribute aligned
+      number 4 : int
+  typedef int again
+  enum
+    enumerator LATER
+      unary _Alignof : unsigned long
+        type int
+    enumerator KNOWN = 4
+      unary _Alignof : unsigned long
+        type int
+    enumerator AGAIN
+      unary __alignof__ : unsigned long
+        type int

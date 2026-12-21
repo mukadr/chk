@@ -1579,7 +1579,9 @@ use of its name a copy of its type that links to it (290), `named`; its `aligned
 alignment, `_Alignof`'s and `__alignof__`'s both, through typedefs of it too, raising or
 lowering it but not its size, as GCC has it. `aligned` alone is 16, the biggest alignment of
 every target chk knows; of several, the last counts. Its argument is an integer constant, a
-power of 2. An array whose elements are aligned to more than their size is an error, as in GCC.
+power of 2, whose value may not be known yet (292), as the kernel's `aligned(sizeof (struct S))`
+before `S` is laid out: the typedef's alignment isn't known then either. An array whose elements
+are aligned to more than their size is an error, as in GCC.
 A packed enum (291), as the kernel's `__packed` enums are, has the first integer type that holds
 its values starting with `char`, not `int`: unsigned if none is negative. Its values promote to
 `int`, and its enumerators are still ints.
@@ -1587,8 +1589,9 @@ its values starting with `char`, not `int`: unsigned if none is negative. Its va
 Steps, in order: attributes after a `}` (287); the alignments of basic types, arrays and enums,
 `_Alignof` and `__alignof__` given values (288); `#pragma pack` (289), first, as a struct
 defined under it must not be laid out as if it weren't; attributes on a typedef (290); a packed
-enum's size (291), which a struct holding one needs; structs and unions with no bit-field, and
-`#pragma pack` (292); bit-fields (293); `packed` (294); `aligned` (295). Until each is done, a
+enum's size (291), which a struct holding one needs; an `aligned` whose value isn't known yet
+(292); structs and unions with no bit-field, and `#pragma pack` (293); bit-fields (294);
+`packed` (295); `aligned` (296). Until each is done, a
 struct it would change gets no layout, so its size stays unknown rather than wrong.
 
 ### Semantic phase
