@@ -3272,6 +3272,12 @@ static enum constness evaluate(struct sema *s, const struct node *n, struct u64 
     case NODE_CAST:
         if (!is_integer(n->etype))
             return NOT_CONSTANT;
+        if (s->gnu && s->array_size == 0 && n->lhs->etype != NULL && converted(n->lhs->etype)->kind == TY_PTR) {
+            ca = integer_address(s, n->lhs, &a);    /* (unsigned long) SEND_SIG_NOINFO, folded as GCC has it */
+            if (ca == CONSTANT)     /* GCC sign-extends a pointer to a wider integer */
+                *v = converted_value(s, u64_cut(a, 8 * (int)basic_size(s->target, TY_PTR), 1), n->etype);
+            return ca;
+        }
         if (n->lhs->kind == NODE_NUMBER && n->lhs->etype != NULL && !is_integer(n->lhs->etype))
             return CONSTANT_LATER;      /* (int) 3.5: a floating constant's value isn't read yet */
         ca = evaluate(s, n->lhs, &a);

@@ -992,6 +992,9 @@ Steps, in order:
     `(union ibs_fetch_ctl)config` is: the operand's type, converted as a value's is, must be a
     member's, so neither a null pointer constant nor a `void *` stands in for a pointer member.
     Of a constant, the cast is a constant.
+    An integer cast of a pointer made of an integer constant is folded (281), so the kernel's
+    `case (unsigned long) SEND_SIG_NOINFO:` is a case value; as GCC has it, a cast to a wider
+    integer sign-extends the address, and an array size takes no such value.
 
 Each is several steps; the survey's first errors pick the order within them. Some steps fix what the
 survey shows chk did wrong all along: pp-numbers (202), which the scanner read as constants, so

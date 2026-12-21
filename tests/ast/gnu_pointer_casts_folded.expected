@@ -1,0 +1,46 @@
+unit
+  struct kernel_siginfo
+  enum
+    enumerator THREE = 3
+      cast unsigned long : unsigned long
+        cast void * : void *
+          binary + : int
+            number 1 : int
+            number 2 : int
+  static_assert
+    binary == : int
+      cast unsigned long : unsigned long
+        cast void * : void *
+          unary - : int
+            number 1 : int
+      unary ~ : unsigned long
+        number 0UL : unsigned long
+    string "as wide as a pointer"
+  static_assert
+    binary == : int
+      cast unsigned char : unsigned char
+        cast void * : void *
+          number 300 : int
+      number 44 : int
+    string "cut by the cast"
+  func int kind
+    param struct kernel_siginfo@3:8 *info
+    block
+      switch
+        cast unsigned long : unsigned long
+          ident info -> param 9:33 : struct kernel_siginfo@3:8 *
+        block
+          case
+            cast unsigned long : unsigned long
+              cast struct kernel_siginfo@3:8 * : struct kernel_siginfo@3:8 *
+                number 0 : int
+            return
+              number 0 : int
+          case
+            cast unsigned long : unsigned long
+              cast struct kernel_siginfo@3:8 * : struct kernel_siginfo@3:8 *
+                number 1 : int
+            return
+              number 1 : int
+      return
+        ident THREE -> enumerator 6:8 : int

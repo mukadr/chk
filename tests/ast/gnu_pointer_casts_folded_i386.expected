@@ -1,0 +1,25 @@
+unit
+  static_assert
+    binary == : int
+      cast unsigned long : unsigned long
+        cast void * : void *
+          unary - : int
+            number 1 : int
+      number 0xffffffffUL : unsigned long
+    string "as wide as a pointer"
+  static_assert
+    binary == : int
+      cast unsigned long long : unsigned long long
+        cast void * : void *
+          unary - : int
+            number 1 : int
+      unary ~ : unsigned long long
+        number 0ULL : unsigned long long
+    string "sign-extended"
+  static_assert
+    binary == : int
+      cast unsigned long long : unsigned long long
+        cast void * : void *
+          number 0x7fffffff : int
+      number 0x7fffffffULL : unsigned long long
+    string "a positive address"
