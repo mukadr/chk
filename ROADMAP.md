@@ -599,6 +599,10 @@ its own headers can be checked without running `cpp` first.
   expressions and statements, so the median kernel file's peak went from 97 MB to 76 MB. A
   node of the short kinds must never use those fields: AddressSanitizer, with every node
   allocated on its own and a guard zone wider than the part left out, finds one that does.
+- **A third child and a definition share a pointer** (step 321). An `if`, a conditional expression
+  and `__builtin_choose_expr` have room for a third child where a type keeps its definition.
+  Moving `value_known` next to the node kind also fills a gap. On x86-64 the two node sizes
+  are now 112 and 240 bytes.
 - **Predefined macros:** the fixed ones are ordinary table entries, defined by `predefine` as if
   by `#define`; `__LINE__` and `__FILE__` are worked out where they are used. None of them may be
   defined or undefined. `SOURCE_DATE_EPOCH` fixes `__DATE__` and `__TIME__` for the tests.

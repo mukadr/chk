@@ -190,22 +190,23 @@ enum node_kind {
 
 struct node {
     enum node_kind kind;
+    int value_known;    /* enumerator, an array's size or a bit-field's width: 1 once the semantic phase
+                           knows its value; 0 if it can't yet, or the size is no constant */
     struct type *type;  /* var, func, param, typedef, type, cast, compound; NULL for the rest */
     struct token tok;   /* name, number or operator; break, continue, case, default: the keyword;
                            call: its (; index: its [; cast, compound: its (; va_arg, offsetof: the
                            keyword; cond: its ?; return: the keyword; init: its { */
     struct node *lhs;
     struct node *rhs;
-    struct node *els;
     struct node *next;  /* next node in the same list */
     struct node *decl;  /* ident: the node that declares the name, or NULL; goto: its label */
-    struct node *def;   /* type, cast, compound, va_arg, offsetof, param: the struct, union or enum body
-                           written in its type, as in sizeof (struct S { int x; }), or NULL; decl:
-                           what a for header declares that is no object */
+    union {
+        struct node *els;   /* if, conditional expression or __builtin_choose_expr: the third child */
+        struct node *def;   /* type, cast, compound, va_arg, offsetof, param: the body written in the type;
+                               decl: what a for header declares that is no object */
+    };
     struct type *etype; /* an expression: its type, which the semantic phase sets, or NULL until it does
                            (see ROADMAP.md, "Expression type design") */
-    int value_known;    /* enumerator, an array's size or a bit-field's width: 1 once the semantic phase
-                           knows its value; 0 if it can't yet, or the size is no constant */
     unsigned long long value;   /* enumerator: its value, of its type; array size, bit-field width: its value;
                            tag of a struct or union: its size, in bytes; field: its offset in its
                            struct or union, in bits; if value_known */

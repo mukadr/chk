@@ -6,7 +6,7 @@
 /*
  * Does a node of this kind have the fields of struct node that only
  * declarations and the like use? Most nodes are expressions and statements,
- * which never do, so they are allocated without them, at half the size.
+ * which never do, so they are allocated without them.
  */
 static int has_declaration_part(enum node_kind kind)
 {
@@ -626,6 +626,7 @@ static void dump_node(const struct node *n, int depth)
 {
     struct token name = n->tok;
     char value[22];
+    int has_else = n->kind == NODE_IF || n->kind == NODE_COND || n->kind == NODE_CHOOSE_EXPR;
     int full = has_declaration_part(n->kind);   /* only then has it storage, attrs and the like */
 
     if (keeps_keyword(n))       /* a cast's '(' is no name for its type, nor va_arg's keyword */
@@ -676,13 +677,14 @@ static void dump_node(const struct node *n, int depth)
         print_type_name(n->etype);
     }
     printf("\n");
-    if (n->def != NULL)     /* a body written in its type, before what uses it */
+    if (!has_else && n->def != NULL)     /* a body written in its type, before what uses it */
         dump_node(n->def, depth + 1);
     if (full)
         dump_list(n->attrs, depth + 1);
     dump_list(n->lhs, depth + 1);
     dump_list(n->rhs, depth + 1);
-    dump_list(n->els, depth + 1);
+    if (has_else)
+        dump_list(n->els, depth + 1);
 }
 
 void dump_ast(const struct node *n)

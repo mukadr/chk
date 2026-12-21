@@ -1,0 +1,16 @@
+unit
+  func int f
+    param int x
+    block
+      if
+        ident x -> param 3:11 : int
+        return
+          cond : unsigned long
+            ident x -> param 3:11 : int
+            unary sizeof : unsigned long
+              type struct S@6:34
+                struct S
+                  field int a
+            number 0 : int
+        return
+          number 1 : int
