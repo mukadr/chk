@@ -981,6 +981,10 @@ Steps, in order:
     whose type differs in signedness. The attribute is seen on a typedef, or after the keyword;
     after the `}`, as in `union U { ... } __attribute__((transparent_union));`, the parser
     doesn't give it to the union yet. GCC only warns where a qualifier would be dropped.
+    A function with `gnu_inline` takes GNU C's older meaning of `inline` (278), which the kernel's
+    `inline` asks for: its inline definition is an external one, free of 190a's rule, and an
+    inline declaration needs no definition, 190b's; with `extern` too it is an inline definition
+    alone, which 190a's rule holds, where GCC only warns.
 
 Each is several steps; the survey's first errors pick the order within them. Some steps fix what the
 survey shows chk did wrong all along: pp-numbers (202), which the scanner read as constants, so

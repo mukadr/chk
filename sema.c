@@ -357,23 +357,73 @@ static void note_inline_use(struct sema *s, struct node *at)
     s->ninline_uses++;
 }
 
+/* The attribute name t without the __ it may be written between, as __packed__ is packed. */
+static struct token bare_attribute(struct token t)
+{
+    if (t.len > 4 && strncmp(t.start, "__", 2) == 0 && strncmp(t.start + t.len - 2, "__", 2) == 0) {
+        t.start += 2;
+        t.len -= 4;
+    }
+    return t;
+}
+
+/* Is one of the attribute nodes attrs called name, written plain or between __, as __packed__ is? */
+static int has_attribute_called(const struct node *attrs, const char *name)
+{
+    struct token t;
+
+    for (; attrs != NULL; attrs = attrs->next) {
+        t = bare_attribute(attrs->tok);
+        if (strncmp(name, t.start, (size_t)t.len) == 0 && name[t.len] == '\0')
+            return 1;
+    }
+    return 0;
+}
+
+/* Is n a declaration at file scope, in unit, of the function f's name? */
+static int declares_same(const struct node *n, const struct node *f)
+{
+    return n->kind == NODE_FUNC && n->tok.len == f->tok.len && memcmp(n->tok.start, f->tok.start, f->tok.len) == 0;
+}
+
+/*
+ * GNU C: has a declaration of the function f at file scope, in unit, the
+ * attribute gnu_inline? Then inline has GNU C's older meaning, as GCC has it,
+ * which the kernel's inline asks for: an inline definition is an external
+ * one, unless it is extern too, when it is an inline definition alone.
+ */
+static int is_gnu_inline(const struct node *unit, const struct node *f)
+{
+    const struct node *n;
+
+    for (n = unit->lhs; n != NULL; n = n->next) {
+        if (declares_same(n, f) && has_attribute_called(n->attrs, "gnu_inline"))
+            return 1;
+    }
+    return 0;
+}
+
 /*
  * Is the definition f an inline definition of external linkage (C99 6.7.4p7)?
  * Every declaration of its name at file scope, in unit, is inline, and none is
  * extern; and it isn't static. Else it is an external definition, or of
- * internal linkage, and its body may have what an inline one can't.
+ * internal linkage, and its body may have what an inline one can't. With
+ * gnu_inline, it is one if a declaration is extern inline, and none static.
  */
 static int is_inline_definition(const struct node *unit, struct node *f)
 {
     struct node *n;
+    int gnu = is_gnu_inline(unit, f), extern_inline = 0;
 
     for (n = unit->lhs; n != NULL; n = n->next) {
-        if (n->kind != NODE_FUNC || n->tok.len != f->tok.len || memcmp(n->tok.start, f->tok.start, f->tok.len) != 0)
+        if (!declares_same(n, f))
             continue;
-        if (!n->is_inline || n->storage.kind == TOK_EXTERN || is_internal(n))
+        if (gnu && n->is_inline && n->storage.kind == TOK_EXTERN)
+            extern_inline = 1;
+        if (is_internal(n) || (!gnu && (!n->is_inline || n->storage.kind == TOK_EXTERN)))
             return 0;
     }
-    return 1;
+    return gnu ? extern_inline : 1;
 }
 
 /*
@@ -1818,29 +1868,6 @@ static struct type *call_type(struct sema *s, struct node *n)
             ret->tag.len, ret->tag.start);
     }
     return unqualified(ret);
-}
-
-/* The attribute name t without the __ it may be written between, as __packed__ is packed. */
-static struct token bare_attribute(struct token t)
-{
-    if (t.len > 4 && strncmp(t.start, "__", 2) == 0 && strncmp(t.start + t.len - 2, "__", 2) == 0) {
-        t.start += 2;
-        t.len -= 4;
-    }
-    return t;
-}
-
-/* Is one of the attribute nodes attrs called name, written plain or between __, as __packed__ is? */
-static int has_attribute_called(const struct node *attrs, const char *name)
-{
-    struct token t;
-
-    for (; attrs != NULL; attrs = attrs->next) {
-        t = bare_attribute(attrs->tok);
-        if (strncmp(name, t.start, (size_t)t.len) == 0 && name[t.len] == '\0')
-            return 1;
-    }
-    return 0;
 }
 
 /*
@@ -5037,7 +5064,8 @@ void check(struct node *unit, const struct options *options)
     }
     /* C99 6.7.4p6: a function declared inline at file scope, of external linkage, is defined in the file */
     for (n = unit->lhs; n != NULL; n = n->next) {
-        if (n->kind == NODE_FUNC && n->is_inline && !is_internal(n) && !is_defined(unit, n)) {
+        if (n->kind == NODE_FUNC && n->is_inline && !is_internal(n) && !is_defined(unit, n) &&
+            !is_gnu_inline(unit, n)) {
             error_at(n->tok, "'%.*s' is declared inline, of external linkage, but never defined in the file",
                 n->tok.len, n->tok.start);
         }
