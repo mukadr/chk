@@ -1,0 +1,45 @@
+unit
+  func static inline int f
+    param int
+    ellipsis
+  enum e
+    enumerator A = 1
+      number 1 : int
+  struct s
+    attribute packed
+    field int m
+      number 3 : int
+  typedef int t
+    attribute aligned
+      number 8 : int
+  func int g
+    param int x
+    block
+      var register int y
+        ident x -> param 10:11 : int
+      expr
+        assign += : int
+          ident y -> var 12:18 : int
+          ident A -> enumerator 7:10 : int
+      switch
+        ident y -> var 12:18 : int
+        block
+          case
+            number 1 : int
+            expr
+              postfix ++ : int
+                ident y -> var 12:18 : int
+          empty
+            attribute fallthrough
+          default
+            asm volatile
+              string ""
+              asm_input
+                string "r"
+                ident y -> var 12:18 : int
+      return
+        binary + : int
+          ident y -> var 12:18 : int
+          cast int : int
+            unary sizeof : unsigned long
+              type struct s@8:8

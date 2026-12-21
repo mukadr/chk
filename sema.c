@@ -3,6 +3,7 @@
 #include <stdarg.h>
 #include <stdio.h>
 #include <stdlib.h>
+#include <stddef.h>
 #include <string.h>
 #include "alloc.h"
 #include "ast.h"
@@ -1737,7 +1738,8 @@ static struct type *assignment_type(struct sema *s, struct node *n)
 
     if (n->lhs->etype == NULL)  /* an operand of a kind not typed yet */
         return NULL;
-    op = *n;
+    memset(&op, 0, sizeof(op));
+    memcpy(&op, n, offsetof(struct node, storage));     /* n is an assignment, which has only that part */
     op.tok.kind = assigned_operator(n->tok.kind);
     if (n->tok.kind == TOK_ASSIGN && (mismatch = assignment_mismatch(s, unqualified(n->lhs->etype), n->rhs)))
         error_at(n->tok, "the assignment %s", mismatch);

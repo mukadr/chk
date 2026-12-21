@@ -194,19 +194,11 @@ struct node {
     struct token tok;   /* name, number or operator; break, continue, case, default: the keyword;
                            call: its (; index: its [; cast, compound: its (; va_arg, offsetof: the
                            keyword; cond: its ?; return: the keyword; init: its { */
-    struct token storage;   /* var, func, param: the storage-class keyword, e.g. static; len 0 if none */
-    int is_inline;          /* var, func, param, typedef: 1 if the specifiers had inline (C99) */
     struct node *lhs;
     struct node *rhs;
     struct node *els;
     struct node *next;  /* next node in the same list */
     struct node *decl;  /* ident: the node that declares the name, or NULL; goto: its label */
-    struct node *redeclares;    /* var, func, typedef, param, enumerator: an earlier declaration of
-                                   the same name in the same scope, or NULL */
-    struct node *latest;    /* func at file scope: the last declaration of its name there, from which
-                               redeclares reaches every one, once the semantic phase has read the file */
-    struct node *outer; /* var, func in a block: the declaration with linkage of the same name in scope
-                           further out, which it means if it has linkage itself (C99 6.2.2), or NULL */
     struct node *def;   /* type, cast, compound, va_arg, offsetof, param: the struct, union or enum body
                            written in its type, as in sizeof (struct S { int x; }), or NULL; decl:
                            what a for header declares that is no object */
@@ -214,31 +206,49 @@ struct node {
                            (see ROADMAP.md, "Expression type design") */
     int value_known;    /* enumerator, an array's size or a bit-field's width: 1 once the semantic phase
                            knows its value; 0 if it can't yet, or the size is no constant */
-    int enum_integer;   /* enum, the node of its tag: its integer type, a type_kind, once its body is
-                           checked; until then 0, TY_VOID, which is taken as unsigned int */
     unsigned long long value;   /* enumerator: its value, of its type; array size, bit-field width: its value;
                            tag of a struct or union: its size, in bytes; field: its offset in its
                            struct or union, in bits; if value_known */
-    int static_storage; /* var: 1 once the semantic phase has seen that it lives as long as the program,
-                           declared at file scope, static or extern (C99 6.2.4); __func__'s from the
-                           parser */
-    int file_scope;     /* var, func: 1 once the semantic phase has seen it declared at file scope */
-    int is_func_name;   /* var: 1 for __func__, and GNU C's __FUNCTION__ and __PRETTY_FUNCTION__, which
-                           the parser declares for a function's body (C99 6.4.2.2) */
-    struct node *attrs; /* var, func, param, typedef, field, type: the attribute nodes written for it
-                           (GNU C), in source order, or NULL */
-    int has_body;       /* struct, union, enum: 1 if it has a body, even one with no members (GNU C) */
-    int pack;           /* struct, union with a body: the #pragma pack in effect at it, the most a
-                           member is aligned to, or 0 (see pragma_pack in pp.c) */
-    int aligned;        /* typedef: the alignment GNU C's aligned attribute gives it, once the semantic
-                           phase has seen it, or 0; -1 if its value isn't known; field: the one its
-                           aligned asks for, the same, until it is laid out; tag of a struct or
-                           union, field: its alignment, if value_known (see lay_out in sema.c) */
-    int transparent;    /* union, the first of its tag: 1 once the semantic phase has seen GNU C's
-                           transparent_union on it or on a typedef of it */
-    int asm_quals;      /* asm: any of ASM_VOLATILE, ASM_INLINE and ASM_GOTO, or 0 */
-    struct node *asm_label;     /* var, func, typedef: the name asm ("y") gives it for the assembler,
-                                   a string, or NULL (GNU C) */
+
+    /*
+     * Only a declaration, a tag, a type name, an asm statement, and an empty
+     * statement and a label, which may have attributes, have these: var, func,
+     * param, typedef, field, enumerator, struct, union, enum, type, asm, empty
+     * and label (see has_declaration_part in ast.c). A node of any other kind
+     * is allocated without them, and must never use them.
+     */
+    struct {
+        struct token storage;   /* var, func, param: the storage-class keyword, e.g. static; len 0 if none */
+        int is_inline;          /* var, func, param, typedef: 1 if the specifiers had inline (C99) */
+        struct node *redeclares;    /* var, func, typedef, param, enumerator: an earlier declaration of
+                                       the same name in the same scope, or NULL */
+        struct node *latest;    /* func at file scope: the last declaration of its name there, from which
+                                   redeclares reaches every one, once the semantic phase has read the file */
+        struct node *outer; /* var, func in a block: the declaration with linkage of the same name in scope
+                               further out, which it means if it has linkage itself (C99 6.2.2), or NULL */
+        int enum_integer;   /* enum, the node of its tag: its integer type, a type_kind, once its body is
+                               checked; until then 0, TY_VOID, which is taken as unsigned int */
+        int static_storage; /* var: 1 once the semantic phase has seen that it lives as long as the program,
+                               declared at file scope, static or extern (C99 6.2.4); __func__'s from the
+                               parser */
+        int file_scope;     /* var, func: 1 once the semantic phase has seen it declared at file scope */
+        int is_func_name;   /* var: 1 for __func__, and GNU C's __FUNCTION__ and __PRETTY_FUNCTION__, which
+                               the parser declares for a function's body (C99 6.4.2.2) */
+        struct node *attrs; /* var, func, param, typedef, field, type: the attribute nodes written for it
+                               (GNU C), in source order, or NULL */
+        int has_body;       /* struct, union, enum: 1 if it has a body, even one with no members (GNU C) */
+        int pack;           /* struct, union with a body: the #pragma pack in effect at it, the most a
+                               member is aligned to, or 0 (see pragma_pack in pp.c) */
+        int aligned;        /* typedef: the alignment GNU C's aligned attribute gives it, once the semantic
+                               phase has seen it, or 0; -1 if its value isn't known; field: the one its
+                               aligned asks for, the same, until it is laid out; tag of a struct or
+                               union, field: its alignment, if value_known (see lay_out in sema.c) */
+        int transparent;    /* union, the first of its tag: 1 once the semantic phase has seen GNU C's
+                               transparent_union on it or on a typedef of it */
+        int asm_quals;      /* asm: any of ASM_VOLATILE, ASM_INLINE and ASM_GOTO, or 0 */
+        struct node *asm_label;     /* var, func, typedef: the name asm ("y") gives it for the assembler,
+                                       a string, or NULL (GNU C) */
+    };
 };
 
 /* The qualifiers of an asm statement, as flags (GNU C). */

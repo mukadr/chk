@@ -1,13 +1,41 @@
+#include <stddef.h>
 #include <stdio.h>
 #include "alloc.h"
 #include "ast.h"
+
+/*
+ * Does a node of this kind have the fields of struct node that only
+ * declarations and the like use? Most nodes are expressions and statements,
+ * which never do, so they are allocated without them, at half the size.
+ */
+static int has_declaration_part(enum node_kind kind)
+{
+    switch (kind) {
+    case NODE_VAR:
+    case NODE_FUNC:
+    case NODE_PARAM:
+    case NODE_TYPEDEF:
+    case NODE_FIELD:
+    case NODE_ENUMERATOR:
+    case NODE_STRUCT:
+    case NODE_UNION:
+    case NODE_ENUM:
+    case NODE_TYPE:
+    case NODE_ASM:
+    case NODE_EMPTY:    /* ;, with GNU C's attributes, as __attribute__((fallthrough)); */
+    case NODE_LABEL:    /* with GNU C's attributes, as the kernel's out: __maybe_unused */
+        return 1;
+    default:
+        return 0;
+    }
+}
 
 /* Allocate a zeroed node. chk parses one file and exits, so nodes are never freed. */
 struct node *new_node(enum node_kind kind)
 {
     struct node *n;
 
-    n = alloc(sizeof(*n));
+    n = alloc(has_declaration_part(kind) ? sizeof(*n) : offsetof(struct node, storage));
     n->kind = kind;
     return n;
 }
@@ -520,14 +548,15 @@ static void print_suffix(const struct type *t)
         for (param = t->params; param != NULL; param = param->next) {
             if (param != t->params)
                 printf(", ");
+            if (param->kind == NODE_ELLIPSIS) {     /* which has no storage class */
+                printf("...");
+                continue;
+            }
             if (param->storage.len > 0)
                 printf("%.*s ", param->storage.len, param->storage.start);
             if (param->is_inline)
                 printf("inline ");
-            if (param->kind == NODE_ELLIPSIS)
-                printf("...");
-            else
-                print_declarator(param->type, param->tok);
+            print_declarator(param->type, param->tok);
         }
         printf(")");
     }
@@ -597,19 +626,20 @@ static void dump_node(const struct node *n, int depth)
 {
     struct token name = n->tok;
     char value[22];
+    int full = has_declaration_part(n->kind);   /* only then has it storage, attrs and the like */
 
     if (keeps_keyword(n))       /* a cast's '(' is no name for its type, nor va_arg's keyword */
         name.len = 0;
     printf("%*s%s", depth * 2, "", node_name(n->kind));
-    if (n->storage.len > 0)
+    if (full && n->storage.len > 0)
         printf(" %.*s", n->storage.len, n->storage.start);
-    if (n->is_inline)
+    if (full && n->is_inline)
         printf(" inline");
-    if (n->asm_quals & ASM_VOLATILE)
+    if (full && n->asm_quals & ASM_VOLATILE)
         printf(" volatile");
-    if (n->asm_quals & ASM_INLINE)
+    if (full && n->asm_quals & ASM_INLINE)
         printf(" inline");
-    if (n->asm_quals & ASM_GOTO)
+    if (full && n->asm_quals & ASM_GOTO)
         printf(" goto");
     if (n->kind == NODE_GENERIC_ASSOC && n->lhs == NULL)
         printf(" default");
@@ -623,11 +653,11 @@ static void dump_node(const struct node *n, int depth)
     } else if (name.len > 0) {
         printf(" %.*s", name.len, name.start);
     }
-    if (n->has_body && n->lhs == NULL)  /* struct S {}, which GNU C allows */
+    if (full && n->has_body && n->lhs == NULL)  /* struct S {}, which GNU C allows */
         printf(" {}");
-    if (n->pack != 0)
+    if (full && n->pack != 0)
         printf(" pack(%d)", n->pack);
-    if (n->asm_label != NULL) {
+    if (full && n->asm_label != NULL) {
         printf(" asm(");
         print_string(n->asm_label);
         printf(")");
@@ -648,7 +678,8 @@ static void dump_node(const struct node *n, int depth)
     printf("\n");
     if (n->def != NULL)     /* a body written in its type, before what uses it */
         dump_node(n->def, depth + 1);
-    dump_list(n->attrs, depth + 1);
+    if (full)
+        dump_list(n->attrs, depth + 1);
     dump_list(n->lhs, depth + 1);
     dump_list(n->rhs, depth + 1);
     dump_list(n->els, depth + 1);

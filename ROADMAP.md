@@ -575,6 +575,12 @@ its own headers can be checked without running `cpp` first.
 - **A token is 40 bytes** (step 305b), not 56: its fields are ordered to leave no gaps, and its
   three flags are a bit each. Every list of tokens and every node of the tree holds them, so
   the median kernel file's peak went from 111 MB to 97 MB.
+- **A node is as big as its kind needs** (step 308). The fields only declarations, tags, type
+  names, asm statements and labels use are in an anonymous struct at the end of `struct node`,
+  and a node of any other kind is allocated without it: 128 bytes, not 256. Most nodes are
+  expressions and statements, so the median kernel file's peak went from 97 MB to 76 MB. A
+  node of the short kinds must never use those fields: AddressSanitizer, with every node
+  allocated on its own and a guard zone wider than the part left out, finds one that does.
 - **Predefined macros:** the fixed ones are ordinary table entries, defined by `predefine` as if
   by `#define`; `__LINE__` and `__FILE__` are worked out where they are used. None of them may be
   defined or undefined. `SOURCE_DATE_EPOCH` fixes `__DATE__` and `__TIME__` for the tests.
