@@ -412,17 +412,18 @@ static void link_latest(struct node *unit)
 }
 
 /*
- * GNU C: has a declaration of the function f at file scope the attribute
- * gnu_inline? Then inline has GNU C's older meaning, as GCC has it, which the
- * kernel's inline asks for: an inline definition is an external one, unless
- * it is extern too, when it is an inline definition alone.
+ * GNU C: has an inline declaration of the function f at file scope the
+ * attribute gnu_inline? Then inline has GNU C's older meaning, as GCC has it,
+ * which the kernel's inline asks for: an inline definition is an external
+ * one, unless it is extern too, when it is an inline definition alone. GCC
+ * ignores gnu_inline on a declaration that isn't inline, and so does chk.
  */
 static int is_gnu_inline(const struct node *f)
 {
     const struct node *n;
 
     for (n = f->latest; n != NULL && n->kind == NODE_FUNC; n = n->redeclares) {
-        if (has_attribute_called(n->attrs, "gnu_inline"))
+        if (n->is_inline && has_attribute_called(n->attrs, "gnu_inline"))
             return 1;
     }
     return 0;
@@ -974,6 +975,29 @@ static const struct type *innermost(const struct type *t)
     return t;
 }
 
+/*
+ * GNU C: the inline declarations of a function at file scope agree on
+ * gnu_inline, as GCC has them: all have it, or none does. n, one of them, is
+ * compared with the inline declaration of its name just before it, if there
+ * is one; a declaration that isn't inline doesn't count.
+ */
+static void check_gnu_inline(const struct node *n)
+{
+    const struct node *d;
+    int has = has_attribute_called(n->attrs, "gnu_inline");
+
+    for (d = n->redeclares; d != NULL && d->kind == NODE_FUNC && !d->is_inline; d = d->redeclares)
+        ;
+    if (d == NULL || d->kind != NODE_FUNC || has_attribute_called(d->attrs, "gnu_inline") == has)
+        return;
+    if (has) {
+        error_at(n->tok, "'%.*s' is declared inline with gnu_inline, which its inline declaration on line %d doesn't "
+            "have", n->tok.len, n->tok.start, d->tok.line);
+    }
+    error_at(n->tok, "'%.*s' is declared inline without gnu_inline, which its inline declaration on line %d has",
+        n->tok.len, n->tok.start, d->tok.line);
+}
+
 static void check_storage(const struct sema *s, const struct node *n)
 {
     char text[96];
@@ -984,6 +1008,8 @@ static void check_storage(const struct sema *s, const struct node *n)
         type_error(n, "is declared inline, which only a function can be");
     if (n->is_inline && s->file_scope && n->tok.len == 4 && memcmp(n->tok.start, "main", 4) == 0)
         error_at(n->tok, "'main' can't be declared inline");
+    if (n->is_inline && s->file_scope && n->kind == NODE_FUNC)
+        check_gnu_inline(n);
     /* GNU C: an object of automatic storage lives on the stack, in no segment of its own */
     if (!s->file_scope && n->kind == NODE_VAR && k != TOK_STATIC && k != TOK_EXTERN &&
         (innermost(n->type)->quals & (Q_SEG_GS | Q_SEG_FS)))
