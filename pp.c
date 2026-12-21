@@ -19,6 +19,21 @@ static void predefine_date_time(struct pp *pp);
 static void predefine_target(struct pp *pp, const struct target *target);
 
 /*
+ * How the file being read stands as a guarded header, all one #ifndef
+ * section (see struct guard), as GCC and Clang check it: nothing has come yet;
+ * its first directive was an #ifndef, whose #endif hasn't come; that #endif
+ * has come, and nothing after it but whitespace; or it is no guarded header,
+ * as a token or a directive came outside the section, or an #elif or an #else
+ * in it, at its own level.
+ */
+enum {
+    GUARD_START,
+    GUARD_INSIDE,
+    GUARD_AFTER,
+    GUARD_NONE
+};
+
+/*
  * Start reading src, the text of the file filename. The macros that C
  * predefines with a fixed value (C99 6.10.8) are there from the start: chk is
  * a C99 implementation, and a hosted one, with a library, unless
@@ -52,6 +67,9 @@ void pp_init(struct pp *pp, const char *filename, const char *src, const struct 
     pp->pack = 0;
     pp->packs = NULL;
     pp->npacks = 0;
+    pp->guard = GUARD_START;
+    for (i = 0; i < GUARD_BUCKETS; i++)
+        pp->guards[i] = NULL;
     predefine(pp, "__STDC__ 1", 1);
     predefine(pp, options->freestanding ? "__STDC_HOSTED__ 0" : "__STDC_HOSTED__ 1", 1);
     predefine(pp, "__STDC_VERSION__ 199901L", 1);
@@ -904,6 +922,40 @@ static void undef(struct pp *pp, struct token directive)
     }
 }
 
+/* The list of pp->guards for the header at path: a hash of its text picks it. */
+static struct guard **guard_list(struct pp *pp, const char *path)
+{
+    unsigned long h = 0;
+
+    for (; *path != '\0'; path++)
+        h = h * 31 + (unsigned char)*path;
+    return &pp->guards[h & (GUARD_BUCKETS - 1)];
+}
+
+/* Record the file being read, now at its end, as a guarded header. */
+static void remember_guard(struct pp *pp)
+{
+    struct guard **list = guard_list(pp, pp->path), *g;
+
+    g = alloc(sizeof(*g));
+    g->path = pp->path;
+    g->name = pp->guard_name;
+    g->next = *list;
+    *list = g;
+}
+
+/* Is the header at path a guarded one whose macro is defined, so that reading it again would add nothing? */
+static int is_guarded(struct pp *pp, const char *path)
+{
+    struct guard *g;
+
+    for (g = *guard_list(pp, path); g != NULL; g = g->next) {
+        if (strcmp(g->path, path) == 0)
+            return is_defined(pp, g->name);
+    }
+    return 0;
+}
+
 /* How many if-sections were open when the file being read began: it can't close them. */
 static int outer_ifs(struct pp *pp)
 {
@@ -919,6 +971,8 @@ static void next_group(struct pp *pp, struct token directive)
 {
     if (pp->nifs == outer_ifs(pp))
         pp_error(pp, directive, "'#%.*s' without '#if'", directive.len, directive.start);
+    if (pp->guard == GUARD_INSIDE && pp->nifs - 1 == pp->guard_ifs)
+        pp->guard = GUARD_NONE;     /* the #ifndef that might guard the file has another group */
     if (is_word(pp->ifs[pp->nifs - 1], "else")) {
         if (is_word(directive, "else"))
             pp_error(pp, directive, "a second '#else' for the same '#if'");
@@ -959,6 +1013,8 @@ static void endif(struct pp *pp, struct token directive)
         pp_error(pp, directive, "'#%.*s' without '#if'", directive.len, directive.start);
     check_line_end(pp, directive);
     pp->nifs--;
+    if (pp->guard == GUARD_INSIDE && pp->nifs == pp->guard_ifs)
+        pp->guard = GUARD_AFTER;
 }
 
 static int if_value(struct pp *pp, struct token directive);
@@ -1018,6 +1074,11 @@ static void ifdef(struct pp *pp, struct token directive, int want_defined)
     struct token name;
 
     name = last_macro_name(pp, directive);
+    if (pp->guard == GUARD_START) {     /* the file's first directive: an #ifndef, as directive saw to */
+        pp->guard = GUARD_INSIDE;
+        pp->guard_name = name;
+        pp->guard_ifs = pp->nifs;
+    }
     append(&pp->ifs, &pp->nifs, directive);
     if (is_defined(pp, name) != want_defined)
         skip_group(pp, 0);
@@ -1554,9 +1615,11 @@ static void if_line(struct pp *pp, struct token directive)
  * path is the first dirlen characters of dir, with a '/' added if they don't
  * end with one. An absolute name is read as it is. Returns its text, and its
  * path in *path, kept for good as the file of the tokens read from there; or
- * NULL, with errno set, if it can't be opened.
+ * NULL, with errno set, if it can't be opened. If guarded isn't NULL, a
+ * guarded header whose macro is defined isn't read: NULL, with *guarded 1.
  */
-static char *read_in(const char *dir, size_t dirlen, const char *name, size_t len, char **path)
+static char *read_in(struct pp *pp, const char *dir, size_t dirlen, const char *name, size_t len, char **path,
+    int *guarded)
 {
     int slash, saved;
     char *src;
@@ -1570,6 +1633,11 @@ static char *read_in(const char *dir, size_t dirlen, const char *name, size_t le
         (*path)[dirlen] = '/';
     memcpy(*path + dirlen + slash, name, len);
     (*path)[dirlen + slash + len] = '\0';
+    if (guarded != NULL && is_guarded(pp, *path)) {
+        free(*path);
+        *guarded = 1;
+        return NULL;
+    }
     src = read_file(*path);
     if (src == NULL) {
         saved = errno;
@@ -1594,6 +1662,10 @@ static void enter_file(struct pp *pp, char *path, char *src, int dir)
     inc->path = pp->path;
     inc->dir = pp->dir;
     inc->nifs = pp->nifs;
+    inc->guard = pp->guard;
+    inc->guard_name = pp->guard_name;
+    inc->guard_ifs = pp->guard_ifs;
+    pp->guard = GUARD_START;
     scanner_init(&pp->sc, path, src);
     pp->sc.gnu = pp->options->gnu;
     pp->path = path;
@@ -1657,7 +1729,8 @@ static struct token computed_header_name(struct pp *pp, struct token directive, 
  * then the rest of this one (C99 6.10.2). A "file" is looked for next to the
  * file being read, and then, like a <file>, in the directories of -I options,
  * in order. Its text is kept for good: the tokens point into it. An
- * if-section must end in the file it starts in.
+ * if-section must end in the file it starts in. A guarded header whose
+ * macro is defined is passed over, as it would add nothing: it isn't read.
  *
  * control-line:
  *     '#' 'include_next' header-name new-line
@@ -1680,7 +1753,7 @@ static void include(struct pp *pp, struct token directive, int next)
     struct token name;
     const char *from = pp->path, *slash = strrchr(from, '/');
     char *path, *src;
-    int i, dir = -1;
+    int i, dir = -1, guarded = 0;
 
     if (at_line_end(&pp->sc))
         pp_error(pp, directive, "'#%.*s' needs a file name", directive.len, directive.start);
@@ -1696,12 +1769,15 @@ static void include(struct pp *pp, struct token directive, int next)
     src = NULL;
     errno = ENOENT;     /* if there is nowhere to look */
     if (name.kind == TOK_STRING && !next)
-        src = read_in(from, slash != NULL ? (size_t)(slash - from + 1) : 0, name.start + 1, name.len - 2, &path);
-    for (i = next ? pp->dir + 1 : 0; src == NULL && pp->options->include_dirs[i] != NULL; i++) {
-        src = read_in(pp->options->include_dirs[i], strlen(pp->options->include_dirs[i]), name.start + 1, name.len - 2,
-            &path);
+        src = read_in(pp, from, slash != NULL ? (size_t)(slash - from + 1) : 0, name.start + 1, name.len - 2, &path,
+            &guarded);
+    for (i = next ? pp->dir + 1 : 0; src == NULL && !guarded && pp->options->include_dirs[i] != NULL; i++) {
+        src = read_in(pp, pp->options->include_dirs[i], strlen(pp->options->include_dirs[i]), name.start + 1,
+            name.len - 2, &path, &guarded);
         dir = i;
     }
+    if (guarded)
+        return;
     if (src == NULL)
         pp_error(pp, name, "can't open %.*s: %s", name.len, name.start, strerror(errno));
     enter_file(pp, path, src, dir);
@@ -1719,9 +1795,10 @@ static void force_include(struct pp *pp, const char *name)
     int i, dir = -1;
 
     errno = ENOENT;
-    src = read_in("", 0, name, strlen(name), &path);
+    src = read_in(pp, "", 0, name, strlen(name), &path, NULL);
     for (i = 0; src == NULL && pp->options->include_dirs[i] != NULL; i++) {
-        src = read_in(pp->options->include_dirs[i], strlen(pp->options->include_dirs[i]), name, strlen(name), &path);
+        src = read_in(pp, pp->options->include_dirs[i], strlen(pp->options->include_dirs[i]), name, strlen(name), &path,
+            NULL);
         dir = i;
     }
     if (src == NULL) {
@@ -1911,9 +1988,14 @@ static void directive(struct pp *pp)
 {
     struct token name;
 
-    if (at_line_end(&pp->sc))
+    if (at_line_end(&pp->sc)) {
+        if (pp->guard != GUARD_INSIDE)
+            pp->guard = GUARD_NONE;     /* a '#' alone, outside the #ifndef that might guard the file */
         return;
+    }
     name = next_token(&pp->sc);
+    if (pp->guard == GUARD_AFTER || (pp->guard == GUARD_START && !is_word(name, "ifndef")))
+        pp->guard = GUARD_NONE;     /* a directive outside the #ifndef that might guard the file */
     if (is_word(name, "define"))
         define(pp, name);
     else if (is_word(name, "undef"))
@@ -2025,13 +2107,20 @@ static struct token unexpanded_token(struct pp *pp)
             pp_error(pp, t, "'#%.*s' without '#endif'", t.len, t.start);
         }
         if (t.kind == TOK_EOF && pp->nincludes > 0) {
+            if (pp->guard == GUARD_AFTER)
+                remember_guard(pp);
             pp->nincludes--;
             pp->sc = pp->includes[pp->nincludes].sc;
             pp->path = pp->includes[pp->nincludes].path;
             pp->dir = pp->includes[pp->nincludes].dir;
+            pp->guard = pp->includes[pp->nincludes].guard;
+            pp->guard_name = pp->includes[pp->nincludes].guard_name;
+            pp->guard_ifs = pp->includes[pp->nincludes].guard_ifs;
             continue;
         }
         if (t.kind != TOK_HASH || !t.bol) {
+            if (pp->guard != GUARD_INSIDE && t.kind != TOK_EOF)
+                pp->guard = GUARD_NONE;     /* a token outside the #ifndef that might guard the file */
             reject_va_args(pp, t);
             return t;
         }

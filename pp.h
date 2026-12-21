@@ -8,6 +8,20 @@
 /* How many lists the macros are spread over: a power of two, so a hash picks one with a mask. */
 #define MACRO_BUCKETS 4096
 
+/* How many lists the guarded headers are spread over, as the macros are. */
+#define GUARD_BUCKETS 1024
+
+/*
+ * A header read whole that is all one if-section, #ifndef name ... #endif,
+ * with nothing outside it: while name is defined, reading it again would add
+ * nothing, so it isn't read (see include in pp.c).
+ */
+struct guard {
+    const char *path;       /* the header's path, as it was opened */
+    struct token name;      /* the macro its #ifndef tests */
+    struct guard *next;     /* the next in its list */
+};
+
 /*
  * A macro made by #define: its name, its parameters if it is function-like,
  * and the tokens that replace it.
@@ -43,6 +57,9 @@ struct include {
     const char *path;       /* its path: see struct pp */
     int dir;                /* the -I directory it was found in: see struct pp */
     int nifs;               /* the if-sections open at the #include, which the included file can't close */
+    int guard;              /* how it stands as a guarded header: see struct pp */
+    struct token guard_name;
+    int guard_ifs;
 };
 
 /*
@@ -70,6 +87,10 @@ struct pp {
     int pack;               /* the #pragma pack in effect: the most a struct's member is aligned to, or 0 */
     int *packs;             /* the values #pragma pack(push) saved, innermost last */
     int npacks;
+    int guard;              /* how the file being read stands as a guarded header so far: GUARD_ in pp.c */
+    struct token guard_name;    /* the name its first #ifndef tests, once that has come */
+    int guard_ifs;          /* the if-sections open before that #ifndef */
+    struct guard *guards[GUARD_BUCKETS];    /* the guarded headers read so far, by the hash of their paths */
 };
 
 char *read_file(const char *path);

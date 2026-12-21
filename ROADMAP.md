@@ -562,6 +562,12 @@ its own headers can be checked without running `cpp` first.
   back. An if-section must end in the file it starts in. A `"file"` is looked for next to the
   including file, then in the `-I` directories; a `<file>` only in those. `#line` renames a file
   for `__FILE__` and errors, but `#include` still looks next to its real path.
+- **A guarded header is read once** (step 303). A header that is all one if-section,
+  `#ifndef X` ... `#endif`, with only whitespace and comments outside it, adds nothing while `X`
+  is defined: a later `#include` of it is passed over, and the file isn't read again, as GCC and
+  Clang do. A token or a directive outside the section, or an `#elif` or `#else` at its level,
+  makes the header an ordinary one. Of the files the median kernel file includes, chk read 2225
+  before this, and 706 after.
 - **Predefined macros:** the fixed ones are ordinary table entries, defined by `predefine` as if
   by `#define`; `__LINE__` and `__FILE__` are worked out where they are used. None of them may be
   defined or undefined. `SOURCE_DATE_EPOCH` fixes `__DATE__` and `__TIME__` for the tests.
