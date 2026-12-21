@@ -84,11 +84,12 @@ The style is also recorded in `.editorconfig`.
 - `next_char()` is the only place that moves the scanner forward, and it keeps line and column up to date.
 - `next_token()` records the token's start, line and column **before** consuming it. The length is computed once at the end, as `s->cur - t.start`.
 - Comments count as whitespace and are skipped in `skip_whitespace()`.
-- Keywords are looked up in the `keywords[]` table after an identifier has been scanned. A new keyword needs entries in three places, each kept in alphabetical order:
-  - the `enum token_kind` in `scanner.h`
-  - `keywords[]`, in byte order as `strcmp` sorts (`_Bool` before `auto`): it is searched by halves, and
-    `tests/ok/keywords.c` fails if it is out of order
-  - `token_name()`
+- Keywords are found by `keyword_or_ident()` after an identifier has been scanned. It reads the word's letters in turn,
+  a `switch` or an `if` on each, until one keyword is left, and `ends()` compares the rest. A new keyword needs three things:
+  - its kind in the `enum token_kind` in `scanner.h`, in alphabetical order
+  - a branch in `keyword_or_ident()`, under the letters that tell it from the keywords it shares a start with, and a
+    use in `tests/ok/keywords.c`, which uses each keyword and fails if one is read as a name
+  - its name in `token_name()`, in alphabetical order
 - Two-character punctuators work like this: consume the first character, then call `match(s, c)` to take the second one if it's there. The longest token always wins.
 
 ## Parser conventions

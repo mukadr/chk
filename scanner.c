@@ -12,51 +12,6 @@ struct keyword {
     enum token_kind kind;
 };
 
-static const struct keyword keywords[] = {
-    { "_Alignof", TOK_ALIGNOF },
-    { "_Bool", TOK_BOOL },
-    { "_Complex", TOK_COMPLEX },
-    { "_Generic", TOK_GENERIC },
-    { "_Static_assert", TOK_STATIC_ASSERT },
-    { "__builtin_offsetof", TOK_BUILTIN_OFFSETOF },
-    { "__builtin_va_arg", TOK_BUILTIN_VA_ARG },
-    { "__extension__", TOK_EXTENSION },
-    { "__restrict", TOK_RESTRICT },     /* GCC's spelling of restrict, which some headers use */
-    { "auto", TOK_AUTO },
-    { "break", TOK_BREAK },
-    { "case", TOK_CASE },
-    { "char", TOK_CHAR },
-    { "const", TOK_CONST },
-    { "continue", TOK_CONTINUE },
-    { "default", TOK_DEFAULT },
-    { "do", TOK_DO },
-    { "double", TOK_DOUBLE },
-    { "else", TOK_ELSE },
-    { "enum", TOK_ENUM },
-    { "extern", TOK_EXTERN },
-    { "float", TOK_FLOAT },
-    { "for", TOK_FOR },
-    { "goto", TOK_GOTO },
-    { "if", TOK_IF },
-    { "inline", TOK_INLINE },
-    { "int", TOK_INT },
-    { "long", TOK_LONG },
-    { "register", TOK_REGISTER },
-    { "restrict", TOK_RESTRICT },
-    { "return", TOK_RETURN },
-    { "short", TOK_SHORT },
-    { "signed", TOK_SIGNED },
-    { "sizeof", TOK_SIZEOF },
-    { "static", TOK_STATIC },
-    { "struct", TOK_STRUCT },
-    { "switch", TOK_SWITCH },
-    { "typedef", TOK_TYPEDEF },
-    { "union", TOK_UNION },
-    { "unsigned", TOK_UNSIGNED },
-    { "void", TOK_VOID },
-    { "volatile", TOK_VOLATILE },
-    { "while", TOK_WHILE },
-};
 
 /*
  * A backslash at the end of a line joins it to the next (C99 5.1.1.2,
@@ -642,30 +597,143 @@ static void scan_char_const(struct scanner *s, int line, int col)
     scan_quoted(s, '\'', line, col);
 }
 
+/* Byte i of the word start, of len bytes, or '\0' past its end, which no name has. */
+static char at(const char *start, size_t len, size_t i)
+{
+    return i < len ? start[i] : '\0';
+}
+
+/*
+ * kind if the word start, of len bytes, goes on from byte pos as rest does and
+ * ends there; else TOK_IDENT. Its first pos bytes have matched the keyword's,
+ * so it has at least that many: at() gives none past its end.
+ */
+static enum token_kind ends(const char *start, size_t len, size_t pos, const char *rest, enum token_kind kind)
+{
+    return strncmp(rest, start + pos, len - pos) == 0 && rest[len - pos] == '\0' ? kind : TOK_IDENT;
+}
+
 /*
  * An identifier spelled like a keyword is that keyword. Every identifier is
- * looked up, and most are not keywords, so the search halves keywords[] at each
- * step rather than trying each keyword in turn. That is why the table must be
- * in the order strcmp gives, byte by byte: _Bool before auto, since '_' comes
- * before the lowercase letters.
+ * looked up, and most are not keywords, so the word's letters are read in
+ * turn, each choosing among the keywords that start so, until one is left,
+ * whose remaining letters the word must end with. Most names are told from
+ * every keyword by their first letter or two.
  */
-static enum token_kind keyword_or_ident(const char *start, size_t len)
+static enum token_kind keyword_or_ident(const char *s, size_t len)
 {
-    size_t lo = 0, hi = ARRAY_SIZE(keywords);   /* the keyword, if any, is in [lo, hi) */
-    size_t mid;
-    int cmp;
-
-    while (lo < hi) {
-        mid = lo + (hi - lo) / 2;
-        cmp = strncmp(keywords[mid].name, start, len);
-        if (cmp == 0 && keywords[mid].name[len] != '\0')
-            cmp = 1;    /* the keyword is longer, as int is than the name in: it comes after */
-        if (cmp == 0)
-            return keywords[mid].kind;
-        if (cmp < 0)
-            lo = mid + 1;
-        else
-            hi = mid;
+    switch (at(s, len, 0)) {
+    case '_':
+        switch (at(s, len, 1)) {
+        case 'A':
+            return ends(s, len, 2, "lignof", TOK_ALIGNOF);
+        case 'B':
+            return ends(s, len, 2, "ool", TOK_BOOL);
+        case 'C':
+            return ends(s, len, 2, "omplex", TOK_COMPLEX);
+        case 'G':
+            return ends(s, len, 2, "eneric", TOK_GENERIC);
+        case 'S':
+            return ends(s, len, 2, "tatic_assert", TOK_STATIC_ASSERT);
+        case '_':
+            switch (at(s, len, 2)) {
+            case 'b':       /* __builtin_, then o or v */
+                if (at(s, len, 10) == 'o')
+                    return ends(s, len, 3, "uiltin_offsetof", TOK_BUILTIN_OFFSETOF);
+                return ends(s, len, 3, "uiltin_va_arg", TOK_BUILTIN_VA_ARG);
+            case 'e':
+                return ends(s, len, 3, "xtension__", TOK_EXTENSION);
+            case 'r':       /* __restrict, GCC's spelling of restrict, which some headers use */
+                return ends(s, len, 3, "estrict", TOK_RESTRICT);
+            }
+        }
+        return TOK_IDENT;
+    case 'a':
+        return ends(s, len, 1, "uto", TOK_AUTO);
+    case 'b':
+        return ends(s, len, 1, "reak", TOK_BREAK);
+    case 'c':
+        switch (at(s, len, 1)) {
+        case 'a':
+            return ends(s, len, 2, "se", TOK_CASE);
+        case 'h':
+            return ends(s, len, 2, "ar", TOK_CHAR);
+        case 'o':
+            if (at(s, len, 3) == 's')
+                return ends(s, len, 2, "nst", TOK_CONST);
+            return ends(s, len, 2, "ntinue", TOK_CONTINUE);
+        }
+        return TOK_IDENT;
+    case 'd':
+        if (at(s, len, 1) == 'e')
+            return ends(s, len, 2, "fault", TOK_DEFAULT);
+        if (at(s, len, 1) == 'o')
+            return len == 2 ? TOK_DO : ends(s, len, 2, "uble", TOK_DOUBLE);
+        return TOK_IDENT;
+    case 'e':
+        switch (at(s, len, 1)) {
+        case 'l':
+            return ends(s, len, 2, "se", TOK_ELSE);
+        case 'n':
+            return ends(s, len, 2, "um", TOK_ENUM);
+        case 'x':
+            return ends(s, len, 2, "tern", TOK_EXTERN);
+        }
+        return TOK_IDENT;
+    case 'f':
+        if (at(s, len, 1) == 'l')
+            return ends(s, len, 2, "oat", TOK_FLOAT);
+        return ends(s, len, 1, "or", TOK_FOR);
+    case 'g':
+        return ends(s, len, 1, "oto", TOK_GOTO);
+    case 'i':
+        if (at(s, len, 1) == 'f')
+            return ends(s, len, 2, "", TOK_IF);
+        if (at(s, len, 2) == 'l')
+            return ends(s, len, 1, "nline", TOK_INLINE);
+        return ends(s, len, 1, "nt", TOK_INT);
+    case 'l':
+        return ends(s, len, 1, "ong", TOK_LONG);
+    case 'r':
+        if (at(s, len, 1) != 'e')
+            return TOK_IDENT;
+        switch (at(s, len, 2)) {
+        case 'g':
+            return ends(s, len, 3, "ister", TOK_REGISTER);
+        case 's':
+            return ends(s, len, 3, "trict", TOK_RESTRICT);
+        case 't':
+            return ends(s, len, 3, "urn", TOK_RETURN);
+        }
+        return TOK_IDENT;
+    case 's':
+        switch (at(s, len, 1)) {
+        case 'h':
+            return ends(s, len, 2, "ort", TOK_SHORT);
+        case 'i':
+            if (at(s, len, 2) == 'g')
+                return ends(s, len, 3, "ned", TOK_SIGNED);
+            return ends(s, len, 2, "zeof", TOK_SIZEOF);
+        case 't':
+            if (at(s, len, 2) == 'a')
+                return ends(s, len, 3, "tic", TOK_STATIC);
+            return ends(s, len, 2, "ruct", TOK_STRUCT);
+        case 'w':
+            return ends(s, len, 2, "itch", TOK_SWITCH);
+        }
+        return TOK_IDENT;
+    case 't':
+        return ends(s, len, 1, "ypedef", TOK_TYPEDEF);
+    case 'u':
+        if (at(s, len, 2) == 'i')
+            return ends(s, len, 1, "nion", TOK_UNION);
+        return ends(s, len, 1, "nsigned", TOK_UNSIGNED);
+    case 'v':
+        if (at(s, len, 2) == 'i')
+            return ends(s, len, 1, "oid", TOK_VOID);
+        return ends(s, len, 1, "olatile", TOK_VOLATILE);
+    case 'w':
+        return ends(s, len, 1, "hile", TOK_WHILE);
     }
     return TOK_IDENT;
 }

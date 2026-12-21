@@ -1,7 +1,7 @@
 /*
- * Every keyword, each where it means itself. The scanner finds keywords by a
- * binary search, so if keywords[] were out of order, some of them would be read
- * as names, and this file would be rejected.
+ * Every keyword, each where it means itself. The scanner finds keywords letter
+ * by letter, so if a branch were wrong, some of them would be read as names,
+ * and this file would be rejected.
  */
 typedef struct S { int a; } S;
 union U { long l; };
