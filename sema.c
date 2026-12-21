@@ -383,16 +383,16 @@ static int has_attribute_called(const struct node *attrs, const char *name)
 /*
  * Is one of the attributes attrs one that changes a layout in a way chk
  * doesn't compute (GNU C)? mode and vector_size change a type's size;
- * ms_struct and gcc_struct lay out a struct as another compiler would;
- * packed, and with aligned_too aligned, are yet to come, on a struct or a
- * member (see ROADMAP.md, "Layout design"). A layout they would change isn't
- * known, so that a size is never wrong.
+ * ms_struct and gcc_struct lay out a struct as another compiler would; with
+ * aligned_too, aligned, yet to come on a struct or a member (see ROADMAP.md,
+ * "Layout design"). A layout they would change isn't known, so that a size
+ * is never wrong.
  */
 static int changes_layout(const struct node *attrs, int aligned_too)
 {
-    return has_attribute_called(attrs, "packed") || has_attribute_called(attrs, "mode") ||
-        has_attribute_called(attrs, "vector_size") || has_attribute_called(attrs, "ms_struct") ||
-        has_attribute_called(attrs, "gcc_struct") || (aligned_too && has_attribute_called(attrs, "aligned"));
+    return has_attribute_called(attrs, "mode") || has_attribute_called(attrs, "vector_size") ||
+        has_attribute_called(attrs, "ms_struct") || has_attribute_called(attrs, "gcc_struct") ||
+        (aligned_too && has_attribute_called(attrs, "aligned"));
 }
 
 /* Is n a declaration at file scope, in unit, of the function f's name? */
@@ -2085,8 +2085,8 @@ static int is_known_enum(const struct type *t)
 
 /*
  * Does a typedef the type t was named by have an attribute that changes its
- * layout in a way chk doesn't compute, as mode does (GNU C)? Its aligned
- * chk does: see typedef_alignment.
+ * layout in a way chk doesn't compute, as mode does (GNU C)? Its aligned chk
+ * does: see typedef_alignment; packed GCC ignores on a typedef.
  */
 static int is_named_unknown(const struct type *t)
 {
@@ -2233,6 +2233,7 @@ static void lay_out(const struct sema *s, struct node *n)
     struct node *tag = tag_of(n), *f;
     struct u64 pos = u64_zero(), end = u64_zero(), size, align;
     unsigned long a, natural, width, most = 1;
+    int packed = has_attribute_called(n->attrs, "packed"), loose;   /* on its body: GCC ignores it on struct S; */
 
     if (changes_layout(n->attrs, 1) || changes_layout(tag->attrs, 1))
         return;
@@ -2250,6 +2251,9 @@ static void lay_out(const struct sema *s, struct node *n)
         a = align.part[0];          /* no more than 2^28, which a typedef's aligned allows */
         a |= align.part[1] << 16;
         natural = a;
+        loose = packed || has_attribute_called(f->attrs, "packed");    /* GNU C's packed: 1-aligned */
+        if (loose)
+            a = 1;
         if (n->pack != 0 && a > (unsigned long)n->pack)
             a = (unsigned long)n->pack;
         if (f->lhs != NULL) {       /* a bit-field */
@@ -2258,11 +2262,13 @@ static void lay_out(const struct sema *s, struct node *n)
             width = f->lhs->value.part[0];  /* no more than 64 */
             if (width == 0)             /* #pragma pack doesn't move it less */
                 a = natural;
+            else if (n->pack != 0)      /* which then counts, not packed, for the struct's alignment */
+                a = natural < (unsigned long)n->pack ? natural : (unsigned long)n->pack;
             if (n->kind == NODE_UNION)
                 ;
             else if (width == 0)
                 pos = round_up(pos, 8 * a);
-            else if (n->pack == 0 && spans_too_many(pos, width, 8 * a, 8 * size.part[0]))
+            else if (n->pack == 0 && !loose && spans_too_many(pos, width, 8 * a, 8 * size.part[0]))
                 pos = round_up(pos, 8 * a);
             size = u64_from(width);
         } else {

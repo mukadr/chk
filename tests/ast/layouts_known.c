@@ -1,5 +1,5 @@
 /* options: -std=gnu11 --target=x86_64-linux */
-/* Which layouts chk knows, shown as enumerators' values: a struct's, a union's, an array of them, and one with a bit-field; but not one with a bit-field whose width isn't known, as chk reads no floating constant, nor yet one with packed or aligned on the struct or a member, nor one of a type that mode or vector_size changes, so that no size is wrong. */
+/* Which layouts chk knows, shown as enumerators' values: a struct's, a union's, an array of them, and one with a bit-field; and packed ones; but not one with a bit-field whose width isn't known, as chk reads no floating constant, nor yet one with aligned on the struct or a member, nor one of a type that mode or vector_size changes, so that no size is wrong. */
 typedef int si __attribute__((mode(SI)));
 typedef int v4 __attribute__((vector_size(16)));
 struct S { char c; int i; };

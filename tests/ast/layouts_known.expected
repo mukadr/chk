@@ -54,10 +54,10 @@ unit
     enumerator WIDTH_NOT_KNOWN
       unary sizeof : unsigned long
         type struct L@8:8
-    enumerator PACKED
+    enumerator PACKED = 5
       unary sizeof : unsigned long
         type struct P@9:8
-    enumerator PACKED_MEMBER
+    enumerator PACKED_MEMBER = 5
       unary sizeof : unsigned long
         type struct M@10:8
     enumerator ALIGNED_MEMBER

@@ -1599,7 +1599,12 @@ has, when it starts at the next unit; under `#pragma pack` it never moves. A zer
 moves the next member to its type's full alignment, even under pack. A named bit-field aligns
 the struct as its type would; an unnamed one does on aarch64 alone, which the target says. A
 union's bit-field is as big as its bytes. A width whose value isn't known yet leaves the layout
-unknown. The tests of each target were made by the fuzzer.
+unknown. The tests of each target were made by the fuzzer. `packed` (295), on a struct's body or
+on a member, makes a member 1-aligned, even one of an aligned typedef, and a bit-field never
+moves to a unit of its type; but under `#pragma pack` a bit-field aligns the struct as its type
+would, capped by the pack, packed or not, as GCC's `update_alignment_for_field` has it. GCC
+ignores `packed` on a tag declared without a body and on a typedef, and so does chk. The fuzzer
+checked 3500 structs with them, some under `#pragma pack`, each size known.
 
 Steps, in order: attributes after a `}` (287); the alignments of basic types, arrays and enums,
 `_Alignof` and `__alignof__` given values (288); `#pragma pack` (289), first, as a struct
