@@ -421,7 +421,11 @@ static struct type *typedef_type(struct parser *p)
     if (p->tok.kind != TOK_IDENT)
         return NULL;
     sym = lookup(p, p->tok);
-    return sym != NULL && sym->is_typedef ? sym->type : NULL;
+    if (sym == NULL || !sym->is_typedef)
+        return NULL;
+    if (sym->decl != NULL && sym->decl->attrs != NULL)
+        return named_type(sym->type, sym->decl);    /* GNU C: its attributes apply to the type */
+    return sym->type;
 }
 
 /*

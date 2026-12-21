@@ -1574,7 +1574,12 @@ struct. A `_Static_assert` whose value is not known yet still passes, so a test 
 known needs one that fails. `#pragma pack` (289) is read by the preprocessor, which keeps the
 value in effect, with a stack for `push` and `pop`; the parser gives each struct or union body
 the one in effect at its `{`, which the tree shows as `pack(1)`. A value that is not 1, 2, 4, 8
-or 16, and a form GCC doesn't know, are ignored, as GCC warns.
+or 16, and a form GCC doesn't know, are ignored, as GCC warns. A typedef with attributes gives a
+use of its name a copy of its type that links to it (290), `named`; its `aligned` sets the type's
+alignment, `_Alignof`'s and `__alignof__`'s both, through typedefs of it too, raising or
+lowering it but not its size, as GCC has it. `aligned` alone is 16, the biggest alignment of
+every target chk knows; of several, the last counts. Its argument is an integer constant, a
+power of 2. An array whose elements are aligned to more than their size is an error, as in GCC.
 
 Steps, in order: attributes after a `}` (287); the alignments of basic types, arrays and enums,
 `_Alignof` and `__alignof__` given values (288); `#pragma pack` (289), first, as a struct

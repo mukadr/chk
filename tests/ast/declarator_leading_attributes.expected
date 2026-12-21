@@ -12,7 +12,7 @@ unit
   typedef int T
   typedef int U
     attribute aligned
-      number 16
+      number 16 : int
   struct S
     field int x
     field int

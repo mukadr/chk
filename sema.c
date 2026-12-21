@@ -609,6 +609,24 @@ static void shape_error(const struct node *n, const char *what)
 }
 
 static int has_flexible(const struct sema *s, const struct type *t);
+static int known_size(const struct sema *s, const struct type *t, struct u64 *size);
+static int known_align(const struct sema *s, const struct type *t, int preferred, struct u64 *align);
+
+/*
+ * GNU C: is t an array whose elements are aligned to more than their size,
+ * which GCC rejects, as no element after the first could be aligned: an array
+ * of a typedef char c8 __attribute__((aligned(8))).
+ */
+static int is_overaligned_array(const struct sema *s, const struct type *t)
+{
+    struct u64 size, align, rem;
+
+    if (t->kind != TY_ARRAY || !known_size(s, t->base, &size) || !known_align(s, t->base, 0, &align) ||
+        u64_is_zero(size))
+        return 0;
+    u64_div(size, align, &rem);
+    return !u64_is_zero(rem);
+}
 
 /*
  * The types that can't exist (C99 6.7.5.2-3), in the type of the node n, a
@@ -639,6 +657,8 @@ static void check_shape(const struct sema *s, const struct node *n)
             shape_error(n, "an array of arrays of unknown size");   /* C99 6.7.5.2p1: of incomplete elements */
         if (t->kind == TY_ARRAY && !s->gnu && has_flexible(s, t->base))  /* C99 6.7.2.1p2; GNU C allows it */
             shape_error(n, "an array of a type with a flexible array member");
+        if (is_overaligned_array(s, t))
+            type_error(n, "is an array whose elements are aligned to more than their size, which GCC doesn't allow");
     }
     /* C99 6.7.3p2: restrict qualifies only a pointer to an object, at any level of the type */
     for (t = n->type; t != NULL; t = t->base) {
@@ -2080,7 +2100,8 @@ static int known_size(const struct sema *s, const struct type *t, struct u64 *si
  * The alignment of the type t, in *align, as known_size has its size: a
  * basic type's or a pointer's, which the target gives, an enum's, its
  * integer type's, or an array's, its elements', even of variable length; in
- * GNU C, void's, 1, or a function's, which the target gives, its code's. With
+ * GNU C, void's, 1, or a function's, which the target gives, its code's; and
+ * one named by a typedef with aligned, that (see typedef_alignment). With
  * preferred, GCC's preferred one,
  * which its __alignof__ gives, and which differs on i386 alone, else the one
  * a member of a struct gets, which _Alignof gives (C11 6.5.3.4). 0 if it
@@ -2088,10 +2109,21 @@ static int known_size(const struct sema *s, const struct type *t, struct u64 *si
  */
 static int known_align(const struct sema *s, const struct type *t, int preferred, struct u64 *align)
 {
+    const struct node *d;
+
     if (t == NULL)
         return 0;
-    while (t->kind == TY_ARRAY)
+    for (;;) {
+        for (d = t->named; d != NULL; d = d->type->named) {     /* GNU C: through typedefs of typedefs */
+            if (d->aligned != 0) {
+                *align = u64_from((unsigned long)d->aligned);
+                return 1;
+            }
+        }
+        if (t->kind != TY_ARRAY)
+            break;
         t = t->base;
+    }
     if (has_gnu_size(s, t)) {
         *align = u64_from(t->kind == TY_FUNC ? (unsigned long)s->target->function_align : 1);
         return 1;
@@ -2103,6 +2135,9 @@ static int known_align(const struct sema *s, const struct type *t, int preferred
     }
     return 0;
 }
+
+/* The alignment GNU C's aligned gives without an argument: the biggest any type has, 16 on every target chk knows. */
+#define BIGGEST_ALIGNMENT 16
 
 /*
  * The value of _Alignof n, in *v, if it is known (see known_align). GNU C's
@@ -4708,6 +4743,42 @@ static struct type *statement_expression_type(struct sema *s, struct node *n)
 }
 
 /*
+ * GNU C: the alignment the attributes attrs of a typedef give it, as GCC has
+ * it, or 0 if none of them is aligned: aligned(n) gives n, which must be an
+ * integer constant, a power of 2, and aligned alone the biggest. Of several,
+ * the last, as GCC has it on a typedef. It may lower the type's alignment as
+ * well as raise it, as typedef int i2 __attribute__((aligned(2))) does.
+ */
+static int typedef_alignment(struct sema *s, const struct node *attrs)
+{
+    struct node *arg;
+    struct u64 v;
+    struct token t;
+    int align = 0, n;
+
+    for (; attrs != NULL; attrs = attrs->next) {
+        t = bare_attribute(attrs->tok);
+        if (!(t.len == 7 && strncmp(t.start, "aligned", 7) == 0))
+            continue;
+        arg = attrs->lhs;
+        if (arg == NULL) {
+            n = BIGGEST_ALIGNMENT;
+        } else {
+            check_expression(s, arg);
+            if (evaluate(s, arg, &v) != CONSTANT || !is_integer(arg->etype))
+                error_at(arg->tok, "the alignment of 'aligned' must be an integer constant expression");
+            if (is_negative_value(s, v, converted(arg->etype)) || u64_is_zero(v) ||
+                !u64_is_zero(u64_and(v, u64_sub(v, u64_from(1)))) || u64_cmp(v, u64_from(1UL << 28)) > 0) {
+                error_at(arg->tok, "the alignment of 'aligned' must be a power of 2, at most 2^28");
+            }
+            n = (int)(v.part[0] | v.part[1] << 16);     /* no more than 2^28 */
+        }
+        align = n;
+    }
+    return align;
+}
+
+/*
  * A declaration's node: var, func, typedef, or the body of a struct, union or
  * enum, or an asm statement at file scope. A function's body is a statement,
  * and is checked by check().
@@ -4768,6 +4839,8 @@ static void check_declaration(struct sema *s, struct node *n)
         check_shape(s, n);
         check_type(s, n->type);
         note_transparent(n->type, n->attrs);
+        if (s->gnu)
+            n->aligned = typedef_alignment(s, n->attrs);
         check_variable_size(s, n);
         check_redeclaration(s, n);
         break;

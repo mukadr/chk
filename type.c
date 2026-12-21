@@ -43,6 +43,21 @@ struct type *qualified(struct type *t, int quals)
 }
 
 /*
+ * GNU C: t, as a use of the name of typedef_node gives it, when the typedef
+ * has attributes: a copy that links to it, so that its aligned applies to
+ * this use, as the kernel's typedef u64 __aligned_u64 __attribute__((aligned(8)))
+ * is 8-aligned on i386 too. t itself is shared, a basic type by every use.
+ */
+struct type *named_type(struct type *t, struct node *typedef_node)
+{
+    struct type *u = derived(t->kind, t->base);
+
+    *u = *t;
+    u->named = typedef_node;
+    return u;
+}
+
+/*
  * t with no qualifiers: at the top, and in an array's elements, as an array is
  * as qualified as they are (C23 6.2.5). What __typeof_unqual__ makes of it.
  */

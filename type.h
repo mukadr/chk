@@ -73,11 +73,14 @@ struct type {
     int auto_type;          /* TY_TYPEOF: 1 for __auto_type, whose expression is its object's initializer,
                                converted as a value is */
     struct node *attrs;     /* TY_PTR: attribute nodes written after its '*', in GNU C, or NULL */
+    struct node *named;     /* the typedef node whose name gave this type, if it has attributes, which
+                               apply to the type too (GNU C), or NULL: see named_type */
 };
 
 struct type *type_basic(enum type_kind kind);
 struct type *qualified(struct type *t, int quals);
 struct type *without_quals(struct type *t);
+struct type *named_type(struct type *t, struct node *typedef_node);
 struct type *pointer_to(struct type *base);
 struct type *array_of(struct type *base, struct node *size);
 struct type *func_returning(struct type *base, struct node *params);

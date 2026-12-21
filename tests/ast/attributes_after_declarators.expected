@@ -19,7 +19,7 @@ unit
     param void
   typedef int T
     attribute aligned
-      number 16
+      number 16 : int
   typedef int U
     attribute may_alias
   struct S
