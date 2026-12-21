@@ -1,5 +1,5 @@
 CC = cc
-CFLAGS = -std=c11 -Wall -Wextra -pedantic -g -O2
+CFLAGS = -std=c11 -Wall -Wextra -pedantic -g -O3
 
 OBJS = main.o alloc.o builtins.o names.o scanner.o pp.o parser.o ast.o type.o target.o sema.o
 HDRS = alloc.h ast.h builtins.h chk.h names.h options.h parser.h pp.h scanner.h sema.h target.h type.h

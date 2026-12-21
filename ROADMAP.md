@@ -603,6 +603,8 @@ its own headers can be checked without running `cpp` first.
   and `__builtin_choose_expr` have room for a third child where a type keeps its definition.
   Moving `value_known` next to the node kind also fills a gap. On x86-64 the two node sizes
   are now 112 and 240 bytes.
+- **The build uses `-O3`** (step 323). With GCC 16 on x86-64, chk used about 5% less user CPU
+  time checking the kernel than with `-O2`. The executable gained about 35 KiB of code.
 - **Predefined macros:** the fixed ones are ordinary table entries, defined by `predefine` as if
   by `#define`; `__LINE__` and `__FILE__` are worked out where they are used. None of them may be
   defined or undefined. `SOURCE_DATE_EPOCH` fixes `__DATE__` and `__TIME__` for the tests.
@@ -1701,7 +1703,7 @@ declared twice in one struct or union is an error (154), where an anonymous stru
 members count as the outer one's, however deep. Two declarations of one name with linkage in one
 scope must have compatible types (155a, see "Type compatibility design"); a function declared with
 `()` agrees with a prototype only if a call with no prototype, which promotes its arguments, would
-pass each parameter its own type, and there is no `...` (155b). The build uses `-O2` (156), which
+pass each parameter its own type, and there is no `...` (155b). The build moved to `-O2` (156), which
 showed that a declaration with no storage class kept stack garbage as its storage class's kind:
 the token is now emptied whole (157). Two declarations of one name must have the same linkage:
 `static`, then `extern` or a function with no storage class, is internal twice, but `static`
