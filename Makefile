@@ -15,11 +15,11 @@ alloc.o: alloc.h
 builtins.o: builtins.h chk.h
 scanner.o: alloc.h chk.h scanner.h
 pp.o: alloc.h builtins.h chk.h options.h pp.h scanner.h target.h type.h
-parser.o: alloc.h ast.h chk.h options.h parser.h pp.h scanner.h target.h type.h
+parser.o: alloc.h ast.h builtins.h chk.h options.h parser.h pp.h scanner.h target.h type.h
 ast.o: alloc.h ast.h scanner.h type.h
-type.o: alloc.h type.h
+type.o: alloc.h scanner.h type.h
 target.o: chk.h scanner.h target.h type.h
-sema.o: alloc.h ast.h scanner.h sema.h target.h type.h
+sema.o: alloc.h ast.h chk.h options.h scanner.h sema.h target.h type.h
 
 test: chk
 	CC="$(CC)" sh tests/run.sh
