@@ -988,6 +988,10 @@ Steps, in order:
     `&` takes the name of an object of type void (279), such as the kernel's linker symbol
     `extern const void __start_notes`. In C chk keeps C99's rule that no void expression is an
     lvalue, though GCC takes `&` of a qualified void object even with `-pedantic-errors`.
+    A value of one of a union's members' types may be cast to the union (280), as the kernel's
+    `(union ibs_fetch_ctl)config` is: the operand's type, converted as a value's is, must be a
+    member's, so neither a null pointer constant nor a `void *` stands in for a pointer member.
+    Of a constant, the cast is a constant.
 
 Each is several steps; the survey's first errors pick the order within them. Some steps fix what the
 survey shows chk did wrong all along: pp-numbers (202), which the scanner read as constants, so

@@ -1,0 +1,54 @@
+unit
+  union ibs_fetch_ctl
+    field unsigned long long val
+    struct
+      field unsigned long long fetch_maxcnt
+        number 16 : int
+    field struct (anonymous)@5:12 bits
+  union U
+    field long l
+    field int *p
+    field void (*fp)(void)
+  var int a[3]
+  func void fn
+    param void
+  var const long fixed
+    number 2 : int
+  var union U@7:7 as_number
+    cast union U@7:7 : union U@7:7
+      number 3L : long
+  var union U@7:7 as_address
+    cast union U@7:7 : union U@7:7
+      unary & : int *
+        index : int
+          ident a -> var 8:5 : int [3]
+          number 1 : int
+  func unsigned long long count
+    param unsigned long long config
+    block
+      var union ibs_fetch_ctl@3:7 fetch_ctl
+        cast union ibs_fetch_ctl@3:7 : union ibs_fetch_ctl@3:7
+          ident config -> param 13:45 : unsigned long long
+      var union U@7:7 u
+      expr
+        assign = : union U@7:7
+          ident u -> var 16:13 : union U@7:7
+          cast union U@7:7 : union U@7:7
+            ident a -> var 8:5 : int [3]
+      expr
+        assign = : union U@7:7
+          ident u -> var 16:13 : union U@7:7
+          cast union U@7:7 : union U@7:7
+            ident fn -> func 9:6 : void (void)
+      expr
+        assign = : union U@7:7
+          ident u -> var 16:13 : union U@7:7
+          cast union U@7:7 : union U@7:7
+            ident fixed -> var 10:12 : const long
+      return
+        binary + : long
+          dot fetch_maxcnt -> field 5:33 : unsigned long long
+            dot bits -> field 5:54 : struct (anonymous)@5:12
+              ident fetch_ctl -> var 15:25 : union ibs_fetch_ctl@3:7
+          dot l -> field 7:16 : long
+            ident u -> var 16:13 : union U@7:7

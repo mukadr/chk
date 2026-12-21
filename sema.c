@@ -2157,13 +2157,34 @@ static int is_floating(const struct type *t)
 }
 
 /*
+ * GNU C: has the union u a member whose type, unqualified, is compatible
+ * with the type t of an operand, converted as a value is, as GCC has it? An
+ * array is then a pointer to its first element and a function a pointer to
+ * it, but no null pointer constant or void * stands in for another pointer.
+ */
+static int has_member_of_type(const struct sema *s, struct type *u, struct type *t)
+{
+    struct node *body = body_of(s, u->decl), *field;
+
+    if (body == NULL)
+        return 0;
+    for (field = body->lhs; field != NULL; field = field->next) {
+        if (field->kind == NODE_FIELD && compatible(unqualified(field->type), converted(t)))
+            return 1;
+    }
+    return 0;
+}
+
+/*
  * The type of the cast n (C99 6.5.4): the type cast to, a value without its
  * qualifiers. It casts to void, which throws any value away, or else from a
  * scalar to a scalar: an array or a function operand is converted to a
  * pointer first, but a struct is no scalar, nor void, which has no value. A
  * pointer and a floating number can't be cast to each other, as an integer
  * can be cast to a pointer and back. GNU C casts a struct or union to its own
- * type too, as GCC has it, which the kernel's (sockptr_t) dst does.
+ * type too, as GCC has it, which the kernel's (sockptr_t) dst does; and to a
+ * union the value of one of its members' types, which it then holds, as the
+ * kernel's (union ibs_fetch_ctl)config does. See has_member_of_type.
  */
 static struct type *cast_type(const struct sema *s, struct node *n)
 {
@@ -2174,6 +2195,8 @@ static struct type *cast_type(const struct sema *s, struct node *n)
         return to;
     if (s->gnu && (to->kind == TY_STRUCT || to->kind == TY_UNION) && n->lhs->etype != NULL &&
         compatible(to, unqualified(n->lhs->etype)))
+        return to;
+    if (s->gnu && to->kind == TY_UNION && n->lhs->etype != NULL && has_member_of_type(s, to, n->lhs->etype))
         return to;
     if (!is_scalar(to))
         error_at(n->tok, "a cast must be to void or to a scalar type: a number or a pointer");
@@ -4059,6 +4082,9 @@ static enum init_constness init_constant_kind(struct sema *s, const struct node 
         }
     case NODE_CAST:
         a = init_constant(s, n->lhs);
+        if (n->type->kind == TY_UNION && n->etype != NULL && !compatible(unqualified(n->type),
+            unqualified(n->lhs->etype)))
+            return a;       /* GNU C: a member's value, which the union holds */
         if (is_arithmetic(n->type) && a == ADDRESS_CONSTANT && is_address_wide(s, n->type))
             return ADDRESS_CONSTANT;
         if (is_arithmetic(n->type))
