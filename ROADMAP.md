@@ -966,6 +966,8 @@ Steps, in order:
     then. When the condition waits for a struct's layout, so does the result unless neither arm
     is a constant: chk can't tell which is taken, so `sizeof (struct S) == 12 && g` is
     accepted, where GCC, knowing the layout, may reject it.
+    `__FUNCTION__` and `__PRETTY_FUNCTION__` are declared in every function body as `__func__`
+    is (273), which in C they are the same as.
 
 Each is several steps; the survey's first errors pick the order within them. Some steps fix what the
 survey shows chk did wrong all along: pp-numbers (202), which the scanner read as constants, so

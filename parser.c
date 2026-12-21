@@ -3074,6 +3074,23 @@ static struct node *parse_parameter_list(struct parser *p)
     return first;
 }
 
+/* Declare name as __func__ is, at the '{' that is the current token: see declare_func_name. */
+static void declare_func_name_as(struct parser *p, const char *name)
+{
+    struct node *var;
+
+    var = new_leaf(NODE_VAR, p->tok);
+    var->tok.kind = TOK_IDENT;
+    var->tok.start = name;
+    var->tok.len = (int)strlen(name);
+    var->storage = p->tok;
+    var->storage.kind = TOK_STATIC;
+    var->storage.start = "static";
+    var->storage.len = 6;
+    var->type = array_of(qualified(type_basic(TY_CHAR), Q_CONST), NULL);
+    declare(p, var);
+}
+
 /*
  * Declare __func__ for the body of a function definition, which starts at the
  * current token, its '{'. C99 6.4.2.2 declares it right after that brace, as
@@ -3083,21 +3100,16 @@ static struct node *parse_parameter_list(struct parser *p)
  * with the function's name. It is a var node of its own, placed at the brace,
  * and in no block's list: only the names that mean it are linked to it. Its
  * size and value, the name, are for the semantic phase, when it needs them.
+ * GNU C declares __FUNCTION__ and __PRETTY_FUNCTION__ so too, as GCC has them
+ * in C: the function's name, as __func__ is.
  */
 static void declare_func_name(struct parser *p)
 {
-    struct node *var;
-
-    var = new_leaf(NODE_VAR, p->tok);
-    var->tok.kind = TOK_IDENT;
-    var->tok.start = "__func__";
-    var->tok.len = 8;
-    var->storage = p->tok;
-    var->storage.kind = TOK_STATIC;
-    var->storage.start = "static";
-    var->storage.len = 6;
-    var->type = array_of(qualified(type_basic(TY_CHAR), Q_CONST), NULL);
-    declare(p, var);
+    declare_func_name_as(p, "__func__");
+    if (p->pp.options->gnu) {
+        declare_func_name_as(p, "__FUNCTION__");
+        declare_func_name_as(p, "__PRETTY_FUNCTION__");
+    }
 }
 
 /*

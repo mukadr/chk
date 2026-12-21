@@ -1,0 +1,18 @@
+unit
+  func int puts
+    param const char *
+  func void warn
+    param void
+    block
+      expr
+        call : int
+          ident puts -> func 3:5 : int (const char *)
+          ident __PRETTY_FUNCTION__ -> var 5:1 : const char []
+      expr
+        call : int
+          ident puts -> func 3:5 : int (const char *)
+          ident __FUNCTION__ -> var 5:1 : const char []
+      expr
+        call : int
+          ident puts -> func 3:5 : int (const char *)
+          ident __func__ -> var 5:1 : const char []
