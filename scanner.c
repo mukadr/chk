@@ -7,11 +7,6 @@
 #include "chk.h"
 #include "scanner.h"
 
-struct keyword {
-    const char *name;
-    enum token_kind kind;
-};
-
 
 /*
  * A backslash at the end of a line joins it to the next (C99 5.1.1.2,
@@ -739,62 +734,100 @@ static enum token_kind keyword_or_ident(const char *s, size_t len)
 }
 
 /*
- * GCC's other spellings of keywords, and its own keywords, which GNU C has and
- * C doesn't: chk's C keeps the names reserved to the compiler for what the
- * system headers need, which is only __restrict and __extension__; typeof is
- * C23's, and GNU C's. Sorted, as strcmp orders them.
+ * GNU C: kind if the word start, of len bytes, goes on from byte pos as rest
+ * does, alone or followed by __; else TOK_IDENT. GCC spells many of its
+ * keywords both ways, as __inline and __inline__. As for ends(), the word's
+ * first pos bytes have matched.
  */
-static const struct keyword gnu_keywords[] = {
-    { "_Float128", TOK_FLOATN },
-    { "_Float32", TOK_FLOATN },
-    { "_Float32x", TOK_FLOATN },
-    { "_Float64", TOK_FLOATN },
-    { "_Float64x", TOK_FLOATN },
-    { "__alignof", TOK_ALIGNOF },
-    { "__alignof__", TOK_ALIGNOF },
-    { "__asm", TOK_ASM },
-    { "__asm__", TOK_ASM },
-    { "__attribute", TOK_ATTRIBUTE },
-    { "__attribute__", TOK_ATTRIBUTE },
-    { "__auto_type", TOK_AUTO_TYPE },
-    { "__builtin_choose_expr", TOK_CHOOSE_EXPR },
-    { "__builtin_has_attribute", TOK_HAS_ATTRIBUTE },
-    { "__builtin_types_compatible_p", TOK_TYPES_COMPATIBLE },
-    { "__complex", TOK_COMPLEX },
-    { "__complex__", TOK_COMPLEX },
-    { "__const", TOK_CONST },
-    { "__const__", TOK_CONST },
-    { "__inline", TOK_INLINE },
-    { "__inline__", TOK_INLINE },
-    { "__int128", TOK_INT128 },
-    { "__label__", TOK_LABEL },
-    { "__restrict__", TOK_RESTRICT },
-    { "__seg_fs", TOK_SEG_FS },
-    { "__seg_gs", TOK_SEG_GS },
-    { "__signed", TOK_SIGNED },
-    { "__signed__", TOK_SIGNED },
-    { "__typeof", TOK_TYPEOF },
-    { "__typeof__", TOK_TYPEOF },
-    { "__typeof_unqual", TOK_TYPEOF_UNQUAL },
-    { "__typeof_unqual__", TOK_TYPEOF_UNQUAL },
-    { "__volatile", TOK_VOLATILE },
-    { "__volatile__", TOK_VOLATILE },
-    { "asm", TOK_ASM },
-    { "typeof", TOK_TYPEOF }
-};
+static enum token_kind ends_maybe_underscores(const char *start, size_t len, size_t pos, const char *rest,
+    enum token_kind kind)
+{
+    if (len >= pos + 2 && start[len - 1] == '_' && start[len - 2] == '_' &&
+        ends(start, len - 2, pos, rest, kind) == kind)
+        return kind;
+    return ends(start, len, pos, rest, kind);
+}
 
 /*
  * The kind of the identifier t in GNU C: the keyword it spells if it is one
- * of GCC's other spellings, such as __volatile__, or TOK_IDENT. Its text
- * stays as written, so an error shows it that way.
+ * of GCC's other spellings of keywords, such as __volatile__, or of its own
+ * keywords, which GNU C has and C doesn't; else TOK_IDENT. chk's C keeps the
+ * names reserved to the compiler for what the system headers need, which is
+ * only __restrict and __extension__; typeof is C23's, and GNU C's. The word's
+ * letters are read in turn, as keyword_or_ident() reads them. Its text stays
+ * as written, so an error shows it that way.
  */
 enum token_kind gnu_keyword(const struct token *t)
 {
-    size_t i;
+    const char *s = t->start;
+    size_t len = t->len;
 
-    for (i = 0; i < ARRAY_SIZE(gnu_keywords); i++) {
-        if (strncmp(gnu_keywords[i].name, t->start, t->len) == 0 && gnu_keywords[i].name[t->len] == '\0')
-            return gnu_keywords[i].kind;
+    switch (at(s, len, 0)) {
+    case '_':
+        if (at(s, len, 1) == 'F') {     /* _Float32, _Float32x, _Float64, _Float64x and _Float128 */
+            if (at(s, len, 8) == '8')
+                return ends(s, len, 2, "loat128", TOK_FLOATN);
+            if (at(s, len, 6) == '3')
+                return ends(s, len, 2, at(s, len, 8) == 'x' ? "loat32x" : "loat32", TOK_FLOATN);
+            return ends(s, len, 2, at(s, len, 8) == 'x' ? "loat64x" : "loat64", TOK_FLOATN);
+        }
+        if (at(s, len, 1) != '_')
+            return TOK_IDENT;
+        switch (at(s, len, 2)) {
+        case 'a':
+            switch (at(s, len, 3)) {
+            case 'l':
+                return ends_maybe_underscores(s, len, 3, "lignof", TOK_ALIGNOF);
+            case 's':
+                return ends_maybe_underscores(s, len, 3, "sm", TOK_ASM);
+            case 't':
+                return ends_maybe_underscores(s, len, 3, "ttribute", TOK_ATTRIBUTE);
+            case 'u':
+                return ends(s, len, 3, "uto_type", TOK_AUTO_TYPE);
+            }
+            return TOK_IDENT;
+        case 'b':       /* __builtin_, then c, h or t */
+            switch (at(s, len, 10)) {
+            case 'c':
+                return ends(s, len, 3, "uiltin_choose_expr", TOK_CHOOSE_EXPR);
+            case 'h':
+                return ends(s, len, 3, "uiltin_has_attribute", TOK_HAS_ATTRIBUTE);
+            case 't':
+                return ends(s, len, 3, "uiltin_types_compatible_p", TOK_TYPES_COMPATIBLE);
+            }
+            return TOK_IDENT;
+        case 'c':
+            if (at(s, len, 4) == 'm')
+                return ends_maybe_underscores(s, len, 3, "omplex", TOK_COMPLEX);
+            return ends_maybe_underscores(s, len, 3, "onst", TOK_CONST);
+        case 'i':
+            if (at(s, len, 4) == 'l')
+                return ends_maybe_underscores(s, len, 3, "nline", TOK_INLINE);
+            return ends(s, len, 3, "nt128", TOK_INT128);
+        case 'l':
+            return ends(s, len, 3, "abel__", TOK_LABEL);
+        case 'r':
+            return ends(s, len, 3, "estrict__", TOK_RESTRICT);   /* __restrict is C's too: keyword_or_ident() */
+        case 's':
+            switch (at(s, len, 6)) {
+            case 'f':
+                return ends(s, len, 3, "eg_fs", TOK_SEG_FS);
+            case 'g':
+                return ends(s, len, 3, "eg_gs", TOK_SEG_GS);
+            }
+            return ends_maybe_underscores(s, len, 3, "igned", TOK_SIGNED);
+        case 't':
+            if (at(s, len, 9) == 'u')       /* __typeof_unqual */
+                return ends_maybe_underscores(s, len, 3, "ypeof_unqual", TOK_TYPEOF_UNQUAL);
+            return ends_maybe_underscores(s, len, 3, "ypeof", TOK_TYPEOF);
+        case 'v':
+            return ends_maybe_underscores(s, len, 3, "olatile", TOK_VOLATILE);
+        }
+        return TOK_IDENT;
+    case 'a':
+        return ends(s, len, 1, "sm", TOK_ASM);
+    case 't':
+        return ends(s, len, 1, "ypeof", TOK_TYPEOF);
     }
     return TOK_IDENT;
 }
