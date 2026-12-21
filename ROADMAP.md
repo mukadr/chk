@@ -1584,7 +1584,15 @@ before `S` is laid out: the typedef's alignment isn't known then either. An arra
 are aligned to more than their size is an error, as in GCC.
 A packed enum (291), as the kernel's `__packed` enums are, has the first integer type that holds
 its values starting with `char`, not `int`: unsigned if none is negative. Its values promote to
-`int`, and its enumerators are still ints.
+`int`, and its enumerators are still ints. Structs and unions with no bit-field are laid out
+(293) when their body ends, under the `#pragma pack` in effect: the size and alignment are kept
+on the tag, and each field's offset, in bits, and its alignment in the struct on the field,
+which `__alignof__` of a member gives, 1 under `pack(1)`. `offsetof` adds up its path: each
+member's offset, found through anonymous members, and each index times its element's size. A
+layout chk doesn't compute yet stays unknown rather than wrong: one with a bit-field, or
+`packed` or `aligned` on the struct or a member, and in any type, one that `mode`,
+`vector_size`, `ms_struct` or `gcc_struct` changes. The tests of each target's layout are made
+from GCC's own answers.
 
 Steps, in order: attributes after a `}` (287); the alignments of basic types, arrays and enums,
 `_Alignof` and `__alignof__` given values (288); `#pragma pack` (289), first, as a struct

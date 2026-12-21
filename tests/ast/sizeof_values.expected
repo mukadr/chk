@@ -23,13 +23,13 @@ unit
     enumerator LD = 16
       unary sizeof : unsigned long
         type long double
-    enumerator ST
+    enumerator ST = 4
       unary sizeof : unsigned long
         type struct S@2:8
-    enumerator STA
+    enumerator STA = 8
       unary sizeof : unsigned long
         type struct S@2:8 [2]
-    enumerator LEN
+    enumerator LEN = 4
       unary sizeof : unsigned long
         type char [sizeof (struct S@2:8)]
   var int buf[((sizeof (long)) == 8) ? 1 : (-1)]

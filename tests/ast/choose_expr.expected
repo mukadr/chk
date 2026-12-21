@@ -45,8 +45,8 @@ unit
   struct S
     field int y
   enum
-    enumerator W
-      choose_expr __builtin_choose_expr : int
+    enumerator W = 1
+      choose_expr __builtin_choose_expr -> number 12:58 : int
         binary == : int
           unary sizeof : unsigned long
             type struct S@11:8

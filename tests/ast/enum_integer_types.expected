@@ -13,10 +13,10 @@ unit
   struct P
     field int x
   enum L
-    enumerator L0
+    enumerator L0 = 4
       unary sizeof : unsigned long
         type struct P@4:8
-    enumerator L1
+    enumerator L1 = 5
   var enum L@5:6 l
   func int f
     param void

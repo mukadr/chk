@@ -2,7 +2,7 @@
 enum U { U0, U1 = 5 } u;
 enum N { N0 = -1, N1 } n;
 struct P { int x; };
-enum L { L0 = sizeof (struct P), L1 } l;   /* a value not known yet is taken as not negative */
+enum L { L0 = sizeof (struct P), L1 } l;   /* known once struct P is laid out */
 
 int f(void)
 {

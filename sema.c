@@ -380,6 +380,21 @@ static int has_attribute_called(const struct node *attrs, const char *name)
     return 0;
 }
 
+/*
+ * Is one of the attributes attrs one that changes a layout in a way chk
+ * doesn't compute (GNU C)? mode and vector_size change a type's size;
+ * ms_struct and gcc_struct lay out a struct as another compiler would;
+ * packed, and with aligned_too aligned, are yet to come, on a struct or a
+ * member (see ROADMAP.md, "Layout design"). A layout they would change isn't
+ * known, so that a size is never wrong.
+ */
+static int changes_layout(const struct node *attrs, int aligned_too)
+{
+    return has_attribute_called(attrs, "packed") || has_attribute_called(attrs, "mode") ||
+        has_attribute_called(attrs, "vector_size") || has_attribute_called(attrs, "ms_struct") ||
+        has_attribute_called(attrs, "gcc_struct") || (aligned_too && has_attribute_called(attrs, "aligned"));
+}
+
 /* Is n a declaration at file scope, in unit, of the function f's name? */
 static int declares_same(const struct node *n, const struct node *f)
 {
@@ -2069,19 +2084,46 @@ static int is_known_enum(const struct type *t)
 }
 
 /*
- * The size of the type t, in *size, if it needs no struct's layout: a basic
- * type's or a pointer's, which the target gives, an enum's, its integer
- * type's, or an array's of those, of a constant size; in GNU C, void's or a
- * function's, 1 (see has_gnu_size). 0 if it isn't known yet: a struct, a
- * union, an enum before its body, or an array of variable length.
+ * Does a typedef the type t was named by have an attribute that changes its
+ * layout in a way chk doesn't compute, as mode does (GNU C)? Its aligned
+ * chk does: see typedef_alignment.
+ */
+static int is_named_unknown(const struct type *t)
+{
+    const struct node *d;
+
+    for (d = t->named; d != NULL; d = d->type->named) {
+        if (changes_layout(d->attrs, 0))
+            return 1;
+    }
+    return 0;
+}
+
+/* Is t a struct or union whose layout is known (see lay_out)? Its size and alignment are kept on its tag. */
+static int is_laid_out(const struct type *t)
+{
+    return (t->kind == TY_STRUCT || t->kind == TY_UNION) && t->decl != NULL && t->decl->value_known;
+}
+
+/*
+ * The size of the type t, in *size, if it is known: a basic type's or a
+ * pointer's, which the target gives, an enum's, its integer type's, a struct's
+ * or a union's once it is laid out (see lay_out), or an array's of those, of
+ * a constant size; in GNU C, void's or a function's, 1 (see has_gnu_size). 0
+ * if it isn't known yet: an incomplete type, a struct whose layout chk doesn't
+ * compute yet, or an array of variable length.
  */
 static int known_size(const struct sema *s, const struct type *t, struct u64 *size)
 {
     struct u64 n;
     int overflow;
 
-    if (t == NULL)
+    if (t == NULL || is_named_unknown(t))
         return 0;
+    if (is_laid_out(t)) {
+        *size = t->decl->value;
+        return 1;
+    }
     if (has_gnu_size(s, t)) {
         *size = u64_from(1);
         return 1;
@@ -2099,13 +2141,14 @@ static int known_size(const struct sema *s, const struct type *t, struct u64 *si
 /*
  * The alignment of the type t, in *align, as known_size has its size: a
  * basic type's or a pointer's, which the target gives, an enum's, its
- * integer type's, or an array's, its elements', even of variable length; in
+ * integer type's, a struct's or a union's once it is laid out, or an
+ * array's, its elements', even of variable length; in
  * GNU C, void's, 1, or a function's, which the target gives, its code's; and
  * one named by a typedef with aligned, that (see typedef_alignment). With
  * preferred, GCC's preferred one,
  * which its __alignof__ gives, and which differs on i386 alone, else the one
- * a member of a struct gets, which _Alignof gives (C11 6.5.3.4). 0 if it
- * isn't known yet: a struct, a union, or an enum before its body.
+ * a member of a struct gets, which _Alignof gives (C11 6.5.3.4); a struct's
+ * is its members', so it has no other. 0 if it isn't known yet, as known_size.
  */
 static int known_align(const struct sema *s, const struct type *t, int preferred, struct u64 *align)
 {
@@ -2114,6 +2157,8 @@ static int known_align(const struct sema *s, const struct type *t, int preferred
     if (t == NULL)
         return 0;
     for (;;) {
+        if (is_named_unknown(t))
+            return 0;
         for (d = t->named; d != NULL; d = d->type->named) {     /* GNU C: through typedefs of typedefs */
             if (d->aligned < 0)         /* see typedef_alignment */
                 return 0;
@@ -2126,6 +2171,10 @@ static int known_align(const struct sema *s, const struct type *t, int preferred
             break;
         t = t->base;
     }
+    if (is_laid_out(t)) {           /* the preferred one is the same */
+        *align = u64_from((unsigned long)t->decl->aligned);
+        return 1;
+    }
     if (has_gnu_size(s, t)) {
         *align = u64_from(t->kind == TY_FUNC ? (unsigned long)s->target->function_align : 1);
         return 1;
@@ -2134,6 +2183,95 @@ static int known_align(const struct sema *s, const struct type *t, int preferred
         *align = u64_from((unsigned long)basic_align(s->target, t->kind == TY_ENUM ? enum_integer(t) : t->kind,
             preferred));
         return 1;
+    }
+    return 0;
+}
+
+/* v rounded up to a multiple of align, a power of 2. */
+static struct u64 round_up(struct u64 v, unsigned long align)
+{
+    return u64_and(u64_add(v, u64_from(align - 1)), u64_not(u64_from(align - 1)));
+}
+
+/*
+ * Lay out the struct or union whose body is n, as the target's ABI does, and
+ * GCC: each member of a struct at the next multiple of its alignment, in
+ * order; the struct aligned as its most aligned member, and its size rounded
+ * up to that. A union's members all start at 0, and its size is its biggest
+ * member's, rounded up. A flexible array member, and in GNU C a zero-length
+ * array, add their alignment and no size; an empty struct, which GNU C allows,
+ * has size 0 and alignment 1. Under #pragma pack(n) no member is aligned to
+ * more than n, not even one an aligned typedef raised. The size and the
+ * alignment are kept on the tag, and each field's offset, in bits, and its
+ * alignment on it: see is_laid_out. A layout chk doesn't compute yet, of
+ * bit-fields or with an attribute that changes it (see changes_layout), isn't
+ * kept, so that a size is never wrong.
+ */
+static void lay_out(const struct sema *s, struct node *n)
+{
+    struct node *tag = tag_of(n), *f;
+    struct u64 offset = u64_zero(), end = u64_zero(), size, align;
+    unsigned long a, most = 1;
+
+    if (changes_layout(n->attrs, 1) || changes_layout(tag->attrs, 1))
+        return;
+    for (f = n->lhs; f != NULL; f = f->next) {
+        if (f->kind != NODE_FIELD)
+            continue;
+        if (f->lhs != NULL || changes_layout(f->attrs, 1))  /* a bit-field, which is yet to come */
+            return;
+        if (is_flexible(f))
+            size = u64_zero();
+        else if (!known_size(s, f->type, &size))
+            return;
+        if (!known_align(s, f->type, 0, &align))
+            return;
+        a = align.part[0];          /* no more than 2^28, which a typedef's aligned allows */
+        a |= align.part[1] << 16;
+        if (n->pack != 0 && a > (unsigned long)n->pack)
+            a = (unsigned long)n->pack;
+        if (n->kind == NODE_STRUCT)
+            offset = round_up(offset, a);
+        f->value = u64_shl(offset, 3);
+        f->value_known = 1;
+        f->aligned = (int)a;
+        if (n->kind == NODE_STRUCT)
+            offset = u64_add(offset, size);
+        else if (u64_cmp(size, end) > 0)
+            end = size;
+        if (a > most)
+            most = a;
+    }
+    tag->value = round_up(n->kind == NODE_STRUCT ? offset : end, most);
+    tag->value_known = 1;
+    tag->aligned = (int)most;
+}
+
+/*
+ * The offset of the field target among fields, those of a struct or union
+ * laid out, added to *bits; or 0 if it isn't among them, or its offset isn't
+ * known. The members of an anonymous struct or union inside it count as its
+ * own, as find_member has them, at their offset in it.
+ */
+static int member_offset(const struct sema *s, struct node *fields, const struct node *target, struct u64 *bits)
+{
+    struct node *f, *body;
+    struct u64 inner;
+
+    for (f = fields; f != NULL; f = f->next) {
+        if (f->kind != NODE_FIELD || !f->value_known)
+            continue;
+        if (f == target) {
+            *bits = u64_add(*bits, f->value);
+            return 1;
+        }
+        if (f->tok.len == 0 && f->lhs == NULL && (body = body_of(s, f->type->decl)) != NULL) {
+            inner = f->value;
+            if (member_offset(s, body->lhs, target, &inner)) {
+                *bits = u64_add(*bits, inner);
+                return 1;
+            }
+        }
     }
     return 0;
 }
@@ -2155,6 +2293,11 @@ static int alignof_value(const struct sema *s, const struct node *n, struct u64 
 
     if (operand->kind == NODE_TYPE)
         return known_align(s, operand->type, gnu, v);
+    if ((operand->kind == NODE_DOT || operand->kind == NODE_ARROW) && operand->decl != NULL &&
+        operand->decl->value_known) {
+        *v = u64_from((unsigned long)operand->decl->aligned);   /* under #pragma pack, perhaps less */
+        return 1;
+    }
     if (operand->kind == NODE_DOT || operand->kind == NODE_ARROW)
         return known_align(s, operand->etype, 0, v);
     return known_align(s, operand->etype, 1, v);
@@ -3001,6 +3144,7 @@ static struct u64 char_value(const struct sema *s, struct token t)
 }
 
 static enum constness evaluate(struct sema *s, const struct node *n, struct u64 *v);
+static enum constness offsetof_value(struct sema *s, const struct node *n, struct u64 *v);
 
 /*
  * What kind of constant an initializer is (C99 6.6p7-9): an arithmetic
@@ -3357,7 +3501,7 @@ static enum constness evaluate(struct sema *s, const struct node *n, struct u64 
         *v = n->decl->value;
         return CONSTANT;
     case NODE_OFFSETOF:
-        return CONSTANT_LATER;
+        return offsetof_value(s, n, v);
     case NODE_GENERIC:              /* C11: a constant if what it selects is */
         return n->decl != NULL ? evaluate(s, n->decl->rhs, v) : NOT_CONSTANT;
     case NODE_CHOOSE_EXPR:          /* GNU C: so is this, once known */
@@ -3516,6 +3660,40 @@ static enum constness evaluate(struct sema *s, const struct node *n, struct u64 
     default:
         return NOT_CONSTANT;
     }
+}
+
+/*
+ * The value of offsetof n, in *v: the offset of the member its path ends at,
+ * the sum of each member's in the one before, and of each index times the
+ * size of its array's elements. CONSTANT_LATER while a layout it needs isn't
+ * known; an index that is no constant makes no constant either, as in GCC.
+ */
+static enum constness offsetof_value(struct sema *s, const struct node *n, struct u64 *v)
+{
+    const struct type *t = n->type;
+    const struct node *d;
+    struct node *body;
+    struct u64 bits = u64_zero(), index, size;
+    enum constness c;
+    int overflow;
+
+    for (d = n->lhs; d != NULL; d = d->next) {
+        if (d->lhs == NULL) {
+            if (!is_laid_out(t) || (body = body_of(s, t->decl)) == NULL || !member_offset(s, body->lhs, d->decl, &bits))
+                return CONSTANT_LATER;
+            t = d->decl->type;
+        } else {
+            c = evaluate(s, d->lhs, &index);
+            if (c != CONSTANT)
+                return c;
+            if (!known_size(s, t->base, &size))
+                return CONSTANT_LATER;
+            bits = u64_add(bits, u64_shl(u64_mul(index, size, &overflow), 3));
+            t = t->base;
+        }
+    }
+    *v = u64_shr(bits, 3);
+    return CONSTANT;
 }
 
 /*
@@ -4865,8 +5043,10 @@ static void check_declaration(struct sema *s, struct node *n)
         for (item = n->lhs; item != NULL; item = item->next)
             check_declaration(s, item);
         check_flexible(s, n);
-        if (n->has_body)        /* complete from its '}' on */
+        if (n->has_body) {      /* complete from its '}' on */
             s->complete = add_node(s->complete, &s->ncomplete, tag_of(n));
+            lay_out(s, n);
+        }
         break;
     case NODE_FIELD:
         check_shape(s, n);

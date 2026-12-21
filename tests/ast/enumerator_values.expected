@@ -42,10 +42,10 @@ unit
   struct P
     field int x
   enum G
-    enumerator G0
+    enumerator G0 = 4
       unary sizeof : unsigned long
         type struct P@8:8
-    enumerator G1
+    enumerator G1 = 5
     enumerator G2 = 3
       number 3 : int
     enumerator G3 = 4

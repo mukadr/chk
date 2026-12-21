@@ -1,0 +1,91 @@
+/* options: -std=gnu11 --target=aarch64-linux */
+/* The layout of structs and unions, as GCC gives it on this target, from which these numbers come: each member at the next multiple of its alignment, the struct as aligned as its most aligned member and its size rounded up to that; a union's members all at 0; a flexible array member and a zero-length array add their alignment, no size; an empty struct has size 0. #pragma pack(n) aligns no member to more than n, not even one an aligned typedef raised; a struct's preferred alignment, __alignof__'s, is its ABI one. */
+#define offsetof(T, m) __builtin_offsetof(T, m)
+typedef unsigned long long au64 __attribute__((aligned(8)));
+typedef int i2 __attribute__((aligned(2)));
+struct A { char c; int i; };
+struct B { char c; double d; char e; };
+struct C { char c; long long l; };
+struct D { short s; char c[3]; };
+struct E { int a; struct { char b; long c; }; union { short d; char e[5]; } u; };
+struct F { int n; double f[]; };
+struct G { char c; long double ld; };
+struct H { char c; _Complex double z; };
+struct I { };
+struct J { char c; int z[0]; };
+struct K { char c; au64 v; };
+struct L { char c; i2 v; };
+struct M { struct A a; char c; };
+struct N { char c; struct A a[3]; short s; };
+union U { char c; int i; double d; };
+union V { char c[5]; short s; };
+union W { };
+struct X { char c; void *p; enum { E1 } e; };
+#pragma pack(push, 1)
+struct P1 { char c; int i; double d; };
+union PU { char c[3]; int i; };
+#pragma pack(2)
+struct P2 { char c; long long l; };
+struct P2a { char c; au64 v; };
+#pragma pack(4)
+struct P4 { char c; double d; struct A a; };
+struct P4a { char c; au64 v; long double ld; };
+#pragma pack(16)
+struct P16 { char c; long double ld; };
+#pragma pack(pop)
+struct Q { char c; struct P1 p; };
+_Static_assert(sizeof (struct A) == 8 && _Alignof (struct A) == 4 && __alignof__ (struct A) == 4, "struct A");
+_Static_assert(offsetof (struct A, i) == 4, "struct A i");
+_Static_assert(sizeof (struct B) == 24 && _Alignof (struct B) == 8 && __alignof__ (struct B) == 8, "struct B");
+_Static_assert(offsetof (struct B, d) == 8, "struct B d");
+_Static_assert(offsetof (struct B, e) == 16, "struct B e");
+_Static_assert(sizeof (struct C) == 16 && _Alignof (struct C) == 8 && __alignof__ (struct C) == 8, "struct C");
+_Static_assert(offsetof (struct C, l) == 8, "struct C l");
+_Static_assert(sizeof (struct D) == 6 && _Alignof (struct D) == 2 && __alignof__ (struct D) == 2, "struct D");
+_Static_assert(offsetof (struct D, c) == 2, "struct D c");
+_Static_assert(sizeof (struct E) == 32 && _Alignof (struct E) == 8 && __alignof__ (struct E) == 8, "struct E");
+_Static_assert(offsetof (struct E, b) == 8, "struct E b");
+_Static_assert(offsetof (struct E, c) == 16, "struct E c");
+_Static_assert(offsetof (struct E, u) == 24, "struct E u");
+_Static_assert(sizeof (struct F) == 8 && _Alignof (struct F) == 8 && __alignof__ (struct F) == 8, "struct F");
+_Static_assert(offsetof (struct F, f) == 8, "struct F f");
+_Static_assert(sizeof (struct G) == 32 && _Alignof (struct G) == 16 && __alignof__ (struct G) == 16, "struct G");
+_Static_assert(offsetof (struct G, ld) == 16, "struct G ld");
+_Static_assert(sizeof (struct H) == 24 && _Alignof (struct H) == 8 && __alignof__ (struct H) == 8, "struct H");
+_Static_assert(offsetof (struct H, z) == 8, "struct H z");
+_Static_assert(sizeof (struct I) == 0 && _Alignof (struct I) == 1 && __alignof__ (struct I) == 1, "struct I");
+_Static_assert(sizeof (struct J) == 4 && _Alignof (struct J) == 4 && __alignof__ (struct J) == 4, "struct J");
+_Static_assert(offsetof (struct J, z) == 4, "struct J z");
+_Static_assert(sizeof (struct K) == 16 && _Alignof (struct K) == 8 && __alignof__ (struct K) == 8, "struct K");
+_Static_assert(offsetof (struct K, v) == 8, "struct K v");
+_Static_assert(sizeof (struct L) == 6 && _Alignof (struct L) == 2 && __alignof__ (struct L) == 2, "struct L");
+_Static_assert(offsetof (struct L, v) == 2, "struct L v");
+_Static_assert(sizeof (struct M) == 12 && _Alignof (struct M) == 4 && __alignof__ (struct M) == 4, "struct M");
+_Static_assert(offsetof (struct M, c) == 8, "struct M c");
+_Static_assert(sizeof (struct N) == 32 && _Alignof (struct N) == 4 && __alignof__ (struct N) == 4, "struct N");
+_Static_assert(offsetof (struct N, s) == 28, "struct N s");
+_Static_assert(sizeof (union U) == 8 && _Alignof (union U) == 8 && __alignof__ (union U) == 8, "union U");
+_Static_assert(sizeof (union V) == 6 && _Alignof (union V) == 2 && __alignof__ (union V) == 2, "union V");
+_Static_assert(sizeof (union W) == 0 && _Alignof (union W) == 1 && __alignof__ (union W) == 1, "union W");
+_Static_assert(sizeof (struct X) == 24 && _Alignof (struct X) == 8 && __alignof__ (struct X) == 8, "struct X");
+_Static_assert(offsetof (struct X, e) == 16, "struct X e");
+_Static_assert(sizeof (struct P1) == 13 && _Alignof (struct P1) == 1 && __alignof__ (struct P1) == 1, "struct P1");
+_Static_assert(offsetof (struct P1, i) == 1, "struct P1 i");
+_Static_assert(offsetof (struct P1, d) == 5, "struct P1 d");
+_Static_assert(sizeof (union PU) == 4 && _Alignof (union PU) == 1 && __alignof__ (union PU) == 1, "union PU");
+_Static_assert(sizeof (struct P2) == 10 && _Alignof (struct P2) == 2 && __alignof__ (struct P2) == 2, "struct P2");
+_Static_assert(offsetof (struct P2, l) == 2, "struct P2 l");
+_Static_assert(sizeof (struct P2a) == 10 && _Alignof (struct P2a) == 2 && __alignof__ (struct P2a) == 2, "struct P2a");
+_Static_assert(offsetof (struct P2a, v) == 2, "struct P2a v");
+_Static_assert(sizeof (struct P4) == 20 && _Alignof (struct P4) == 4 && __alignof__ (struct P4) == 4, "struct P4");
+_Static_assert(offsetof (struct P4, d) == 4, "struct P4 d");
+_Static_assert(offsetof (struct P4, a) == 12, "struct P4 a");
+_Static_assert(sizeof (struct P4a) == 28 && _Alignof (struct P4a) == 4 && __alignof__ (struct P4a) == 4, "struct P4a");
+_Static_assert(offsetof (struct P4a, v) == 4, "struct P4a v");
+_Static_assert(offsetof (struct P4a, ld) == 12, "struct P4a ld");
+_Static_assert(sizeof (struct P16) == 32 && _Alignof (struct P16) == 16 && __alignof__ (struct P16) == 16, "struct P16");
+_Static_assert(offsetof (struct P16, ld) == 16, "struct P16 ld");
+_Static_assert(sizeof (struct Q) == 14 && _Alignof (struct Q) == 1 && __alignof__ (struct Q) == 1, "struct Q");
+_Static_assert(offsetof (struct Q, p) == 1, "struct Q p");
+_Static_assert(offsetof (union U, d) == 0 && offsetof (union V, s) == 0, "union members at 0");
+_Static_assert(offsetof (struct N, a[2].i) == 24 && offsetof (struct N, a[1]) == 12, "struct N a[2].i");

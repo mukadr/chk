@@ -9,7 +9,7 @@ static int *q = __builtin_choose_expr(0, 5, &t);        /* an address constant *
 enum { E = __builtin_choose_expr(2 > 1, 7, 8) };        /* 7 */
 enum { K = __builtin_choose_expr(__is_constexpr(3), 1, 2) };    /* the kernel's test: 1 */
 struct S { int y; };
-enum { W = __builtin_choose_expr(sizeof (struct S) == 4, 1, 2) };   /* waits for the layout of structs */
+enum { W = __builtin_choose_expr(sizeof (struct S) == 4, 1, 2) };   /* known once struct S is laid out */
 void f(int n)
 {
     __builtin_choose_expr(1, i, d) = 3;                 /* int, an lvalue */

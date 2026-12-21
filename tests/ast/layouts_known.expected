@@ -1,0 +1,73 @@
+unit
+  typedef int si
+    attribute mode
+      ident SI
+  typedef int v4
+    attribute vector_size
+      number 16
+  struct S
+    field char c
+    field int i
+  union U
+    field char c
+    field double d
+  struct B
+    field int b
+      number 3 : int
+  struct P
+    attribute packed
+    field char c
+    field int i
+  struct M
+    field char c
+    field int i
+      attribute packed
+  struct A
+    field char c
+    field int i
+      attribute aligned
+        number 8
+  struct D
+    field char c
+    field int i
+  struct W
+    attribute aligned
+      number 16
+    field char c
+  enum
+    enumerator KNOWN_STRUCT = 8
+      unary sizeof : unsigned long
+        type struct S@5:8
+    enumerator KNOWN_UNION = 8
+      unary sizeof : unsigned long
+        type union U@6:7
+    enumerator KNOWN_ARRAY = 24
+      unary sizeof : unsigned long
+        type struct S@5:8 [3]
+    enumerator BIT_FIELD
+      unary sizeof : unsigned long
+        type struct B@7:8
+    enumerator PACKED
+      unary sizeof : unsigned long
+        type struct P@8:8
+    enumerator PACKED_MEMBER
+      unary sizeof : unsigned long
+        type struct M@9:8
+    enumerator ALIGNED_MEMBER
+      unary sizeof : unsigned long
+        type struct A@10:8
+    enumerator MODE
+      unary sizeof : unsigned long
+        type struct D@11:8
+    enumerator MODE_TYPE
+      unary sizeof : unsigned long
+        type int
+    enumerator MODE_ALIGNMENT
+      unary _Alignof : unsigned long
+        type int
+    enumerator VECTOR
+      unary sizeof : unsigned long
+        type int
+    enumerator ALIGNED
+      unary sizeof : unsigned long
+        type struct W@12:8

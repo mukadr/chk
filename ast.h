@@ -216,7 +216,8 @@ struct node {
     int enum_integer;   /* enum, the node of its tag: its integer type, a type_kind, once its body is
                            checked; until then 0, TY_VOID, which is taken as unsigned int */
     struct u64 value;   /* enumerator: its value, of its type; array size, bit-field width: its value;
-                           if value_known */
+                           tag of a struct or union: its size, in bytes; field: its offset in its
+                           struct or union, in bits; if value_known */
     int static_storage; /* var: 1 once the semantic phase has seen that it lives as long as the program,
                            declared at file scope, static or extern (C99 6.2.4); __func__'s from the
                            parser */
@@ -229,7 +230,8 @@ struct node {
     int pack;           /* struct, union with a body: the #pragma pack in effect at it, the most a
                            member is aligned to, or 0 (see pragma_pack in pp.c) */
     int aligned;        /* typedef: the alignment GNU C's aligned attribute gives it, once the semantic
-                           phase has seen it, or 0; -1 if its value isn't known */
+                           phase has seen it, or 0; -1 if its value isn't known; tag of a struct or
+                           union, field: its alignment, if value_known (see lay_out in sema.c) */
     int transparent;    /* union, the first of its tag: 1 once the semantic phase has seen GNU C's
                            transparent_union on it or on a typedef of it */
     int asm_quals;      /* asm: any of ASM_VOLATILE, ASM_INLINE and ASM_GOTO, or 0 */
