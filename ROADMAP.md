@@ -575,6 +575,8 @@ its own headers can be checked without running `cpp` first.
 - **The scanner skips runs at once** (step 310). A name's letters, blanks, a comment's text and
   the text of lines `#if` leaves out are skipped as a run, the column moved once, not a character
   at a time through `next_char`; a newline or a backslash, which may start a splice, ends a run.
+- **A wide string is no name** (step 311). `L"x"` and `L'x'` are each one token that starts with a
+  letter, so the preprocessor took them for identifiers, and accepted `#define L"x" 1`.
 - **Expansions are freed once read** (step 304). A macro's expansion is a list of tokens of its
   own, freed when the last of them has been read, as are a call's arguments once the expansion
   is made: whatever reads them takes copies. Before this, the median kernel file's peak memory was
@@ -599,6 +601,7 @@ its own headers can be checked without running `cpp` first.
 Not done yet, each a step when we want it:
 
 - `#include MACRO`, where a macro expands to `"file"` or `<file>` (C99 6.10.2)
+- a character constant in `#if`, such as `#if 'a' == 97` (C99 6.10.1p4): chk reports an error
 - `#pragma once`, a common extension: without it, a header with no include guard is read again
 - a line of `#error` or `#pragma` that isn't valid tokens, such as `#error don't`: GCC takes it
   as text, chk stops at the scanner

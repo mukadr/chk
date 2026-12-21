@@ -162,7 +162,8 @@ static int is_word(struct token t, const char *w)
  */
 static int is_identifier(struct token t)
 {
-    return isalpha((unsigned char)t.start[0]) || t.start[0] == '_';
+    return t.kind != TOK_STRING && t.kind != TOK_CHARCONST &&   /* L"x" starts with a letter too */
+        (isalpha((unsigned char)t.start[0]) || t.start[0] == '_');
 }
 
 /*
