@@ -568,6 +568,10 @@ its own headers can be checked without running `cpp` first.
   Clang do. A token or a directive outside the section, or an `#elif` or `#else` at its level,
   makes the header an ordinary one. Of the files the median kernel file includes, chk read 2225
   before this, and 706 after.
+- **A path with no file is tried once** (step 309). An `#include` tries the directories in turn,
+  and a kernel header misses in a few before it is found, each time it is included. Files don't
+  come and go while chk runs, so it remembers each path it found no file at, in the table that
+  holds the guarded headers: the median kernel file tried 4172 such paths before, and 1228 after.
 - **Expansions are freed once read** (step 304). A macro's expansion is a list of tokens of its
   own, freed when the last of them has been read, as are a call's arguments once the expansion
   is made: whatever reads them takes copies. Before this, the median kernel file's peak memory was

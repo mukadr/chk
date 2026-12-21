@@ -20,7 +20,7 @@ static void predefine_target(struct pp *pp, const struct target *target);
 
 /*
  * How the file being read stands as a guarded header, all one #ifndef
- * section (see struct guard), as GCC and Clang check it: nothing has come yet;
+ * section (see struct known_path), as GCC and Clang check it: nothing has come yet;
  * its first directive was an #ifndef, whose #endif hasn't come; that #endif
  * has come, and nothing after it but whitespace; or it is no guarded header,
  * as a token or a directive came outside the section, or an #elif or an #else
@@ -68,8 +68,8 @@ void pp_init(struct pp *pp, const char *filename, const char *src, const struct 
     pp->packs = NULL;
     pp->npacks = 0;
     pp->guard = GUARD_START;
-    for (i = 0; i < GUARD_BUCKETS; i++)
-        pp->guards[i] = NULL;
+    for (i = 0; i < PATH_BUCKETS; i++)
+        pp->paths[i] = NULL;
     predefine(pp, "__STDC__ 1", 1);
     predefine(pp, options->freestanding ? "__STDC_HOSTED__ 0" : "__STDC_HOSTED__ 1", 1);
     predefine(pp, "__STDC_VERSION__ 199901L", 1);
@@ -922,38 +922,36 @@ static void undef(struct pp *pp, struct token directive)
     }
 }
 
-/* The list of pp->guards for the header at path: a hash of its text picks it. */
-static struct guard **guard_list(struct pp *pp, const char *path)
+/*
+ * What chk knows of path, or NULL if nothing yet. If add isn't 0, a path not
+ * known yet is added, knowing nothing: it is kept, so it must last.
+ */
+static struct known_path *known_path(struct pp *pp, const char *path, int add)
 {
+    struct known_path **list, *k;
+    const char *c;
     unsigned long h = 0;
 
-    for (; *path != '\0'; path++)
-        h = h * 31 + (unsigned char)*path;
-    return &pp->guards[h & (GUARD_BUCKETS - 1)];
+    for (c = path; *c != '\0'; c++)
+        h = h * 31 + (unsigned char)*c;
+    list = &pp->paths[h & (PATH_BUCKETS - 1)];
+    for (k = *list; k != NULL; k = k->next) {
+        if (strcmp(k->path, path) == 0)
+            return k;
+    }
+    if (!add)
+        return NULL;
+    k = alloc(sizeof(*k));
+    k->path = path;
+    k->next = *list;
+    *list = k;
+    return k;
 }
 
 /* Record the file being read, now at its end, as a guarded header. */
 static void remember_guard(struct pp *pp)
 {
-    struct guard **list = guard_list(pp, pp->path), *g;
-
-    g = alloc(sizeof(*g));
-    g->path = pp->path;
-    g->name = pp->guard_name;
-    g->next = *list;
-    *list = g;
-}
-
-/* Is the header at path a guarded one whose macro is defined, so that reading it again would add nothing? */
-static int is_guarded(struct pp *pp, const char *path)
-{
-    struct guard *g;
-
-    for (g = *guard_list(pp, path); g != NULL; g = g->next) {
-        if (strcmp(g->path, path) == 0)
-            return is_defined(pp, g->name);
-    }
-    return 0;
+    known_path(pp, pp->path, 1)->guard = pp->guard_name;
 }
 
 /* How many if-sections were open when the file being read began: it can't close them. */
@@ -1617,12 +1615,15 @@ static void if_line(struct pp *pp, struct token directive)
  * path in *path, kept for good as the file of the tokens read from there; or
  * NULL, with errno set, if it can't be opened. If guarded isn't NULL, a
  * guarded header whose macro is defined isn't read: NULL, with *guarded 1.
+ * A path found to have no file isn't tried again: files don't come and go
+ * while chk runs, and the kernel's headers try a dozen directories each.
  */
 static char *read_in(struct pp *pp, const char *dir, size_t dirlen, const char *name, size_t len, char **path,
     int *guarded)
 {
     int slash, saved;
     char *src;
+    struct known_path *k;
 
     if (name[0] == '/')
         dirlen = 0;
@@ -1633,7 +1634,13 @@ static char *read_in(struct pp *pp, const char *dir, size_t dirlen, const char *
         (*path)[dirlen] = '/';
     memcpy(*path + dirlen + slash, name, len);
     (*path)[dirlen + slash + len] = '\0';
-    if (guarded != NULL && is_guarded(pp, *path)) {
+    k = known_path(pp, *path, 0);
+    if (k != NULL && k->missing) {
+        free(*path);
+        errno = ENOENT;
+        return NULL;
+    }
+    if (guarded != NULL && k != NULL && k->guard.len > 0 && is_defined(pp, k->guard)) {
         free(*path);
         *guarded = 1;
         return NULL;
@@ -1641,7 +1648,10 @@ static char *read_in(struct pp *pp, const char *dir, size_t dirlen, const char *
     src = read_file(*path);
     if (src == NULL) {
         saved = errno;
-        free(*path);
+        if (saved == ENOENT)
+            known_path(pp, *path, 1)->missing = 1;  /* which keeps *path */
+        else
+            free(*path);
         errno = saved;
     }
     return src;
