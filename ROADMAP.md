@@ -1089,7 +1089,9 @@ target as an option instead of taking the machine it runs on.
   least that many, wrapped to the target's width of the type. Until step 298, while chk was
   written in C89, which promises no type that wide, they were a type of chk's own, `struct u64`,
   of four 16-bit parts.
-  `#if` keeps its `long`, until a step needs more.
+  `#if` computed in `long` until step 299, which was 32 bits where chk was built for such a
+  machine; it computes in `long long` and `unsigned long long` now, C99's `intmax_t` and
+  `uintmax_t` on every target chk knows.
 
 What the target changes in the checks, each in the step that needs it:
 
@@ -1416,7 +1418,7 @@ other way to show: `enumerator B = 1`.
 - **172g:** `?:` gets its type, pointers included.
 
 Not here: an object's initializer that must be constant, an address constant, which belongs to the
-initializers; and `#if`, which computes in `long` in `pp.c` and may move to 64 bits later.
+initializers; and `#if`, which `pp.c` computes on its own, in 64 bits since step 299.
 
 ### Assignment conversion design
 

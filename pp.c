@@ -1025,12 +1025,14 @@ static void ifdef(struct pp *pp, struct token directive, int want_defined)
 
 /*
  * A value in an #if. C99 computes there in its widest types, intmax_t and
- * uintmax_t; chk is C89, so in long and unsigned long. Both are kept as unsigned
- * long, whose arithmetic wraps around where that of long could overflow: if
- * is_unsigned is 0, the value is the long with the same bits.
+ * uintmax_t (6.10.1p3), which on every target chk knows are long long and
+ * unsigned long long, of 64 bits; so does chk, on any machine. Both are kept
+ * as unsigned long long, whose arithmetic wraps around where that of long long
+ * could overflow: if is_unsigned is 0, the value is the long long with the
+ * same bits.
  */
 struct value {
-    unsigned long bits;
+    unsigned long long bits;
     int is_unsigned;
 };
 
@@ -1063,7 +1065,7 @@ static int if_accept(struct if_expr *e, enum token_kind kind)
     return 1;
 }
 
-static struct value new_value(unsigned long bits, int is_unsigned)
+static struct value new_value(unsigned long long bits, int is_unsigned)
 {
     struct value v;
 
@@ -1076,33 +1078,33 @@ static struct value new_value(unsigned long bits, int is_unsigned)
  * The result, with the given bits, of an operator that converts its operands
  * a and b to a common type: unsigned if either of them is.
  */
-static struct value common_value(struct value a, struct value b, unsigned long bits)
+static struct value common_value(struct value a, struct value b, unsigned long long bits)
 {
     return new_value(bits, a.is_unsigned || b.is_unsigned);
 }
 
 static int is_negative(struct value v)
 {
-    return !v.is_unsigned && (long)v.bits < 0;
+    return !v.is_unsigned && (long long)v.bits < 0;
 }
 
 /*
  * The value of the integer constant t: decimal, octal or hex, or in GNU C
  * binary. It is unsigned if it has a u suffix, or if it is too large for a
- * long.
+ * long long.
  */
 static struct value integer_value(struct pp *pp, struct token t)
 {
-    unsigned long bits;
+    unsigned long long bits;
 
     errno = 0;
     if (t.start[0] == '0' && (t.start[1] == 'b' || t.start[1] == 'B'))     /* number_kind has checked it is GNU C */
-        bits = strtoul(t.start + 2, NULL, 2);
+        bits = strtoull(t.start + 2, NULL, 2);
     else
-        bits = strtoul(t.start, NULL, 0);
+        bits = strtoull(t.start, NULL, 0);
     if (errno == ERANGE)
         pp_error(pp, t, "integer constant '%.*s' is too large", t.len, t.start);
-    return new_value(bits, bits > LONG_MAX || memchr(t.start, 'u', t.len) != NULL ||
+    return new_value(bits, bits > LLONG_MAX || memchr(t.start, 'u', t.len) != NULL ||
         memchr(t.start, 'U', t.len) != NULL);
 }
 
@@ -1174,14 +1176,14 @@ static struct value eval_unary(struct if_expr *e)
 }
 
 /*
- * left / right or left % right, as op says. Dividing the smallest long by -1
+ * left / right or left % right, as op says. Dividing the smallest long long by -1
  * overflows, so a signed division by -1 is done as a negation, which wraps
  * around. Dividing by 0 is an error only where it is evaluated; elsewhere the
  * value is never used, but its type may be.
  */
 static struct value divide(struct if_expr *e, struct token op, struct value left, struct value right)
 {
-    unsigned long a = left.bits, b = right.bits;
+    unsigned long long a = left.bits, b = right.bits;
     int quotient = op.kind == TOK_SLASH;
 
     if (b == 0) {
@@ -1191,9 +1193,9 @@ static struct value divide(struct if_expr *e, struct token op, struct value left
     }
     if (left.is_unsigned || right.is_unsigned)
         return new_value(quotient ? a / b : a % b, 1);
-    if ((long)b == -1)
+    if ((long long)b == -1)
         return new_value(quotient ? 0 - a : 0, 0);
-    return new_value(quotient ? (long)a / (long)b : (long)a % (long)b, 0);
+    return new_value(quotient ? (long long)a / (long long)b : (long long)a % (long long)b, 0);
 }
 
 /*
@@ -1246,7 +1248,7 @@ static struct value eval_additive(struct if_expr *e)
 static struct value shift(struct token op, struct value left, struct value right)
 {
     int invert = op.kind == TOK_SHR && is_negative(left);
-    unsigned long bits = invert ? ~left.bits : left.bits;
+    unsigned long long bits = invert ? ~left.bits : left.bits;
 
     if (right.bits >= sizeof(bits) * CHAR_BIT)
         bits = 0;
@@ -1277,7 +1279,7 @@ static int is_less(struct value a, struct value b)
 {
     if (a.is_unsigned || b.is_unsigned)
         return a.bits < b.bits;
-    return (long)a.bits < (long)b.bits;
+    return (long long)a.bits < (long long)b.bits;
 }
 
 /*
