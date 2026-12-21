@@ -2194,6 +2194,18 @@ static struct u64 round_up(struct u64 v, unsigned long align)
 }
 
 /*
+ * Does a bit-field of width bits, at the bit pos, span more units of align
+ * bits than its type of size bits has (GCC's excess_unit_span)? Then it
+ * starts at the next unit instead: an int : 5 after 30 bits, at 32.
+ */
+static int spans_too_many(struct u64 pos, unsigned long width, unsigned long align, unsigned long size)
+{
+    unsigned long start = pos.part[0] & (align - 1);    /* align is at most 128 bits */
+
+    return (start + width + align - 1) / align > size / align;
+}
+
+/*
  * Lay out the struct or union whose body is n, as the target's ABI does, and
  * GCC: each member of a struct at the next multiple of its alignment, in
  * order; the struct aligned as its most aligned member, and its size rounded
@@ -2201,24 +2213,33 @@ static struct u64 round_up(struct u64 v, unsigned long align)
  * member's, rounded up. A flexible array member, and in GNU C a zero-length
  * array, add their alignment and no size; an empty struct, which GNU C allows,
  * has size 0 and alignment 1. Under #pragma pack(n) no member is aligned to
- * more than n, not even one an aligned typedef raised. The size and the
- * alignment are kept on the tag, and each field's offset, in bits, and its
- * alignment on it: see is_laid_out. A layout chk doesn't compute yet, of
- * bit-fields or with an attribute that changes it (see changes_layout), isn't
+ * more than n, not even one an aligned typedef raised.
+ *
+ * A bit-field goes at the next free bit, unless it would span more units of
+ * its type's alignment than its type has (see spans_too_many), when it starts
+ * at the next unit; under #pragma pack it never moves. A zero-width one ends
+ * the unit: the next member starts at the next unit of its type's alignment,
+ * which #pragma pack doesn't lessen.
+ * A named bit-field aligns the struct as a member of its type would; an
+ * unnamed one does on aarch64, and not on x86, as the target says.
+ *
+ * The size and the alignment are kept on the tag, and each field's offset, in
+ * bits, and its alignment on it: see is_laid_out. A layout with an attribute
+ * that changes it in a way chk doesn't compute (see changes_layout) isn't
  * kept, so that a size is never wrong.
  */
 static void lay_out(const struct sema *s, struct node *n)
 {
     struct node *tag = tag_of(n), *f;
-    struct u64 offset = u64_zero(), end = u64_zero(), size, align;
-    unsigned long a, most = 1;
+    struct u64 pos = u64_zero(), end = u64_zero(), size, align;
+    unsigned long a, natural, width, most = 1;
 
     if (changes_layout(n->attrs, 1) || changes_layout(tag->attrs, 1))
         return;
     for (f = n->lhs; f != NULL; f = f->next) {
         if (f->kind != NODE_FIELD)
             continue;
-        if (f->lhs != NULL || changes_layout(f->attrs, 1))  /* a bit-field, which is yet to come */
+        if (changes_layout(f->attrs, 1))
             return;
         if (is_flexible(f))
             size = u64_zero();
@@ -2228,21 +2249,38 @@ static void lay_out(const struct sema *s, struct node *n)
             return;
         a = align.part[0];          /* no more than 2^28, which a typedef's aligned allows */
         a |= align.part[1] << 16;
+        natural = a;
         if (n->pack != 0 && a > (unsigned long)n->pack)
             a = (unsigned long)n->pack;
-        if (n->kind == NODE_STRUCT)
-            offset = round_up(offset, a);
-        f->value = u64_shl(offset, 3);
+        if (f->lhs != NULL) {       /* a bit-field */
+            if (!f->lhs->value_known)
+                return;
+            width = f->lhs->value.part[0];  /* no more than 64 */
+            if (width == 0)             /* #pragma pack doesn't move it less */
+                a = natural;
+            if (n->kind == NODE_UNION)
+                ;
+            else if (width == 0)
+                pos = round_up(pos, 8 * a);
+            else if (n->pack == 0 && spans_too_many(pos, width, 8 * a, 8 * size.part[0]))
+                pos = round_up(pos, 8 * a);
+            size = u64_from(width);
+        } else {
+            if (n->kind == NODE_STRUCT)
+                pos = round_up(pos, 8 * a);
+            size = u64_shl(size, 3);
+        }
+        f->value = n->kind == NODE_STRUCT ? pos : u64_zero();
         f->value_known = 1;
         f->aligned = (int)a;
         if (n->kind == NODE_STRUCT)
-            offset = u64_add(offset, size);
+            pos = u64_add(pos, size);
         else if (u64_cmp(size, end) > 0)
             end = size;
-        if (a > most)
+        if (a > most && (f->lhs == NULL || f->tok.len > 0 || s->target->unnamed_bit_fields_align))
             most = a;
     }
-    tag->value = round_up(n->kind == NODE_STRUCT ? offset : end, most);
+    tag->value = round_up(u64_shr(round_up(n->kind == NODE_STRUCT ? pos : end, 8), 3), most);
     tag->value_known = 1;
     tag->aligned = (int)most;
 }

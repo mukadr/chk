@@ -52,6 +52,7 @@ struct target {
     struct layout long_doubles;
     struct layout va_lists;     /* __builtin_va_list */
     int function_align;         /* GNU C's __alignof__ of a function type, which GCC gives as its code's */
+    int unnamed_bit_fields_align;   /* 1 if an unnamed bit-field's type aligns its struct, as on aarch64, not on x86 */
     int char_signed;            /* 1 if plain char is signed */
     enum type_kind size_type;   /* the type of sizeof, size_t */
     enum type_kind ptrdiff_type;    /* the type of a pointer difference, ptrdiff_t */

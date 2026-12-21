@@ -1592,7 +1592,14 @@ member's offset, found through anonymous members, and each index times its eleme
 layout chk doesn't compute yet stays unknown rather than wrong: one with a bit-field, or
 `packed` or `aligned` on the struct or a member, and in any type, one that `mode`,
 `vector_size`, `ms_struct` or `gcc_struct` changes. The tests of each target's layout are made
-from GCC's own answers.
+from GCC's own answers. Bit-fields are laid out too (294), as a fuzzer that compared 2300 random
+structs with GCC on the three targets, some under `#pragma pack`, found GCC does: a bit-field
+goes at the next free bit, unless it would span more units of its type's alignment than its type
+has, when it starts at the next unit; under `#pragma pack` it never moves. A zero-width one
+moves the next member to its type's full alignment, even under pack. A named bit-field aligns
+the struct as its type would; an unnamed one does on aarch64 alone, which the target says. A
+union's bit-field is as big as its bytes. A width whose value isn't known yet leaves the layout
+unknown. The tests of each target were made by the fuzzer.
 
 Steps, in order: attributes after a `}` (287); the alignments of basic types, arrays and enums,
 `_Alignof` and `__alignof__` given values (288); `#pragma pack` (289), first, as a struct
