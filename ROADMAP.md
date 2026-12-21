@@ -607,7 +607,6 @@ its own headers can be checked without running `cpp` first.
 Not done yet, each a step when we want it:
 
 - `#include MACRO`, where a macro expands to `"file"` or `<file>` (C99 6.10.2)
-- a character constant in `#if`, such as `#if 'a' == 97` (C99 6.10.1p4): chk reports an error
 - `#pragma once`, a common extension: without it, a header with no include guard is read again
 - a line of `#error` or `#pragma` that isn't valid tokens, such as `#error don't`: GCC takes it
   as text, chk stops at the scanner

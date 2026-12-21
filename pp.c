@@ -10,6 +10,7 @@
 #include "builtins.h"
 #include "chk.h"
 #include "pp.h"
+#include "sema.h"
 
 static void predefine(struct pp *pp, const char *definition, int is_standard);
 static void command_line_macro(struct pp *pp, const char *option);
@@ -1166,6 +1167,7 @@ static struct value eval_conditional(struct if_expr *e);
 /*
  * primary-expression:
  *     integer-constant
+ *     character-constant
  *     identifier
  *     '(' conditional-expression ')'
  *
@@ -1184,6 +1186,10 @@ static struct value eval_primary(struct if_expr *e)
             e->directive.start);
     if (t.kind == TOK_NUMBER) {
         value = integer_value(e->pp, t);
+    } else if (t.kind == TOK_CHARCONST) {
+        const struct target *target = e->pp->options->target;
+
+        value = new_value(character_value(target, t), t.start[0] == 'L' && is_unsigned_kind(target->wchar_type));
     } else if (t.kind == TOK_LPAREN) {
         e->pos++;
         value = eval_conditional(e);

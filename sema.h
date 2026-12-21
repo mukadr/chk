@@ -3,6 +3,11 @@
 
 struct node;
 struct options;
+struct target;
+struct token;
+
+/* The same character value in #if and in a C expression. */
+unsigned long long character_value(const struct target *target, struct token t);
 
 /*
  * The semantic phase: check the tree of a whole file, as parse made it, for

@@ -3253,6 +3253,14 @@ static unsigned long long char_value(const struct sema *s, struct token t)
     return converted_value(s, v, type_basic(TY_INT));
 }
 
+unsigned long long character_value(const struct target *target, struct token t)
+{
+    struct sema s = { 0 };
+
+    s.target = target;
+    return char_value(&s, t);
+}
+
 static enum constness evaluate(struct sema *s, const struct node *n, unsigned long long *v);
 static enum constness offsetof_value(struct sema *s, const struct node *n, unsigned long long *v);
 
