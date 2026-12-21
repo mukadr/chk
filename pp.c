@@ -49,6 +49,9 @@ void pp_init(struct pp *pp, const char *filename, const char *src, const struct 
     pp->pending_space = 0;
     pp->counter = 0;
     pp->base_file = filename;
+    pp->pack = 0;
+    pp->packs = NULL;
+    pp->npacks = 0;
     predefine(pp, "__STDC__ 1", 1);
     predefine(pp, options->freestanding ? "__STDC_HOSTED__ 0" : "__STDC_HOSTED__ 1", 1);
     predefine(pp, "__STDC_VERSION__ 199901L", 1);
@@ -1774,14 +1777,68 @@ static void line_directive(struct pp *pp, struct token directive)
     pp->sc.line = (int)number - 1;  /* the newline that ends this line counts one */
 }
 
+/* The alignment the token t of a #pragma pack gives, 1, 2, 4, 8 or 16; or 0 if it gives none of them. */
+static int pack_value(struct token t)
+{
+    static const char *const values[] = { "1", "2", "4", "8", "16" };
+    size_t i;
+
+    for (i = 0; i < ARRAY_SIZE(values); i++) {
+        if (t.kind == TOK_PPNUMBER && is_word(t, values[i]))
+            return atoi(values[i]);
+    }
+    return 0;
+}
+
+/*
+ * pack-pragma:
+ *     'pack' '(' ')'
+ *     'pack' '(' n ')'
+ *     'pack' '(' 'push' (',' n)? ')'
+ *     'pack' '(' 'pop' ')'
+ *
+ * GCC's #pragma pack, which the kernel's ACPI and Hyper-V headers use: no
+ * member of a struct defined after it is aligned to more than n, 1, 2, 4, 8
+ * or 16, until another says otherwise; pack() stops it. push saves the value
+ * in effect first, which pop gives back. The parser keeps the value in effect
+ * at a struct's body (see parse_tag_specifier). A form GCC doesn't know, it
+ * warns about and ignores, and so does chk, silently. line holds the n tokens
+ * after the pragma's name, pack.
+ */
+static void pragma_pack(struct pp *pp, const struct token *line, int n)
+{
+    const struct token *arg = line + 1;
+    int nargs = n - 2;
+
+    if (n < 2 || line[0].kind != TOK_LPAREN || line[n - 1].kind != TOK_RPAREN)
+        return;
+    if (nargs == 0) {
+        pp->pack = 0;
+    } else if (nargs == 1 && is_word(arg[0], "pop")) {
+        if (pp->npacks > 0)
+            pp->pack = pp->packs[--pp->npacks];
+    } else if (is_word(arg[0], "push") && (nargs == 1 || (nargs == 3 && arg[1].kind == TOK_COMMA &&
+        pack_value(arg[2]) != 0))) {
+        if (may_be_full(pp->npacks))
+            pp->packs = grow(pp->packs, (pp->npacks > 0 ? 2 * pp->npacks : 1) * sizeof(*pp->packs));
+        pp->packs[pp->npacks++] = pp->pack;
+        if (nargs == 3)
+            pp->pack = pack_value(arg[2]);
+    } else if (nargs == 1 && pack_value(arg[0]) != 0) {
+        pp->pack = pack_value(arg[0]);
+    }
+}
+
 /*
  * control-line:
  *     '#' 'pragma' pp-tokens? new-line
  *
  * Ask for something the implementation may know how to do (C99 6.10.6).
- * One it doesn't know is ignored, and chk knows none: not even the standard
+ * One it doesn't know is ignored. chk knows GCC's pack (see pragma_pack),
+ * which changes the layout of structs, but not even the standard
  * #pragma STDC FP_CONTRACT and its kind, which are about computing with
- * floating point, and chk computes nothing. The line must still be tokens.
+ * floating point, and chk computes nothing. The line must still be tokens,
+ * which are not expanded: GCC doesn't expand those of pack either.
  */
 static void pragma(struct pp *pp)
 {
@@ -1789,6 +1846,8 @@ static void pragma(struct pp *pp)
     int nline;
 
     rest_of_line(pp, &line, &nline);
+    if (nline > 0 && is_word(line[0], "pack"))
+        pragma_pack(pp, line + 1, nline - 1);
     free(line);
 }
 

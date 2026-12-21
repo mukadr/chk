@@ -612,6 +612,8 @@ static void dump_node(const struct node *n, int depth)
     }
     if (n->has_body && n->lhs == NULL)  /* struct S {}, which GNU C allows */
         printf(" {}");
+    if (n->pack != 0)
+        printf(" pack(%d)", n->pack);
     if (n->asm_label != NULL) {
         printf(" asm(");
         print_string(n->asm_label);

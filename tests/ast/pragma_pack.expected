@@ -1,0 +1,30 @@
+unit
+  struct none
+    field char c
+    field int i
+  struct one pack(1)
+    field char c
+    field int i
+  struct four pack(4)
+    field char c
+    field long l
+  struct still_one pack(1)
+    field char c
+    field int i
+  struct none_again
+    field char c
+    field int i
+  union two pack(2)
+    field char c
+    field int i
+  struct none_after_empty
+    field char c
+    field int i
+  struct three_ignored
+    field char c
+    field int i
+  struct pop_with_nothing_saved
+    field char c
+    field int i
+  enum not_a_struct
+    enumerator E = 0

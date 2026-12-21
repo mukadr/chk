@@ -67,6 +67,9 @@ struct pp {
     int pending_space;
     int counter;            /* GNU C's __COUNTER__: the value of its next use */
     const char *base_file;  /* GNU C's __BASE_FILE__: the name of the file chk was given */
+    int pack;               /* the #pragma pack in effect: the most a struct's member is aligned to, or 0 */
+    int *packs;             /* the values #pragma pack(push) saved, innermost last */
+    int npacks;
 };
 
 char *read_file(const char *path);

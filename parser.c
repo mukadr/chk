@@ -1419,6 +1419,8 @@ static struct type *parse_tag_specifier(struct parser *p, struct node **def)
         return type;
     }
     n->has_body = 1;
+    if (kind != TY_ENUM)
+        n->pack = p->pp.pack;   /* the #pragma pack in effect, read before the '{' */
     n->lhs = kind == TY_ENUM ? parse_enum_body(p) : parse_struct_body(p);
     expect(p, TOK_RBRACE);
     if (p->tok.kind == TOK_ATTRIBUTE) {     /* a keyword in GNU C only */

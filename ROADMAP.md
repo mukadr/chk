@@ -1558,8 +1558,11 @@ in `ok` tests that GCC accepts too.
   typedef it may lower it too, as GCC has it. An attribute after a struct's `}` is the type's,
   as GCC has it, so the parser gives it to the tag's node, not to the declarators after it.
 - **`#pragma pack(n)`**, `pack(push, n)` and `pack(pop)`, which the kernel's ACPI and Hyper-V
-  headers use: a member's alignment is at most n. The preprocessor passes the pragma on as a
-  token the parser keeps for the structs defined after it.
+  headers use: a member's alignment is at most n. The preprocessor keeps the value in effect,
+  and the parser gives it to each struct body it reads.
+- **Attributes on a typedef** are kept with the type it names, as the kernel's
+  `typedef u64 __aligned_u64 __attribute__((aligned(8)))` must be 8-aligned on i386 too: a use
+  of the name gives a copy of the type that links to the typedef, since a basic type is shared.
 
 Done so far: attributes after a body's `}` are given to the tag's node (287), before any
 declarator that follows; those after a declarator stay the declarator's. `_Alignof` and
@@ -1568,11 +1571,17 @@ enum, as its integer type; the target gives a preferred alignment where it diffe
 function's, which GCC's `__alignof__` gives as its code's: 4 on aarch64, 1 on x86. Of an
 expression, `__alignof__` is its type's preferred one, but a member's is the one it has in its
 struct. A `_Static_assert` whose value is not known yet still passes, so a test that a value is
-known needs one that fails.
+known needs one that fails. `#pragma pack` (289) is read by the preprocessor, which keeps the
+value in effect, with a stack for `push` and `pop`; the parser gives each struct or union body
+the one in effect at its `{`, which the tree shows as `pack(1)`. A value that is not 1, 2, 4, 8
+or 16, and a form GCC doesn't know, are ignored, as GCC warns.
 
 Steps, in order: attributes after a `}` (287); the alignments of basic types, arrays and enums,
-`_Alignof` and `__alignof__` given values (288); structs and unions with no bit-field (289);
-bit-fields (290); `packed` (291); `aligned` (292); `#pragma pack` (293).
+`_Alignof` and `__alignof__` given values (288); `#pragma pack` (289), first, as a struct
+defined under it must not be laid out as if it weren't; attributes on a typedef (290); structs
+and unions with no bit-field, and `#pragma pack` (291); bit-fields (292); `packed` (293);
+`aligned` (294). Until each is done, a struct it would change gets no layout, so its size stays
+unknown rather than wrong.
 
 ### Semantic phase
 
