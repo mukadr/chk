@@ -975,6 +975,12 @@ Steps, in order:
     and a difference of pointers, which GCC folds too, even in C, are not there yet.
     One operand of `?:` may be void and the other anything (276), and the whole is void: the
     kernel's `nfs_errorf` has a void call in one arm and an `int` in the other.
+    A parameter of a `transparent_union` type takes what one of the union's members would (277),
+    as the kernel's `release_pages` takes pages or folios: a member's type, or for a pointer
+    member a null pointer constant, a `void *`, or a pointer with fewer qualifiers, but not one
+    whose type differs in signedness. The attribute is seen on a typedef, or after the keyword;
+    after the `}`, as in `union U { ... } __attribute__((transparent_union));`, the parser
+    doesn't give it to the union yet. GCC only warns where a qualifier would be dropped.
 
 Each is several steps; the survey's first errors pick the order within them. Some steps fix what the
 survey shows chk did wrong all along: pp-numbers (202), which the scanner read as constants, so

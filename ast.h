@@ -223,6 +223,8 @@ struct node {
     struct node *attrs; /* var, func, param, typedef, field, type: the attribute nodes written for it
                            (GNU C), in source order, or NULL */
     int has_body;       /* struct, union, enum: 1 if it has a body, even one with no members (GNU C) */
+    int transparent;    /* union, the first of its tag: 1 once the semantic phase has seen GNU C's
+                           transparent_union on it or on a typedef of it */
     int asm_quals;      /* asm: any of ASM_VOLATILE, ASM_INLINE and ASM_GOTO, or 0 */
     struct node *asm_label;     /* var, func, typedef: the name asm ("y") gives it for the assembler,
                                    a string, or NULL (GNU C) */

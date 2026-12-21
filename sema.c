@@ -1830,6 +1830,30 @@ static struct token bare_attribute(struct token t)
     return t;
 }
 
+/* Is one of the attribute nodes attrs called name, written plain or between __, as __packed__ is? */
+static int has_attribute_called(const struct node *attrs, const char *name)
+{
+    struct token t;
+
+    for (; attrs != NULL; attrs = attrs->next) {
+        t = bare_attribute(attrs->tok);
+        if (strncmp(name, t.start, (size_t)t.len) == 0 && name[t.len] == '\0')
+            return 1;
+    }
+    return 0;
+}
+
+/*
+ * GNU C: mark the union t transparent if attrs, written for it or for a
+ * typedef of it, have transparent_union: a parameter of its type then takes
+ * what one of its members would, as GCC has it. See transparent_mismatch.
+ */
+static void note_transparent(struct type *t, const struct node *attrs)
+{
+    if (t->kind == TY_UNION && t->decl != NULL && has_attribute_called(attrs, "transparent_union"))
+        tag_of(t->decl)->transparent = 1;
+}
+
 /*
  * GNU C: the type of the call n of __builtin_counted_by_ref, as GCC 16 has
  * it: its one argument is a struct's or union's member that is an array or a
@@ -1861,6 +1885,44 @@ static struct type *counted_by_ref_type(const struct sema *s, struct node *n)
         }
     }
     return pointer_to(type_basic(TY_VOID));
+}
+
+/*
+ * GNU C: may arg go to the member m of a transparent union, as GCC has it?
+ * If its type is m's; or, if m is a pointer, if arg is a null pointer
+ * constant, or a pointer to a type compatible with what m points to, or one
+ * of the two a void *, with no qualifier that m's lacks. Not one whose type
+ * differs only in signedness, as an assignment would take in GNU C.
+ */
+static int fits_member(struct sema *s, const struct node *m, struct node *arg)
+{
+    struct type *to = unqualified(m->type), *t = converted(arg->etype);
+
+    if (to->kind != TY_PTR)
+        return compatible(to, unqualified(t));
+    if (is_null_pointer_constant(s, arg))
+        return 1;
+    return t->kind == TY_PTR && (same_target(to, t) || is_void_pointer_pair(s, to, t)) &&
+        (t->base->quals & ~to->base->quals & (Q_CONST | Q_VOLATILE | Q_RESTRICT)) == 0;
+}
+
+/*
+ * GNU C: may arg be passed for a parameter of the transparent union type t,
+ * as GCC has it? If it fits one of its members: the kernel's release_pages
+ * takes a struct page ** or a struct folio ** so. NULL if it may, else
+ * mismatch, the error for the union itself.
+ */
+static const char *transparent_mismatch(struct sema *s, struct type *t, struct node *arg, const char *mismatch)
+{
+    struct node *body, *field;
+
+    if (!s->gnu || !tag_of(t->decl)->transparent || arg->etype == NULL || (body = body_of(s, t->decl)) == NULL)
+        return mismatch;
+    for (field = body->lhs; field != NULL; field = field->next) {
+        if (field->kind == NODE_FIELD && fits_member(s, field, arg))
+            return NULL;
+    }
+    return mismatch;
 }
 
 /* An error about argument index of the call n, which says why: mismatch. */
@@ -1902,6 +1964,8 @@ static void check_arguments(struct sema *s, struct node *n, struct node *params)
         index++;
         if (param != NULL && param->kind == NODE_PARAM) {
             mismatch = assignment_mismatch(s, unqualified(adjusted(param->type)), arg);
+            if (mismatch != NULL && param->type->kind == TY_UNION)
+                mismatch = transparent_mismatch(s, param->type, arg, mismatch);
             param = param->next;
         } else if (arg->etype != NULL && arg->etype->kind == TY_VOID) {
             mismatch = "uses the value of a void expression, which has none";
@@ -4530,12 +4594,15 @@ static void check_declaration(struct sema *s, struct node *n)
         check_storage(s, n);
         check_shape(s, n);
         check_type(s, n->type);
+        note_transparent(n->type, n->attrs);
         check_variable_size(s, n);
         check_redeclaration(s, n);
         break;
     case NODE_STRUCT:
     case NODE_UNION:
         check_tag_node(s, n);
+        if (n->kind == NODE_UNION && has_attribute_called(n->attrs, "transparent_union"))
+            tag_of(n)->transparent = 1;
         check_members(s, n);
         for (item = n->lhs; item != NULL; item = item->next)
             check_declaration(s, item);

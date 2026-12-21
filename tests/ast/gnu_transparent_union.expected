@@ -1,0 +1,61 @@
+unit
+  struct page
+  struct folio
+  union
+    field struct page@3:8 **pages
+    field struct folio@4:8 **folios
+  typedef union (anonymous)@5:15 release_pages_arg
+    attribute __transparent_union__
+  func void release_pages
+    param union (anonymous)@5:15
+    param int nr
+  union number
+    attribute transparent_union
+    field const int *p
+    field long l
+  func void take
+    param union number@10:42
+  var struct page@3:8 **pages
+  var struct folio@4:8 **folios
+  var void *opaque
+  var int *plain
+  func void f
+    param void
+    block
+      expr
+        call : void
+          ident release_pages -> func 9:6 : void (union (anonymous)@5:15, int nr)
+          ident pages -> var 12:15 : struct page@3:8 **
+          number 1 : int
+      expr
+        call : void
+          ident release_pages -> func 9:6 : void (union (anonymous)@5:15, int nr)
+          ident folios -> var 13:16 : struct folio@4:8 **
+          number 1 : int
+      expr
+        call : void
+          ident release_pages -> func 9:6 : void (union (anonymous)@5:15, int nr)
+          number 0 : int
+          number 1 : int
+      expr
+        call : void
+          ident release_pages -> func 9:6 : void (union (anonymous)@5:15, int nr)
+          ident opaque -> var 14:7 : void *
+          number 1 : int
+      expr
+        call : void
+          ident release_pages -> func 9:6 : void (union (anonymous)@5:15, int nr)
+          compound union (anonymous)@5:15 : union (anonymous)@5:15
+            init : union (anonymous)@5:15
+              designation
+                designator pages
+                ident pages -> var 12:15 : struct page@3:8 **
+          number 1 : int
+      expr
+        call : void
+          ident take -> func 11:6 : void (union number@10:42)
+          ident plain -> var 15:6 : int *
+      expr
+        call : void
+          ident take -> func 11:6 : void (union number@10:42)
+          number 5L : long
