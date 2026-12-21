@@ -120,16 +120,21 @@ enum token_kind {
     TOK_OTHER           /* a character that is no other token, such as @ (C99 6.4): the parser rejects it */
 };
 
+/*
+ * A token. There are many of them, in lists and in every node of the tree, so
+ * the fields are ordered to leave no gaps between them, and the flags are one
+ * bit each: 40 bytes on a 64-bit machine.
+ */
 struct token {
-    enum token_kind kind;
     const char *start;
-    int len;
     const char *file;       /* the name of the file it is in, for errors */
+    enum token_kind kind;
+    int len;
     int line;
     int col;
-    int bol;                /* 1 if the token is the first on its line, as a directive's '#' must be */
-    int space;              /* 1 if whitespace, a newline or a comment comes before it */
-    int noexpand;           /* 1 for a macro's name that must never be expanded: see pp.c */
+    unsigned bol : 1;       /* 1 if the token is the first on its line, as a directive's '#' must be */
+    unsigned space : 1;     /* 1 if whitespace, a newline or a comment comes before it */
+    unsigned noexpand : 1;  /* 1 for a macro's name that must never be expanded: see pp.c */
 };
 
 struct scanner {
