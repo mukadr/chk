@@ -37,6 +37,7 @@ struct macro {
     int nparams;
     struct token *body;     /* the replacement list, as written */
     int nbody;
+    int has_paste;          /* 1 if the body contains '##' */
 };
 
 /*
@@ -46,7 +47,8 @@ struct macro {
  */
 struct expansion {
     struct macro *macro;    /* the macro expanded, or NULL for an argument */
-    struct token *toks;     /* placed where the macro was used */
+    struct token *toks;     /* NULL to read the macro's body directly */
+    struct token name;      /* where the macro was used, for that case */
     int ntoks;
     int pos;                /* the next one to read */
     struct expansion *next; /* the expansion this one is inside of, or NULL */

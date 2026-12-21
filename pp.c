@@ -432,8 +432,11 @@ static void check_body(struct pp *pp, struct macro *m)
     for (i = 0; i < m->nbody; i++) {
         if (!m->is_variadic || !is_word(m->params[m->nparams - 1], "__VA_ARGS__"))
             reject_va_args(pp, m->body[i]);
-        if (m->body[i].kind == TOK_HASHHASH && (i == 0 || i + 1 == m->nbody))
-            pp_error(pp, m->body[i], "'##' can't be at either end of a macro body");
+        if (m->body[i].kind == TOK_HASHHASH) {
+            if (i == 0 || i + 1 == m->nbody)
+                pp_error(pp, m->body[i], "'##' can't be at either end of a macro body");
+            m->has_paste = 1;
+        }
         if (m->is_function && m->body[i].kind == TOK_HASH &&
             (i + 1 == m->nbody || param_index(m, m->body[i + 1]) < 0))
             pp_error(pp, m->body[i], "'#' must be followed by a macro parameter");
@@ -481,6 +484,7 @@ static struct macro *define(struct pp *pp, struct token directive)
     m->nparams = 0;
     m->body = NULL;
     m->nbody = 0;
+    m->has_paste = 0;
     if (*pp->sc.cur == '(') {
         next_token(&pp->sc);
         m->is_function = 1;
@@ -2111,8 +2115,19 @@ static struct token unexpanded_token(struct pp *pp)
             free(e);
             continue;
         }
-        if (e != NULL)
-            return e->toks[e->pos++];
+        if (e != NULL) {
+            if (e->toks != NULL)
+                return e->toks[e->pos++];
+            t = e->macro->body[e->pos];
+            t.file = e->name.file;
+            t.line = e->name.line;
+            t.col = e->name.col;
+            t.bol = e->pos == 0 && e->name.bol;
+            if (e->pos == 0)
+                t.space = e->name.space;
+            e->pos++;
+            return t;
+        }
         t = next_token(&pp->sc);
         if (t.kind == TOK_EOF && pp->nifs > outer_ifs(pp)) {
             t = pp->ifs[pp->nifs - 1];
@@ -2368,6 +2383,11 @@ static void expand(struct pp *pp, struct macro *m, struct token name, struct arg
     int space = 0;                      /* the space before what starts there */
     int ntoks = 0, i, j, p, pasting;
 
+    /* With nothing to substitute or paste, place each token at the use as it is read. */
+    if (a == NULL && !m->has_paste && m->nbody > 0) {
+        push_expansion(pp, m, NULL, m->nbody)->name = name;
+        return;
+    }
     if (a != NULL && a->n > 0) {
         expanded = grow(NULL, a->n * sizeof(*expanded));
         nexpanded = grow(NULL, a->n * sizeof(*nexpanded));

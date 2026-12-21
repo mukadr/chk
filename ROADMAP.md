@@ -583,8 +583,11 @@ its own headers can be checked without running `cpp` first.
   again from an expansion.
 - **Symbols are found by number too** (step 313): each name has its own list of the parser's
   symbols, and the semantic phase's table of names with linkage is an array as well.
-- **Expansions are freed once read** (step 304). A macro's expansion is a list of tokens of its
-  own, freed when the last of them has been read, as are a call's arguments once the expansion
+- **Object-like macros without `##` share their body** (step 315). Each expansion reads the
+  tokens of the definition, giving each its location at the use as it goes. The first also takes
+  the name's spacing. Pasting and substituting arguments still build a list of their own.
+- **Expansions are freed once read** (step 304). When an expansion has a list of its own, it is
+  freed when the last token has been read, as are a call's arguments once the expansion
   is made: whatever reads them takes copies. Before this, the median kernel file's peak memory was
   194 MB, and after, 111 MB. The rest of what chk allocates lives until it exits (see `alloc.c`).
 - **A token is 40 bytes** (step 305b), not 56: its fields are ordered to leave no gaps, and its
