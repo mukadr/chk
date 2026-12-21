@@ -1,5 +1,5 @@
 CC = cc
-CFLAGS = -std=c89 -Wall -Wextra -pedantic -g -O2
+CFLAGS = -std=c99 -Wall -Wextra -pedantic -g -O2
 
 OBJS = main.o alloc.o builtins.o scanner.o pp.o parser.o ast.o type.o target.o sema.o u64.o
 HDRS = alloc.h ast.h builtins.h chk.h options.h parser.h pp.h scanner.h sema.h target.h type.h u64.h
@@ -31,7 +31,7 @@ selfcheck: chk
 
 # chk built with Clang's MemorySanitizer, which reports a read of memory that was never set.
 chk-msan: $(OBJS:.o=.c) $(HDRS)
-	$(MSAN_CC) -std=c89 -g -O1 -fsanitize=memory -fsanitize-memory-track-origins -o $@ $(OBJS:.o=.c)
+	$(MSAN_CC) -std=c99 -g -O1 -fsanitize=memory -fsanitize-memory-track-origins -o $@ $(OBJS:.o=.c)
 
 # The corpus and chk's own source files, run through chk-msan.
 msan: chk-msan

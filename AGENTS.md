@@ -24,8 +24,9 @@ chk takes the machine it was built on.
 
 Scope decisions:
 
-- chk is written in **C89**, and is built with `-std=c89 -Wall -Wextra -pedantic`. That is about
-  chk's own code, and doesn't change.
+- chk is written in **C99**, and is built with `-std=c99 -Wall -Wextra -pedantic`. That is about
+  chk's own code. It was C89 until step 297; its style stays C89's (see "Code style"), and it uses
+  what C99 added for its types, such as `long long`.
 - chk *parses* C99, which includes C89, and newer standards may be added. It accepts one C,
   whatever `-std=c..` names. A check that only C89 makes, such as `'long long' is not C89`,
   went away when its C99 feature was added. See ROADMAP.md, "C99 design".
@@ -66,10 +67,11 @@ The style is also recorded in `.editorconfig`.
 - **4-space indent.** `case` labels line up with their `switch`. Use tabs only in the Makefile.
 - **Lines are at most 120 columns.** If an expression or condition fits in 120 columns, keep it on one line; don't wrap at 80.
   When it doesn't fit, break after an operator, not before it: end the line with `||` or `&&` (or whichever binary operator it is), and indent the next line by 4 more spaces.
-- Write C89:
+- Write C99 in C89's style:
   - Use only `/* */` comments.
   - Declare locals at the top of a block, separated from the code by a blank line. No declarations inside `for (...)`.
-  - No trailing comma after the last enumerator. Use no C99 features such as `stdbool.h`, `inline`, designated initializers, or `//` comments.
+  - No trailing comma after the last enumerator. Of what C99 added, use its types, such as `long long`, and not
+    `stdbool.h`, `inline`, designated initializers, compound literals or `//` comments.
 - Use `size_t` for lengths and sizes.
 - Shared helpers live in `chk.h`, e.g. `ARRAY_SIZE(a)`. Don't write `sizeof(a) / sizeof(a[0])` by hand.
 - Memory that lives until chk exits (nodes, types, symbols) comes from `alloc()` in `alloc.h`: zeroed, and never freed.
