@@ -66,6 +66,7 @@ struct pp {
     int pending_bol;        /* flags of a macro that expanded to nothing, for the next token */
     int pending_space;
     int counter;            /* GNU C's __COUNTER__: the value of its next use */
+    const char *base_file;  /* GNU C's __BASE_FILE__: the name of the file chk was given */
 };
 
 char *read_file(const char *path);

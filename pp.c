@@ -48,6 +48,7 @@ void pp_init(struct pp *pp, const char *filename, const char *src, const struct 
     pp->pending_bol = 0;
     pp->pending_space = 0;
     pp->counter = 0;
+    pp->base_file = filename;
     predefine(pp, "__STDC__ 1", 1);
     predefine(pp, options->freestanding ? "__STDC_HOSTED__ 0" : "__STDC_HOSTED__ 1", 1);
     predefine(pp, "__STDC_VERSION__ 199901L", 1);
@@ -191,8 +192,8 @@ static int is_has_operator(struct pp *pp, struct token t)
  */
 static int is_builtin(struct pp *pp, struct token t)
 {
-    return is_word(t, "__LINE__") || is_word(t, "__FILE__") || (pp->options->gnu && is_word(t, "__COUNTER__")) ||
-        is_has_operator(pp, t);
+    return is_word(t, "__LINE__") || is_word(t, "__FILE__") ||
+        (pp->options->gnu && (is_word(t, "__COUNTER__") || is_word(t, "__BASE_FILE__"))) || is_has_operator(pp, t);
 }
 
 /*
@@ -2264,7 +2265,8 @@ static void expand(struct pp *pp, struct macro *m, struct token name, struct arg
  * '"' and '\' in it. A token from a macro's body is where the macro was
  * used, so that is the line and file it gives. GNU C's __COUNTER__ is 0 where
  * it is first expanded, and one more at each expansion after, as GCC has it:
- * the kernel's __UNIQUE_ID makes names with it.
+ * the kernel's __UNIQUE_ID makes names with it. Its __BASE_FILE__ spells the
+ * name of the file chk was given, in a file it includes too.
  */
 static struct token builtin_value(struct pp *pp, struct token t)
 {
@@ -2281,7 +2283,7 @@ static struct token builtin_value(struct pp *pp, struct token t)
         return t;
     }
     append_char(&buf, &len, '"');
-    for (c = t.file; *c != '\0'; c++) {
+    for (c = is_word(t, "__BASE_FILE__") ? pp->base_file : t.file; *c != '\0'; c++) {
         if (*c == '"' || *c == '\\')
             append_char(&buf, &len, '\\');
         append_char(&buf, &len, *c);

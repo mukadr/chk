@@ -1,0 +1,4 @@
+const char *base = "tests/pp/base_file.c";
+const char *in_header = "tests/pp/include/base_file.h";
+const char *base_in_header = "tests/pp/base_file.c";
+int defined_too;

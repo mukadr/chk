@@ -968,6 +968,7 @@ Steps, in order:
     accepted, where GCC, knowing the layout, may reject it.
     `__FUNCTION__` and `__PRETTY_FUNCTION__` are declared in every function body as `__func__`
     is (273), which in C they are the same as.
+    The macro `__BASE_FILE__` spells the name of the file chk was given (274), in a header too.
 
 Each is several steps; the survey's first errors pick the order within them. Some steps fix what the
 survey shows chk did wrong all along: pp-numbers (202), which the scanner read as constants, so
