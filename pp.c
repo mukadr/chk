@@ -2381,7 +2381,8 @@ static void expand(struct pp *pp, struct macro *m, struct token name, struct arg
     int npart;
     int start = 0;
     int space = 0;                      /* the space before what starts there */
-    int ntoks = 0, i, j, p, pasting;
+    int ntoks = 0, i, p, pasting;
+    size_t capacity = 0;
 
     /* With nothing to substitute or paste, place each token at the use as it is read. */
     if (a == NULL && !m->has_paste && m->nbody > 0) {
@@ -2405,17 +2406,16 @@ static void expand(struct pp *pp, struct macro *m, struct token name, struct arg
             space = m->body[i].space;
         }
         p = a != NULL ? param_index(m, m->body[i]) : -1;
-        part = &one;
+        part = &m->body[i];
         npart = 1;
         if (a != NULL && m->body[i].kind == TOK_HASH) {
             p = param_index(m, m->body[++i]);   /* there is one: see check_body */
             one = stringify(m->body[i - 1], a->toks[p], a->ntoks[p]);
-        } else if (p < 0) {
-            one = m->body[i];
-        } else if (pasting || (i + 1 < m->nbody && m->body[i + 1].kind == TOK_HASHHASH)) {
+            part = &one;
+        } else if (p >= 0 && (pasting || (i + 1 < m->nbody && m->body[i + 1].kind == TOK_HASHHASH))) {
             part = a->toks[p];
             npart = a->ntoks[p];
-        } else {
+        } else if (p >= 0) {
             if (nexpanded[p] < 0)
                 expand_argument(pp, a->toks[p], a->ntoks[p], &expanded[p], &nexpanded[p]);
             part = expanded[p];
@@ -2427,17 +2427,28 @@ static void expand(struct pp *pp, struct macro *m, struct token name, struct arg
             pasting = 0;
             space = m->body[i].space;
         }
-        for (j = 0; j < npart; j++) {
-            if (j == 0 && pasting && ntoks > start) {
-                toks[ntoks - 1] = paste(pp, name, toks[ntoks - 1], part[j]);
-                continue;
-            }
-            append(&toks, &ntoks, part[j]);
-            if (j == 0) {
-                toks[ntoks - 1].bol = 0;
-                toks[ntoks - 1].space = space;
-            }
+        /* Pasting takes only the first token. Copy the rest of the argument in one go. */
+        if (pasting && ntoks > start && npart > 0) {
+            toks[ntoks - 1] = paste(pp, name, toks[ntoks - 1], *part++);
+            npart--;
         }
+        if (npart <= 0)
+            continue;
+        if ((size_t)ntoks + npart > capacity) {
+            capacity = 2 * capacity;
+            if (capacity < (size_t)ntoks + npart)
+                capacity = (size_t)ntoks + npart;
+            toks = grow(toks, capacity * sizeof(*toks));
+        }
+        if (npart == 1)
+            toks[ntoks] = *part;
+        else
+            memcpy(toks + ntoks, part, npart * sizeof(*part));
+        if (!pasting || ntoks == start) {
+            toks[ntoks].bol = 0;
+            toks[ntoks].space = space;
+        }
+        ntoks += npart;
     }
     for (p = 0; a != NULL && p < a->n; p++)
         free(expanded[p]);      /* NULL for one never expanded */
