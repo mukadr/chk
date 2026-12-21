@@ -218,7 +218,8 @@ struct node {
     struct u64 value;   /* enumerator: its value, of its type; array size, bit-field width: its value;
                            if value_known */
     int static_storage; /* var: 1 once the semantic phase has seen that it lives as long as the program,
-                           declared at file scope, static or extern (C99 6.2.4) */
+                           declared at file scope, static or extern (C99 6.2.4); __func__'s from the
+                           parser */
     int file_scope;     /* var, func: 1 once the semantic phase has seen it declared at file scope */
     struct node *attrs; /* var, func, param, typedef, field, type: the attribute nodes written for it
                            (GNU C), in source order, or NULL */

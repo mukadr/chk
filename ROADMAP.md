@@ -995,6 +995,9 @@ Steps, in order:
     An integer cast of a pointer made of an integer constant is folded (281), so the kernel's
     `case (unsigned long) SEND_SIG_NOINFO:` is a case value; as GCC has it, a cast to a wider
     integer sign-extends the address, and an array size takes no such value.
+    `__func__` is a static array, so its address initializes a static pointer (282); the parser
+    marks it, as no list holds it for the semantic phase to see. Its size is not known yet, so
+    `sizeof __func__` is still an error.
 
 Each is several steps; the survey's first errors pick the order within them. Some steps fix what the
 survey shows chk did wrong all along: pp-numbers (202), which the scanner read as constants, so

@@ -3088,6 +3088,7 @@ static void declare_func_name_as(struct parser *p, const char *name)
     var->storage.start = "static";
     var->storage.len = 6;
     var->type = array_of(qualified(type_basic(TY_CHAR), Q_CONST), NULL);
+    var->static_storage = 1;    /* the semantic phase, which sees it in no list, won't set it */
     declare(p, var);
 }
 
