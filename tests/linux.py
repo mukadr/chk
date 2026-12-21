@@ -14,7 +14,9 @@ without -nostdinc, of a program that runs on the build machine, also gets the
 compiler's own directories, which chk has none of, as make selfcheck does.
 --gcc-cpp has the command's own compiler preprocess the file instead, with
 -E -P, so the parser can be measured before chk's preprocessor is ready.
---parse-only is passed on to chk. MATCH keeps only the files whose path
+--parse-only is passed on to chk. --target names chk's target, x86_64-linux
+if not given; a command with -m32, as the 32-bit vDSO's are, gets i386-linux
+instead when the target is x86_64-linux. MATCH keeps only the files whose path
 contains it. -o writes each file's result to FILE, one line each: chk's first
 line of errors, with where it is, or accepted.
 
@@ -101,7 +103,10 @@ def first_error(text):
 def run(entry, opts):
     args = shlex.split(entry['command']) if 'command' in entry else entry['arguments']
     path = entry['file']
-    chk = [CHK, '--target=' + opts['target']] + (['--parse-only'] if opts['parse_only'] else [])
+    target = opts['target']
+    if '-m32' in args and target == 'x86_64-linux':
+        target = 'i386-linux'
+    chk = [CHK, '--target=' + target] + (['--parse-only'] if opts['parse_only'] else [])
     try:
         if opts['gcc_cpp']:
             fd, pre = tempfile.mkstemp(suffix='.i')

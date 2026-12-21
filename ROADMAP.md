@@ -675,7 +675,8 @@ it: built out of tree with GCC 16, defconfig compiles 3032 C files (and 72 assem
   `make O=BUILD`, with its own options from `compile_commands.json` (which the kernel's
   `scripts/clang-tools/gen_compile_commands.py -d BUILD` writes), and counts what it accepts and
   the first error of the rest; `--gcc-cpp` has GCC preprocess instead, so the parser can be
-  measured before the preprocessor is ready. Python, as the JSON and the shell-quoted commands
+  measured before the preprocessor is ready. A command with `-m32`, as the 32-bit vDSO's are,
+  is checked for `i386-linux` (step 286). Python, as the JSON and the shell-quoted commands
   are more than `sh` reads well. The count goes in this section as it grows.
 
 Steps, in order:
