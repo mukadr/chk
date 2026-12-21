@@ -2,7 +2,7 @@ unit
   struct
     field int counter
       attribute aligned
-        unary sizeof
+        unary sizeof : unsigned long
           type int
   typedef struct (anonymous)@3:16 atomic_t
   func static int f

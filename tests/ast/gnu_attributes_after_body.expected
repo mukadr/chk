@@ -10,7 +10,7 @@ unit
   var struct D@4:8 d
   struct E
     attribute aligned
-      number 8
+      number 8 : int
     field char c
   var struct E@5:8 e
   var struct E@5:8 f

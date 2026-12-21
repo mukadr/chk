@@ -1604,7 +1604,15 @@ on a member, makes a member 1-aligned, even one of an aligned typedef, and a bit
 moves to a unit of its type; but under `#pragma pack` a bit-field aligns the struct as its type
 would, capped by the pack, packed or not, as GCC's `update_alignment_for_field` has it. GCC
 ignores `packed` on a tag declared without a body and on a typedef, and so does chk. The fuzzer
-checked 3500 structs with them, some under `#pragma pack`, each size known.
+checked 3500 structs with them, some under `#pragma pack`, each size known. `aligned` (296) on a
+member raises its alignment, never lowers it, even a packed one's; of several, the largest. On a
+struct's body it raises the struct's alignment, and so its size; of several, the last, as on a
+typedef, a type too. `#pragma pack` caps them all. GCC ignores it on a tag declared without a
+body, and so does chk. Its value is evaluated as a typedef's is, and one not known yet leaves
+the layout unknown; so does an `aligned` bit-field, which the fuzzer didn't try. In C, where chk
+reads attributes only as far as the system headers need, no `aligned` reaches a struct. The
+fuzzer checked 1800 structs with it, mixed with `packed` and `#pragma pack`, 5900 in all, each
+size known.
 
 Steps, in order: attributes after a `}` (287); the alignments of basic types, arrays and enums,
 `_Alignof` and `__alignof__` given values (288); `#pragma pack` (289), first, as a struct

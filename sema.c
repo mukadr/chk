@@ -2086,7 +2086,7 @@ static int is_known_enum(const struct type *t)
 /*
  * Does a typedef the type t was named by have an attribute that changes its
  * layout in a way chk doesn't compute, as mode does (GNU C)? Its aligned chk
- * does: see typedef_alignment; packed GCC ignores on a typedef.
+ * does: see attribute_alignment; packed GCC ignores on a typedef.
  */
 static int is_named_unknown(const struct type *t)
 {
@@ -2144,7 +2144,7 @@ static int known_size(const struct sema *s, const struct type *t, struct u64 *si
  * integer type's, a struct's or a union's once it is laid out, or an
  * array's, its elements', even of variable length; in
  * GNU C, void's, 1, or a function's, which the target gives, its code's; and
- * one named by a typedef with aligned, that (see typedef_alignment). With
+ * one named by a typedef with aligned, that (see attribute_alignment). With
  * preferred, GCC's preferred one,
  * which its __alignof__ gives, and which differs on i386 alone, else the one
  * a member of a struct gets, which _Alignof gives (C11 6.5.3.4); a struct's
@@ -2160,7 +2160,7 @@ static int known_align(const struct sema *s, const struct type *t, int preferred
         if (is_named_unknown(t))
             return 0;
         for (d = t->named; d != NULL; d = d->type->named) {     /* GNU C: through typedefs of typedefs */
-            if (d->aligned < 0)         /* see typedef_alignment */
+            if (d->aligned < 0)         /* see attribute_alignment */
                 return 0;
             if (d->aligned != 0) {
                 *align = u64_from((unsigned long)d->aligned);
@@ -2228,19 +2228,19 @@ static int spans_too_many(struct u64 pos, unsigned long width, unsigned long ali
  * that changes it in a way chk doesn't compute (see changes_layout) isn't
  * kept, so that a size is never wrong.
  */
-static void lay_out(const struct sema *s, struct node *n)
+static void lay_out(const struct sema *s, struct node *n, int requested)
 {
     struct node *tag = tag_of(n), *f;
     struct u64 pos = u64_zero(), end = u64_zero(), size, align;
     unsigned long a, natural, width, most = 1;
-    int packed = has_attribute_called(n->attrs, "packed"), loose;   /* on its body: GCC ignores it on struct S; */
+    int packed = has_attribute_called(n->attrs, "packed"), loose;
 
-    if (changes_layout(n->attrs, 1) || changes_layout(tag->attrs, 1))
+    if (changes_layout(n->attrs, 0) || requested < 0)   /* GCC ignores the attributes of struct S; */
         return;
     for (f = n->lhs; f != NULL; f = f->next) {
         if (f->kind != NODE_FIELD)
             continue;
-        if (changes_layout(f->attrs, 1))
+        if (changes_layout(f->attrs, f->lhs != NULL) || f->aligned < 0)   /* an aligned bit-field: not yet */
             return;
         if (is_flexible(f))
             size = u64_zero();
@@ -2254,6 +2254,8 @@ static void lay_out(const struct sema *s, struct node *n)
         loose = packed || has_attribute_called(f->attrs, "packed");    /* GNU C's packed: 1-aligned */
         if (loose)
             a = 1;
+        if (f->aligned > 0 && (unsigned long)f->aligned > a)    /* aligned: no less than it says */
+            a = (unsigned long)f->aligned;
         if (n->pack != 0 && a > (unsigned long)n->pack)
             a = (unsigned long)n->pack;
         if (f->lhs != NULL) {       /* a bit-field */
@@ -2286,6 +2288,8 @@ static void lay_out(const struct sema *s, struct node *n)
         if (a > most && (f->lhs == NULL || f->tok.len > 0 || s->target->unnamed_bit_fields_align))
             most = a;
     }
+    if ((unsigned long)requested > most)       /* aligned on the struct: no less than it says */
+        most = (unsigned long)requested;
     tag->value = round_up(u64_shr(round_up(n->kind == NODE_STRUCT ? pos : end, 8), 3), most);
     tag->value_known = 1;
     tag->aligned = (int)most;
@@ -4970,14 +4974,16 @@ static struct type *statement_expression_type(struct sema *s, struct node *n)
 }
 
 /*
- * GNU C: the alignment the attributes attrs of a typedef give it, as GCC has
- * it, or 0 if none of them is aligned: aligned(n) gives n, which must be an
- * integer constant, a power of 2, and aligned alone the biggest. Of several,
- * the last, as GCC has it on a typedef. It may lower the type's alignment as
- * well as raise it, as typedef int i2 __attribute__((aligned(2))) does. -1
- * if the last's value isn't known yet, nor then the typedef's alignment.
+ * GNU C: the alignment the attributes attrs of a typedef, a member or a
+ * struct give it, as GCC has it, or 0 if none of them is aligned, as in C,
+ * where chk reads attributes only as far as the system headers need: aligned(n)
+ * gives n, which must be an integer constant, a power of 2, and aligned alone
+ * the biggest. Of several, with last the last, as GCC has it on a typedef,
+ * else the largest. On a typedef it may lower the type's alignment as well as
+ * raise it, as typedef int i2 __attribute__((aligned(2))) does. -1 if a
+ * value that counts isn't known yet, nor then the alignment.
  */
-static int typedef_alignment(struct sema *s, const struct node *attrs)
+static int attribute_alignment(struct sema *s, const struct node *attrs, int last)
 {
     struct node *arg;
     struct u64 v;
@@ -4997,7 +5003,9 @@ static int typedef_alignment(struct sema *s, const struct node *attrs)
             c = evaluate(s, arg, &v);
             if (c == NOT_CONSTANT || !is_integer(arg->etype))
                 error_at(arg->tok, "the alignment of 'aligned' must be an integer constant expression");
-            if (c == CONSTANT_LATER) {  /* the kernel's aligned(sizeof (struct S)), before S is laid out */
+            if (c == CONSTANT_LATER && !last)   /* the kernel's aligned(sizeof (struct S)), before S is laid out */
+                return -1;
+            if (c == CONSTANT_LATER) {
                 align = -1;
                 continue;
             }
@@ -5007,7 +5015,8 @@ static int typedef_alignment(struct sema *s, const struct node *attrs)
             }
             n = (int)(v.part[0] | v.part[1] << 16);     /* no more than 2^28 */
         }
-        align = n;
+        if (last || n > align)
+            align = n;
     }
     return align;
 }
@@ -5074,7 +5083,7 @@ static void check_declaration(struct sema *s, struct node *n)
         check_type(s, n->type);
         note_transparent(n->type, n->attrs);
         if (s->gnu)
-            n->aligned = typedef_alignment(s, n->attrs);
+            n->aligned = attribute_alignment(s, n->attrs, 1);
         check_variable_size(s, n);
         check_redeclaration(s, n);
         break;
@@ -5089,7 +5098,7 @@ static void check_declaration(struct sema *s, struct node *n)
         check_flexible(s, n);
         if (n->has_body) {      /* complete from its '}' on */
             s->complete = add_node(s->complete, &s->ncomplete, tag_of(n));
-            lay_out(s, n);
+            lay_out(s, n, attribute_alignment(s, n->attrs, 1));   /* a type's: the last */
         }
         break;
     case NODE_FIELD:
@@ -5101,6 +5110,7 @@ static void check_declaration(struct sema *s, struct node *n)
         check_variable_size(s, n);
         if (n->lhs != NULL)
             check_bit_field(s, n);
+        n->aligned = attribute_alignment(s, n->attrs, 0);   /* the one it asks for, till lay_out */
         break;
     case NODE_ENUM:
         check_tag_node(s, n);

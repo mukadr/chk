@@ -3,7 +3,7 @@ unit
     field unsigned int flags
     field void *__crt_ctx[]
       attribute __aligned__
-        number 8
+        number 8 : int
   func unsigned int crypto_tfm_ctx_alignment
     param void
     block

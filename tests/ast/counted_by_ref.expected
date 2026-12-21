@@ -12,7 +12,7 @@ unit
     field int m
     field int b[]
       attribute aligned
-        ident EIGHT -> enumerator 4:8
+        ident EIGHT -> enumerator 4:8 : int
   var struct G@5:8 *q
   struct H
     struct

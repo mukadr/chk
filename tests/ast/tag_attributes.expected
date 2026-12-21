@@ -5,7 +5,7 @@ unit
     field int i
   union U
     attribute aligned
-      number 8
+      number 8 : int
     field int i
   enum E
     attribute packed

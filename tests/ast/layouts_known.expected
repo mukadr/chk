@@ -30,14 +30,39 @@ unit
     field char c
     field int i
       attribute aligned
-        number 8
+        number 8 : int
   struct D
     field char c
     field int i
   struct W
     attribute aligned
-      number 16
+      number 16 : int
     field char c
+  struct X
+    field char c
+    field int i
+      attribute aligned
+        cast int : int
+          number 8.0 : double
+  struct Y
+    attribute aligned
+      cast int : int
+        number 8.0 : double
+    field char c
+  struct X2
+    field char c
+    field int i
+      attribute aligned
+        cast int : int
+          number 8.0 : double
+      attribute aligned
+        number 4
+  struct Z
+    field char c
+    field int b
+      attribute aligned
+        number 8 : int
+      number 3 : int
   enum
     enumerator KNOWN_STRUCT = 8
       unary sizeof : unsigned long
@@ -60,7 +85,7 @@ unit
     enumerator PACKED_MEMBER = 5
       unary sizeof : unsigned long
         type struct M@10:8
-    enumerator ALIGNED_MEMBER
+    enumerator ALIGNED_MEMBER = 16
       unary sizeof : unsigned long
         type struct A@11:8
     enumerator MODE
@@ -75,6 +100,18 @@ unit
     enumerator VECTOR
       unary sizeof : unsigned long
         type int
-    enumerator ALIGNED
+    enumerator ALIGNED = 16
       unary sizeof : unsigned long
         type struct W@13:8
+    enumerator MEMBER_ALIGNED_LATER
+      unary sizeof : unsigned long
+        type struct X@14:8
+    enumerator ALIGNED_LATER
+      unary sizeof : unsigned long
+        type struct Y@15:8
+    enumerator ALIGNED_LATER_AND_KNOWN
+      unary sizeof : unsigned long
+        type struct X2@16:8
+    enumerator ALIGNED_BIT_FIELD
+      unary sizeof : unsigned long
+        type struct Z@17:8
