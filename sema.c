@@ -2909,6 +2909,7 @@ enum init_constness {
 };
 
 static enum init_constness init_constant(struct sema *s, const struct node *n);
+static enum init_constness condition_constant(struct sema *s, const struct node *n, struct u64 *v, int *known);
 
 /* Does the list of attribute nodes attrs have one with the name of the attribute node a? */
 static int has_attribute_in(const struct node *attrs, const struct node *a)
@@ -4043,6 +4044,7 @@ static enum init_constness init_constant_kind(struct sema *s, const struct node 
 {
     enum init_constness a, b;
     struct u64 v;
+    int known;
     struct type *t;
 
     switch (n->kind) {
@@ -4086,8 +4088,9 @@ static enum init_constness init_constant_kind(struct sema *s, const struct node 
         case TOK_PLUS:
         case TOK_MINUS:
         case TOK_TILDE:
-        case TOK_BANG:
             return init_constant(s, n->lhs) == ARITHMETIC_CONSTANT ? ARITHMETIC_CONSTANT : NO_CONSTANT;
+        case TOK_BANG:
+            return condition_constant(s, n->lhs, &v, &known);
         default:        /* ++, -- */
             return NO_CONSTANT;
         }
@@ -4108,11 +4111,11 @@ static enum init_constness init_constant_kind(struct sema *s, const struct node 
         switch (n->tok.kind) {
         case TOK_ANDAND:
         case TOK_OROR:
-            if (init_constant(s, n->lhs) != ARITHMETIC_CONSTANT)
+            if (condition_constant(s, n->lhs, &v, &known) != ARITHMETIC_CONSTANT)
                 return NO_CONSTANT;
-            if (evaluate_quietly(s, n->lhs, &v) == CONSTANT && u64_is_zero(v) == (n->tok.kind == TOK_ANDAND))
+            if (known && u64_is_zero(v) == (n->tok.kind == TOK_ANDAND))
                 return ARITHMETIC_CONSTANT;     /* the right operand isn't evaluated */
-            return init_constant(s, n->rhs) == ARITHMETIC_CONSTANT ? ARITHMETIC_CONSTANT : NO_CONSTANT;
+            return condition_constant(s, n->rhs, &v, &known);
         case TOK_PLUS:
         case TOK_MINUS:
             a = init_constant(s, n->lhs);
@@ -4131,9 +4134,9 @@ static enum init_constness init_constant_kind(struct sema *s, const struct node 
             return both_arithmetic(s, n->lhs, n->rhs);
         }
     case NODE_COND:
-        if (init_constant(s, n->lhs) != ARITHMETIC_CONSTANT)
+        if (condition_constant(s, n->lhs, &v, &known) != ARITHMETIC_CONSTANT)
             return NO_CONSTANT;
-        if (evaluate_quietly(s, n->lhs, &v) == CONSTANT)
+        if (known)
             return init_constant(s, u64_is_zero(v) ? n->els : middle(n));
         a = init_constant(s, middle(n));
         b = init_constant(s, n->els);
@@ -4148,6 +4151,34 @@ static enum init_constness init_constant_kind(struct sema *s, const struct node 
     default:            /* assignments, ++ and --, other calls, va_arg */
         return NO_CONSTANT;
     }
+}
+
+/*
+ * The condition n of ?:, of !, or an operand of && or ||, in an initializer
+ * of an object of static storage duration: ARITHMETIC_CONSTANT if it is a
+ * constant there, else NO_CONSTANT. If its truth is known, *known is 1 and
+ * *v is 0 when it is false. In GNU C an address constant is one too, as GCC
+ * folds it: a pointer made of an integer, as (void *) 0 is, is true if the
+ * integer isn't 0, and any other address, a string's or an object's, is
+ * true. The kernel's SIP_HDR tests a string or (void *) 0 so.
+ */
+static enum init_constness condition_constant(struct sema *s, const struct node *n, struct u64 *v, int *known)
+{
+    enum init_constness c = init_constant(s, n);
+
+    *known = 0;
+    if (c == ARITHMETIC_CONSTANT) {
+        *known = evaluate_quietly(s, n, v) == CONSTANT;
+        return c;
+    }
+    if (c != ADDRESS_CONSTANT || !s->gnu)
+        return NO_CONSTANT;
+    s->quiet++;
+    if (integer_address(s, n, v) != CONSTANT)
+        *v = u64_from(1);
+    s->quiet--;
+    *known = 1;
+    return ARITHMETIC_CONSTANT;
 }
 
 /*

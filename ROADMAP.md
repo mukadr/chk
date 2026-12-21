@@ -998,6 +998,10 @@ Steps, in order:
     `__func__` is a static array, so its address initializes a static pointer (282); the parser
     marks it, as no list holds it for the semantic phase to see. Its size is the function's name's
     with its `'\0'` (283), which the semantic phase gives it at its first use.
+    An address may be the condition of `?:`, `!`, `&&` or `||` in a static initializer (284), as
+    the kernel's `SIP_HDR` tests a string or `NULL`: a pointer made of an integer is true if the
+    integer isn't 0, any other address is true, and only the arm taken must be a constant. In C
+    an address is no arithmetic constant, though GCC folds it even there.
 
 Each is several steps; the survey's first errors pick the order within them. Some steps fix what the
 survey shows chk did wrong all along: pp-numbers (202), which the scanner read as constants, so
