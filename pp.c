@@ -12,6 +12,7 @@
 #include "alloc.h"
 #include "builtins.h"
 #include "chk.h"
+#include "error.h"
 #include "pp.h"
 #include "sema.h"
 
@@ -142,11 +143,9 @@ static void pp_error(struct pp *pp, struct token t, const char *fmt, ...)
 {
     va_list ap;
 
-    fprintf(stderr, "%s:%d:%d: error: ", t.file != NULL ? t.file : pp->sc.filename, t.line, t.col);
     va_start(ap, fmt);
-    vfprintf(stderr, fmt, ap);
+    report_error(t.file != NULL ? t.file : pp->sc.filename, t.line, t.col, fmt, ap);
     va_end(ap);
-    fprintf(stderr, "\n");
     exit(1);
 }
 

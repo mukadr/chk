@@ -5,6 +5,7 @@
 #include <string.h>
 #include "alloc.h"
 #include "chk.h"
+#include "error.h"
 #include "names.h"
 #include "scanner.h"
 
@@ -75,11 +76,9 @@ static void scan_error(struct scanner *s, int line, int col, const char *fmt, ..
         line = s->origin->line;
         col = s->origin->col;
     }
-    fprintf(stderr, "%s:%d:%d: error: ", s->filename, line, col);
     va_start(ap, fmt);
-    vfprintf(stderr, fmt, ap);
+    report_error(s->filename, line, col, fmt, ap);
     va_end(ap);
-    fprintf(stderr, "\n");
     exit(1);
 }
 

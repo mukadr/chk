@@ -7,6 +7,7 @@
 #include "ast.h"
 #include "builtins.h"
 #include "chk.h"
+#include "error.h"
 #include "names.h"
 #include "pp.h"
 #include "parser.h"
@@ -104,9 +105,7 @@ static struct token peek(struct parser *p)
 
 static void verror_at(struct parser *p, struct token t, const char *fmt, va_list ap)
 {
-    fprintf(stderr, "%s:%d:%d: error: ", t.file != NULL ? t.file : p->pp.sc.filename, t.line, t.col);
-    vfprintf(stderr, fmt, ap);
-    fprintf(stderr, "\n");
+    report_error(t.file != NULL ? t.file : p->pp.sc.filename, t.line, t.col, fmt, ap);
     exit(1);
 }
 

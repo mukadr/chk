@@ -8,6 +8,7 @@
 #include "alloc.h"
 #include "ast.h"
 #include "chk.h"
+#include "error.h"
 #include "options.h"
 #include "sema.h"
 #include "target.h"
@@ -79,11 +80,9 @@ static void error_at(struct token t, const char *fmt, ...)
 {
     va_list ap;
 
-    fprintf(stderr, "%s:%d:%d: error: ", t.file, t.line, t.col);
     va_start(ap, fmt);
-    vfprintf(stderr, fmt, ap);
+    report_error(t.file, t.line, t.col, fmt, ap);
     va_end(ap);
-    fprintf(stderr, "\n");
     exit(1);
 }
 
