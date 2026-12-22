@@ -1,0 +1,16 @@
+unit
+  enum E
+    attribute packed
+    enumerator A = 4
+      attribute deprecated
+      binary << : int
+        number 1 : int
+        number 2 : int
+    enumerator B = 5
+      attribute unused
+      attribute deprecated
+        string "use C"
+    enumerator C = 5
+      attribute unused
+      ident B -> enumerator 5:5 : int
+    enumerator D = 6

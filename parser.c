@@ -1551,9 +1551,11 @@ static struct node *parse_struct_body(struct parser *p)
 
 /*
  * enumerator:
- *     identifier ('=' constant-expression)?
+ *     identifier attributes? ('=' constant-expression)?
  *
  * The value is a constant-expression, as in a case label, kept as written.
+ * GNU C's attributes are the enumerator's own, as GLib marks a deprecated one;
+ * GCC takes them only here, before the '='.
  *
  * An enumerator is an ordinary name, like a variable, so it can hide a typedef
  * name: after enum { T };, T * x; is a multiplication. Its scope begins after
@@ -1567,6 +1569,7 @@ static struct node *parse_enumerator(struct parser *p)
     n = new_node(NODE_ENUMERATOR);
     expect(p, TOK_IDENT);
     n->tok = p->prev;
+    parse_declarator_attributes(p, n);
     if (accept(p, TOK_ASSIGN))
         n->lhs = parse_conditional_expression(p);
     declare(p, n);

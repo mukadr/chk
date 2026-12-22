@@ -867,6 +867,8 @@ Steps, in order:
    Attributes before a later declarator of an object or a typedef (244), as in the kernel's
    `int a, __maybe_unused b`, are its own, before those after it; GCC takes none before a later
    member's.
+   Attributes after an enumerator's name (332), before its `=`, are its own, as GLib marks a
+   deprecated one; GCC takes none before the name or after the value.
    Attributes after a label's `:` (246), as the kernel's `failed: __maybe_unused` has them, are
    the label's, kept in its node's `attrs`; its statement follows them.
 6. **`asm`**, in every form. `asm`, `__asm` and `__asm__` are a keyword in GNU C only, as in
