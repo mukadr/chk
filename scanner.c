@@ -65,7 +65,8 @@ void scanner_init(struct scanner *s, const char *filename, const char *src)
 }
 
 /*
- * Report an error at the given position and stop. A position in text that the
+ * Report an error at the given position. The caller goes on, and makes what
+ * token it can of the text. A position in text that the
  * preprocessor made is in no file: the error is reported at s->origin instead.
  */
 static void scan_error(struct scanner *s, int line, int col, const char *fmt, ...)
@@ -79,7 +80,6 @@ static void scan_error(struct scanner *s, int line, int col, const char *fmt, ..
     va_start(ap, fmt);
     report_error(s->filename, line, col, fmt, ap);
     va_end(ap);
-    exit(1);
 }
 
 /* Consume one character, keeping line and column up to date. */
@@ -138,8 +138,10 @@ static void skip_comment(struct scanner *s)
     next_char(s);   /* '/' */
     next_char(s);   /* '*' */
     while (!(*s->cur == '*' && peek_char(s, 1) == '/')) {
-        if (*s->cur == '\0')
+        if (*s->cur == '\0') {
             scan_error(s, line, col, "unterminated comment");
+            exit(1);    /* it took the rest of the file */
+        }
         for (end = s->cur; *end != '*' && *end != '\n' && *end != '\\' && *end != '\0'; end++)
             ;
         if (end > s->cur)
@@ -227,6 +229,34 @@ int at_line_end(const struct scanner *s)
     return t.bol || *ahead.cur == '\0';
 }
 
+/*
+ * Skip the rest of the line, after an error in a directive, without scanning
+ * its tokens: what is wrong with them doesn't matter any more. A comment on it
+ * may end on a later line, but one that a string seems to start is none.
+ */
+void skip_line(struct scanner *s)
+{
+    char quote = '\0';
+
+    while (*s->cur != '\n' && *s->cur != '\0') {
+        if (quote == '\0' && *s->cur == '/' && peek_char(s, 1) == '*') {
+            skip_comment(s);
+            continue;
+        }
+        if (quote == '\0' && *s->cur == '/' && peek_char(s, 1) == '/') {
+            skip_line_comment(s);
+            continue;
+        }
+        if (*s->cur == quote)
+            quote = '\0';
+        else if (quote == '\0' && (*s->cur == '"' || *s->cur == '\''))
+            quote = *s->cur;
+        else if (quote != '\0' && *s->cur == '\\' && peek_char(s, 1) != '\n' && peek_char(s, 1) != '\0')
+            next_char(s);
+        next_char(s);
+    }
+}
+
 /* Consume the current character if it is c. */
 static int match(struct scanner *s, char c)
 {
@@ -293,9 +323,7 @@ static enum token_kind scan_hex_number(struct scanner *s)
             next_char(s);
             digits = 1;
         }
-        if (!digits)
-            scan_error(s, line, col, "hex constant has no digits");
-        if (*s->cur != 'p' && *s->cur != 'P')
+        if (digits && *s->cur != 'p' && *s->cur != 'P')
             scan_error(s, s->line, s->col, "hex floating constant has no exponent");
     }
     if (!digits)
@@ -312,13 +340,17 @@ static enum token_kind scan_hex_number(struct scanner *s)
  *     ('0b' | '0B') binary-digit+
  *
  * GNU C's binary integer constant, as in 0b101, after its 0b; a digit that
- * is no binary one is reported.
+ * is no binary one is reported, the first of them.
  */
 static enum token_kind scan_binary_number(struct scanner *s)
 {
+    int bad = 0;
+
     while (is_digit(*s->cur)) {
-        if (*s->cur > '1')
+        if (*s->cur > '1' && !bad) {
             scan_error(s, s->line, s->col, "invalid digit '%c' in binary constant", *s->cur);
+            bad = 1;
+        }
         next_char(s);
     }
     return TOK_NUMBER;
@@ -499,15 +531,15 @@ static void scan_float_suffix(struct scanner *s)
  * Which constant the pp-number t is, TOK_NUMBER or TOK_FLOATCONST (C99 6.4.4.1,
  * 6.4.4.2): it is scanned again by the rules of the constants, and must be one
  * exactly, or it is reported, at its start, as GCC does. That is the same
- * place for one a macro made, which is in no file. gnu says whether GNU C's
- * constants are too.
+ * place for one a macro made, which is in no file. Only the first thing wrong
+ * with it is. gnu says whether GNU C's constants are too.
  */
 enum token_kind number_kind(const struct token *t, int gnu)
 {
     struct scanner sc;
     enum token_kind kind;
     char *text = grow(NULL, t->len + 1);    /* the spelling, as a splice may be in it */
-    int i, len = 0;
+    int i, len = 0, before = error_count();
 
     for (i = 0; i < t->len; i++) {
         if (t->start[i] == '\\' && t->start[i + 1] == '\n')
@@ -520,11 +552,11 @@ enum token_kind number_kind(const struct token *t, int gnu)
     sc.origin = t;
     sc.gnu = gnu;
     kind = scan_number(&sc);
-    if (kind == TOK_NUMBER)
+    if (error_count() == before && kind == TOK_NUMBER)
         scan_int_suffix(&sc);
-    else
+    else if (error_count() == before)
         scan_float_suffix(&sc);
-    if (*sc.cur != '\0')
+    if (error_count() == before && *sc.cur != '\0')
         scan_error(&sc, 0, 0, "'%s' is not a valid number", text);
     free(text);
     return kind;
@@ -589,8 +621,11 @@ static void scan_escape(struct scanner *s)
         /* the caller reports the missing closing quote */
         break;
     default:
-        if (!is_octal_digit(*s->cur))
+        if (!is_octal_digit(*s->cur)) {
             scan_error(s, line, col, "unknown escape sequence: '\\%c'", *s->cur);
+            next_char(s);
+            break;
+        }
         next_char(s);
         if (is_octal_digit(*s->cur))
             next_char(s);
@@ -601,13 +636,16 @@ static void scan_escape(struct scanner *s)
 
 /*
  * Scan the rest of a character constant or string literal, up to and including
- * the closing quote; the opening one is consumed. Neither may span lines.
+ * the closing quote; the opening one is consumed. Neither may span lines: one
+ * with no closing quote ends with its line.
  */
 static void scan_quoted(struct scanner *s, char quote, int line, int col)
 {
     while (*s->cur != quote) {
-        if (*s->cur == '\0' || *s->cur == '\n')
+        if (*s->cur == '\0' || *s->cur == '\n') {
             scan_error(s, line, col, "missing terminating %c character", quote);
+            return;
+        }
         if (*s->cur == '\\')
             scan_escape(s);
         else
@@ -1182,7 +1220,7 @@ void next_token(struct scanner *s, struct token *t)
  * else, <stdio.h> is several tokens, so the preprocessor asks for this one
  * where it can be (C99 6.4.7). Like a string it ends with its line, but it has
  * no escapes: a '\' is a character like any other. h-char+ is checked by the
- * caller, which reports an empty name.
+ * caller, which reports an empty name. One with no '>' ends with its line.
  */
 struct token next_header_name(struct scanner *s)
 {
@@ -1197,11 +1235,13 @@ struct token next_header_name(struct scanner *s)
     /* The '<', or a punctuator that starts with it: the start is what counts. */
     t.kind = TOK_HEADER_NAME;
     while (*s->cur != '>') {
-        if (*s->cur == '\0' || *s->cur == '\n')
+        if (*s->cur == '\0' || *s->cur == '\n') {
             scan_error(s, t.line, t.col, "missing terminating > character");
+            break;
+        }
         next_char(s);
     }
-    next_char(s);   /* the '>' */
+    match(s, '>');
     t.len = s->cur - t.start;
     if (s->spliced)
         clean_text(&t);

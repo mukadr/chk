@@ -628,6 +628,26 @@ Not done yet, each a step when we want it:
   as text, chk stops at the scanner
 - `__STDC_IEC_559__` and the other optional predefined macros
 
+## Error recovery design
+
+chk goes on after an error, to report the others in the file. An error function returns, and its
+caller makes do: there is no `setjmp`, which would skip whatever the functions in between had left
+to put back. The rule is that an error that only follows from another must not be printed, and
+`tests/run.sh` holds every `err` test to it.
+
+- **A limit** (step 328): chk stops after 20 errors, or `-fmax-errors=N`.
+- **The scanner** (step 328) makes a token of its kind of the text all the same: `0889` is still a
+  number, and a string with no closing quote ends with its line. A comment that never ends takes
+  the rest of the file, so chk stops there.
+- **The preprocessor** (step 328): a directive with an error does nothing, and the rest of its line is
+  skipped. An `#if` whose expression has an error is false, with no other error in it: its
+  evaluator is sent to the end of the line, where nothing matches. A macro call with the wrong
+  number of arguments is read as the macro's name alone. chk still stops at a file it can't open,
+  a call that takes the rest of the file, and an error in a `-D`.
+- **The parser is silent about a token on the line of an error** already printed, or right after it.
+- **The semantic phase runs only if there was no error before it**: the tree may lack a declaration,
+  and each use of its name would be an error.
+
 ## System headers design
 
 chk checks a program that includes the C library's headers, as `cc` finds them, and its own

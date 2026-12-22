@@ -154,6 +154,7 @@ void next_token(struct scanner *s, struct token *t);
 struct token next_header_name(struct scanner *s);
 int at_line_end(const struct scanner *s);
 int skip_to_directive(struct scanner *s);
+void skip_line(struct scanner *s);
 enum token_kind number_kind(const struct token *t, int gnu);
 enum token_kind gnu_keyword(const struct token *t);
 const char *token_name(enum token_kind kind);

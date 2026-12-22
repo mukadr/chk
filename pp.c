@@ -138,7 +138,11 @@ char *read_file(const char *path)
 
 static void expand_argument(struct pp *pp, struct token *toks, int n, struct token **out, int *nout);
 
-/* Report an error at token t and stop. A token made with no file is in the one being read. */
+/*
+ * Report an error at token t. A token made with no file is in the one being
+ * read. The caller goes on: a directive with an error does nothing more, and
+ * the rest of its line is skipped.
+ */
 static void pp_error(struct pp *pp, struct token t, const char *fmt, ...)
 {
     va_list ap;
@@ -146,7 +150,6 @@ static void pp_error(struct pp *pp, struct token t, const char *fmt, ...)
     va_start(ap, fmt);
     report_error(t.file != NULL ? t.file : pp->sc.filename, t.line, t.col, fmt, ap);
     va_end(ap);
-    exit(1);
 }
 
 /* Do two tokens have the same text? */
@@ -281,16 +284,25 @@ static const struct {
     { "zero_call_used_regs", 1L, 1 },
 };
 
-/* The name after #define or #undef, which must be on the directive's line. */
+/*
+ * The name after #define or #undef, which must be on the directive's line. If
+ * it isn't a name, that is reported, and the token returned has length 0.
+ */
 static struct token macro_name(struct pp *pp, struct token directive)
 {
     struct token name;
 
-    if (at_line_end(&pp->sc))
+    if (at_line_end(&pp->sc)) {
         pp_error(pp, directive, "'#%.*s' needs a macro name", directive.len, directive.start);
+        directive.len = 0;
+        return directive;
+    }
     next_token(&pp->sc, &name);
-    if (!is_identifier(name))
+    if (!is_identifier(name)) {
         pp_error(pp, name, "a macro name must be an identifier, not '%.*s'", name.len, name.start);
+        name.len = 0;
+        return name;
+    }
     reject_va_args(pp, name);
     return name;
 }
@@ -352,20 +364,22 @@ static void append_char(char **buf, size_t *len, char c)
  * the macro variadic, and is kept as a last parameter named __VA_ARGS__, so
  * the body treats it like any other. GNU C may name it instead, with the
  * '...' right after the last name, #define f(fmt, args...): the body then
- * uses that name, and __VA_ARGS__ is no parameter.
+ * uses that name, and __VA_ARGS__ is no parameter. Returns 0 after an error.
  */
-static void parse_params(struct pp *pp, struct macro *m)
+static int parse_params(struct pp *pp, struct macro *m)
 {
     struct token t;
     int i;
 
     for (;;) {
-        if (at_line_end(&pp->sc))
+        if (at_line_end(&pp->sc)) {
             pp_error(pp, m->name, "missing ')' in the parameters of macro '%.*s'", m->name.len,
                 m->name.start);
+            return 0;
+        }
         next_token(&pp->sc, &t);
         if (t.kind == TOK_RPAREN && m->nparams == 0)
-            return;
+            return 1;
         if (t.kind == TOK_ELLIPSIS) {
             m->is_variadic = 1;
             t.start = "__VA_ARGS__";
@@ -376,24 +390,30 @@ static void parse_params(struct pp *pp, struct macro *m)
             next_token(&pp->sc, &t);
             if (t.kind != TOK_RPAREN)
                 pp_error(pp, t, "expected ')' after '...', found '%.*s'", t.len, t.start);
-            return;
+            return t.kind == TOK_RPAREN;
         }
-        if (!is_identifier(t))
+        if (!is_identifier(t)) {
             pp_error(pp, t, "expected a parameter name, found '%.*s'", t.len, t.start);
+            return 0;
+        }
         reject_va_args(pp, t);
         for (i = 0; i < m->nparams; i++) {
-            if (same_text(m->params[i], t))
+            if (same_text(m->params[i], t)) {
                 pp_error(pp, t, "duplicate macro parameter '%.*s'", t.len, t.start);
+                return 0;
+            }
         }
         append(&m->params, &m->nparams, t);
         if (at_line_end(&pp->sc))
             continue;   /* reported above */
         next_token(&pp->sc, &t);
         if (t.kind == TOK_RPAREN)
-            return;
-        if (t.kind == TOK_ELLIPSIS && !pp->options->gnu)
+            return 1;
+        if (t.kind == TOK_ELLIPSIS && !pp->options->gnu) {
             pp_error(pp, t, "a named '...', as in '%.*s...', is GNU C", m->params[m->nparams - 1].len,
                 m->params[m->nparams - 1].start);
+            return 0;
+        }
         if (t.kind == TOK_ELLIPSIS) {
             m->is_variadic = 1;
             if (at_line_end(&pp->sc))
@@ -401,10 +421,12 @@ static void parse_params(struct pp *pp, struct macro *m)
             next_token(&pp->sc, &t);
             if (t.kind != TOK_RPAREN)
                 pp_error(pp, t, "expected ')' after '...', found '%.*s'", t.len, t.start);
-            return;
+            return t.kind == TOK_RPAREN;
         }
-        if (t.kind != TOK_COMMA)
+        if (t.kind != TOK_COMMA) {
             pp_error(pp, t, "expected ',' or ')' after a macro parameter, found '%.*s'", t.len, t.start);
+            return 0;
+        }
     }
 }
 
@@ -426,9 +448,10 @@ static int param_index(struct macro *m, struct token t)
  * joins the tokens on its two sides, so it can't be at either end (C99
  * 6.10.3.3). In a function-like macro, each '#' must be followed by a
  * parameter, which it makes a string of (C99 6.10.3.2); in an object-like
- * macro a '#' is an ordinary token.
+ * macro a '#' is an ordinary token. Returns 0 if an operator has no operand,
+ * as expand counts on it.
  */
-static void check_body(struct pp *pp, struct macro *m)
+static int check_body(struct pp *pp, struct macro *m)
 {
     int i;
 
@@ -436,31 +459,41 @@ static void check_body(struct pp *pp, struct macro *m)
         if (!m->is_variadic || !is_word(m->params[m->nparams - 1], "__VA_ARGS__"))
             reject_va_args(pp, m->body[i]);
         if (m->body[i].kind == TOK_HASHHASH) {
-            if (i == 0 || i + 1 == m->nbody)
+            if (i == 0 || i + 1 == m->nbody) {
                 pp_error(pp, m->body[i], "'##' can't be at either end of a macro body");
+                return 0;
+            }
             m->has_paste = 1;
         }
         if (m->is_function && m->body[i].kind == TOK_HASH &&
-            (i + 1 == m->nbody || param_index(m, m->body[i + 1]) < 0))
+            (i + 1 == m->nbody || param_index(m, m->body[i + 1]) < 0)) {
             pp_error(pp, m->body[i], "'#' must be followed by a macro parameter");
+            return 0;
+        }
     }
+    return 1;
 }
 
 /*
  * The macros C predefines keep their meaning, and so does the operator
  * defined: none of them may be the name in a #define or an #undef (C99
  * 6.10.8). The predefined macros are those in the table that predefine made,
- * and __LINE__ and __FILE__, which aren't in it.
+ * and __LINE__ and __FILE__, which aren't in it. Returns 0 if name is one.
  */
-static void check_redefinable(struct pp *pp, struct token directive, struct token name)
+static int check_redefinable(struct pp *pp, struct token directive, struct token name)
 {
     struct macro *m = find_macro(pp, name);
 
-    if (is_word(name, "defined"))
+    if (is_word(name, "defined")) {
         pp_error(pp, name, "can't #%.*s 'defined': it is an operator", directive.len, directive.start);
-    if (is_builtin(pp, name) || (m != NULL && m->is_predefined))
+        return 0;
+    }
+    if (is_builtin(pp, name) || (m != NULL && m->is_predefined)) {
         pp_error(pp, name, "can't #%.*s '%.*s': %s predefines it", directive.len, directive.start, name.len,
             name.start, is_has_operator(pp, name) ? "GNU C" : "C");
+        return 0;
+    }
+    return 1;
 }
 
 /*
@@ -471,7 +504,7 @@ static void check_redefinable(struct pp *pp, struct token directive, struct toke
  * The rest of the line is the replacement list, kept as tokens. A '(' right
  * after the name, with no space, makes a function-like macro; with a space,
  * #define f (x), the '(' starts the replacement list. Returns the macro: the
- * old one, if this is the same definition again.
+ * old one, if there is one already; or NULL after an error that leaves none.
  */
 static struct macro *define(struct pp *pp, struct token directive)
 {
@@ -480,7 +513,10 @@ static struct macro *define(struct pp *pp, struct token directive)
 
     m = grow(NULL, sizeof(*m));
     m->name = macro_name(pp, directive);
-    check_redefinable(pp, directive, m->name);
+    if (m->name.len == 0 || !check_redefinable(pp, directive, m->name)) {
+        skip_line(&pp->sc);
+        return NULL;
+    }
     m->is_function = 0;
     m->is_variadic = 0;
     m->is_predefined = 0;
@@ -492,13 +528,17 @@ static struct macro *define(struct pp *pp, struct token directive)
     if (*pp->sc.cur == '(') {
         next_token(&pp->sc, &t);
         m->is_function = 1;
-        parse_params(pp, m);
+        if (!parse_params(pp, m)) {
+            skip_line(&pp->sc);
+            return NULL;
+        }
     }
     while (!at_line_end(&pp->sc)) {
         next_token(&pp->sc, &t);
         append(&m->body, &m->nbody, t);
     }
-    check_body(pp, m);
+    if (!check_body(pp, m))
+        return NULL;
     old = find_macro(pp, m->name);
     if (old != NULL) {
         if (!same_definition(old, m))
@@ -535,7 +575,7 @@ static void predefine(struct pp *pp, const char *definition, int is_standard)
  * #define name 1, Dname=value is #define name value, and Uname is #undef name.
  * They follow the rules of the directives, so a -D may not redefine a macro
  * differently, nor redefine or undefine one C predefines. Errors name the file
- * <command line>. The text lives as long as the macro.
+ * <command line>, and chk stops there. The text lives as long as the macro.
  */
 static void command_line_macro(struct pp *pp, const char *option)
 {
@@ -561,6 +601,8 @@ static void command_line_macro(struct pp *pp, const char *option)
         define(pp, directive);
     else
         undef(pp, directive);
+    if (error_count() > 0)
+        exit(1);
     pp->sc = file;
 }
 
@@ -897,17 +939,21 @@ static void predefine_target(struct pp *pp, const struct target *target)
     predefine_floats(pp, target);
 }
 
-/* The macro name after #undef, #ifdef or #ifndef, which must be the last thing on the line. */
+/*
+ * The macro name after #undef, #ifdef or #ifndef, which must be the last thing
+ * on the line. As macro_name's, its length is 0 if it is no name.
+ */
 static struct token last_macro_name(struct pp *pp, struct token directive)
 {
     struct token name, extra;
 
     name = macro_name(pp, directive);
-    if (!at_line_end(&pp->sc)) {
+    if (name.len > 0 && !at_line_end(&pp->sc)) {
         next_token(&pp->sc, &extra);
         pp_error(pp, extra, "extra tokens after '#%.*s %.*s'", directive.len, directive.start, name.len,
             name.start);
     }
+    skip_line(&pp->sc);
     return name;
 }
 
@@ -923,8 +969,8 @@ static void undef(struct pp *pp, struct token directive)
     struct token name;
 
     name = last_macro_name(pp, directive);
-    check_redefinable(pp, directive, name);
-    set_macro(pp, name, NULL);
+    if (name.len > 0 && check_redefinable(pp, directive, name))
+        set_macro(pp, name, NULL);
 }
 
 /*
@@ -1015,20 +1061,27 @@ static int outer_ifs(struct pp *pp)
 /*
  * Check an #elif or an #else, and put it in place of the directive before it
  * in pp->ifs: an if-section must be open, and must not have had its #else
- * yet. A missing #endif is then reported at the last of them.
+ * yet. A missing #endif is then reported at the last of them. Returns 0 if no
+ * if-section is open, so that the directive means nothing.
  */
-static void next_group(struct pp *pp, struct token directive)
+static int next_group(struct pp *pp, struct token directive)
 {
-    if (pp->nifs == outer_ifs(pp))
+    if (pp->nifs == outer_ifs(pp)) {
         pp_error(pp, directive, "'#%.*s' without '#if'", directive.len, directive.start);
+        skip_line(&pp->sc);
+        return 0;
+    }
     if (pp->guard == GUARD_INSIDE && pp->nifs - 1 == pp->guard_ifs)
         pp->guard = GUARD_NONE;     /* the #ifndef that might guard the file has another group */
     if (is_word(pp->ifs[pp->nifs - 1], "else")) {
         if (is_word(directive, "else"))
             pp_error(pp, directive, "a second '#else' for the same '#if'");
-        pp_error(pp, directive, "'#elif' after '#else'");
+        else
+            pp_error(pp, directive, "'#elif' after '#else'");
+        return 1;       /* its #else stays */
     }
     pp->ifs[pp->nifs - 1] = directive;
+    return 1;
 }
 
 /* Check that the line of an #else or an #endif ends after its name. */
@@ -1039,6 +1092,7 @@ static void check_line_end(struct pp *pp, struct token directive)
     if (!at_line_end(&pp->sc)) {
         next_token(&pp->sc, &extra);
         pp_error(pp, extra, "extra tokens after '#%.*s'", directive.len, directive.start);
+        skip_line(&pp->sc);
     }
 }
 
@@ -1047,12 +1101,14 @@ static void check_line_end(struct pp *pp, struct token directive)
  *     '#' 'else' new-line group?
  *
  * Whether its group is kept is up to the caller: it is if no group before it
- * was.
+ * was. Returns 0 if no if-section is open: see next_group.
  */
-static void else_line(struct pp *pp, struct token directive)
+static int else_line(struct pp *pp, struct token directive)
 {
-    next_group(pp, directive);
+    if (!next_group(pp, directive))
+        return 0;
     check_line_end(pp, directive);
+    return 1;
 }
 
 /*
@@ -1063,8 +1119,11 @@ static void else_line(struct pp *pp, struct token directive)
  */
 static void endif(struct pp *pp, struct token directive)
 {
-    if (pp->nifs == outer_ifs(pp))
+    if (pp->nifs == outer_ifs(pp)) {
         pp_error(pp, directive, "'#%.*s' without '#if'", directive.len, directive.start);
+        skip_line(&pp->sc);
+        return;
+    }
     check_line_end(pp, directive);
     pp->nifs--;
     if (pp->guard == GUARD_INSIDE && pp->nifs == pp->guard_ifs)
@@ -1121,7 +1180,8 @@ static void skip_group(struct pp *pp, int kept)
  *
  * The group is kept if the identifier is a macro's name, or for #ifndef if it
  * isn't. A group that is kept needs nothing more: it is read like any other
- * text, until its #elif, #else or #endif comes.
+ * text, until its #elif, #else or #endif comes. With no identifier to ask
+ * about, which is an error, it isn't.
  */
 static void ifdef(struct pp *pp, struct token directive, int want_defined)
 {
@@ -1134,7 +1194,7 @@ static void ifdef(struct pp *pp, struct token directive, int want_defined)
         pp->guard_ifs = pp->nifs;
     }
     append(&pp->ifs, &pp->nifs, directive);
-    if (is_defined(pp, name) != want_defined)
+    if (name.len == 0 || is_defined(pp, name) != want_defined)
         skip_group(pp, 0);
 }
 
@@ -1158,17 +1218,30 @@ struct if_expr {
     struct token *toks;     /* ends with a TOK_EOF, placed at the directive */
     int pos;                /* the next one to read */
     int unevaluated;        /* not 0 inside an operand that is parsed but not evaluated */
+    int ntoks;
+    int failed;             /* 1 after an error: only the end is left to read, and no other is reported */
 };
+
+/* After an error in e, go to its end: nothing there matches, so every eval function returns. */
+static void if_fail(struct if_expr *e)
+{
+    e->failed = 1;
+    e->pos = e->ntoks - 1;
+}
 
 /* Report that the next token of e isn't what should be there. */
 static void if_expected(struct if_expr *e, const char *what)
 {
     struct token t = e->toks[e->pos];
 
+    if (e->failed)
+        return;
     if (t.kind == TOK_EOF)
         pp_error(e->pp, t, "expected %s at the end of '#%.*s'", what, e->directive.len, e->directive.start);
-    pp_error(e->pp, t, "expected %s in '#%.*s', found '%.*s'", what, e->directive.len, e->directive.start, t.len,
-        t.start);
+    else
+        pp_error(e->pp, t, "expected %s in '#%.*s', found '%.*s'", what, e->directive.len, e->directive.start, t.len,
+            t.start);
+    if_fail(e);
 }
 
 /* Consume the next token of e if it is of the given kind. */
@@ -1242,9 +1315,12 @@ static struct value eval_primary(struct if_expr *e)
 
     if (t.kind == TOK_PPNUMBER)     /* in #if, a pp-number must be a constant too */
         t.kind = number_kind(&t, e->pp->options->gnu);
-    if (t.kind == TOK_FLOATCONST)
+    if (t.kind == TOK_FLOATCONST) {
         pp_error(e->pp, t, "floating constant '%.*s' in '#%.*s'", t.len, t.start, e->directive.len,
             e->directive.start);
+        if_fail(e);
+        return value;
+    }
     if (t.kind == TOK_NUMBER) {
         value = integer_value(e->pp, t);
     } else if (t.kind == TOK_CHARCONST) {
@@ -1259,7 +1335,8 @@ static struct value eval_primary(struct if_expr *e)
     } else if (!is_identifier(t)) {
         if_expected(e, "an expression");
     }
-    e->pos++;
+    if (!e->failed)     /* or it is at the end already */
+        e->pos++;
     return value;
 }
 
@@ -1307,8 +1384,10 @@ static struct value divide(struct if_expr *e, struct token op, struct value left
     int quotient = op.kind == TOK_SLASH;
 
     if (b == 0) {
-        if (!e->unevaluated)
+        if (!e->unevaluated && !e->failed) {
             pp_error(e->pp, op, "division by zero in '#%.*s'", e->directive.len, e->directive.start);
+            if_fail(e);
+        }
         return common_value(left, right, 0);
     }
     if (left.is_unsigned || right.is_unsigned)
@@ -1576,7 +1655,7 @@ static struct value eval_conditional(struct if_expr *e)
  * Replace each use of defined in the n tokens of an #if line by 1 if the
  * name is a macro's, or by 0, as if it were that number. It comes before the
  * line is expanded, or the name would be replaced by its macro. Returns how
- * many tokens are left.
+ * many tokens are left, or -1 after an error.
  */
 static int replace_defined(struct pp *pp, struct token *toks, int n)
 {
@@ -1591,11 +1670,15 @@ static int replace_defined(struct pp *pp, struct token *toks, int n)
         result = toks[i++];
         paren = i < n && toks[i].kind == TOK_LPAREN;
         i += paren;
-        if (i == n || !is_identifier(toks[i]))
+        if (i == n || !is_identifier(toks[i])) {
             pp_error(pp, i < n ? toks[i] : result, "expected a macro name after 'defined'");
+            return -1;
+        }
         name = toks[i++];
-        if (paren && (i == n || toks[i].kind != TOK_RPAREN))
+        if (paren && (i == n || toks[i].kind != TOK_RPAREN)) {
             pp_error(pp, i < n ? toks[i] : name, "expected ')' after 'defined(%.*s'", name.len, name.start);
+            return -1;
+        }
         i += paren;
         result.kind = TOK_NUMBER;
         result.name = 0;
@@ -1623,14 +1706,14 @@ static void rest_of_line(struct pp *pp, struct token **line, int *n)
 /*
  * The value of the expression of an #if or an #elif, on the rest of the line:
  * 1 if it isn't 0, else 0. The line, its uses of defined replaced, is expanded
- * on its own, as an argument is, and then evaluated.
+ * on its own, as an argument is, and then evaluated. After an error, it is 0.
  */
 static int if_value(struct pp *pp, struct token directive)
 {
     struct if_expr e;
     struct token *line;
     struct token t;
-    int nline, ntoks;
+    int nline, before = error_count();
     struct value value;
 
     rest_of_line(pp, &line, &nline);
@@ -1638,18 +1721,23 @@ static int if_value(struct pp *pp, struct token directive)
     e.directive = directive;
     e.pos = 0;
     e.unevaluated = 0;
+    e.failed = 0;
     nline = replace_defined(pp, line, nline);
-    expand_argument(pp, line, nline, &e.toks, &ntoks);
+    if (nline < 0)
+        return 0;
+    expand_argument(pp, line, nline, &e.toks, &e.ntoks);
+    if (error_count() != before)
+        return 0;
     t = directive;
     t.kind = TOK_EOF;
     t.name = 0;
     t.start = "";
     t.len = 0;
-    append(&e.toks, &ntoks, t);
+    append(&e.toks, &e.ntoks, t);
     value = eval_conditional(&e);
     if (e.toks[e.pos].kind != TOK_EOF)
         if_expected(&e, "an operator");
-    return value.bits != 0;
+    return !e.failed && value.bits != 0;
 }
 
 /*
@@ -1755,7 +1843,8 @@ static void enter_file(struct pp *pp, char *path, char *src, int dir)
  * header name as written (C99 6.10.2p4): the line is macro-expanded, as an
  * argument is, and must then be a string in quotes, alone, or tokens from a
  * '<' to a '>', which name the file as their spellings do, a space between
- * two that had space between them, as GCC has it.
+ * two that had space between them, as GCC has it. Its length is 0 after an
+ * error.
  */
 static struct token computed_header_name(struct pp *pp, struct token directive, struct token first)
 {
@@ -1777,6 +1866,8 @@ static struct token computed_header_name(struct pp *pp, struct token directive, 
         t = ntoks > 0 ? toks[0] : first;
         pp_error(pp, t, "expected \"file\" or <file> after '#%.*s', found '%.*s'", directive.len, directive.start,
             t.len, t.start);
+        t.len = 0;
+        return t;
     }
     for (i = 0; i < ntoks; i++)
         len += toks[i].len + 1;
@@ -1826,25 +1917,40 @@ static struct token computed_header_name(struct pp *pp, struct token directive, 
  * Any other line is macro-expanded, and must then be one of the two forms
  * (C99 6.10.2p4), as the kernel's #include TRACE_INCLUDE(TRACE_INCLUDE_FILE)
  * is: see computed_header_name.
+ *
+ * chk stops at a file it can't open, as GCC does: what the file declares would
+ * be missing, and the errors that follow from it would hide any real one.
  */
 static void include(struct pp *pp, struct token directive, int next)
 {
     struct token name;
     const char *from = pp->path, *slash = strrchr(from, '/');
     char *path, *src;
-    int i, dir = -1, guarded = 0;
+    int i, dir = -1, guarded = 0, before = error_count();
 
-    if (at_line_end(&pp->sc))
+    if (at_line_end(&pp->sc)) {
         pp_error(pp, directive, "'#%.*s' needs a file name", directive.len, directive.start);
+        return;
+    }
     name = next_header_name(&pp->sc);
+    if (error_count() != before) {      /* a '"' or a '<' that nothing closes */
+        skip_line(&pp->sc);
+        return;
+    }
     if (name.kind == TOK_HEADER_NAME || (name.kind == TOK_STRING && name.start[0] == '"'))
         check_line_end(pp, directive);
     else
         name = computed_header_name(pp, directive, name);
-    if (name.len == 2)
+    if (name.len == 0)
+        return;
+    if (name.len == 2) {
         pp_error(pp, name, "empty file name in '#%.*s'", directive.len, directive.start);
-    if (pp->nincludes == MAX_INCLUDES)
+        return;
+    }
+    if (pp->nincludes == MAX_INCLUDES) {
         pp_error(pp, directive, "'#include' nested more than %d deep", MAX_INCLUDES);
+        exit(1);
+    }
     src = NULL;
     errno = ENOENT;     /* if there is nowhere to look */
     if (name.kind == TOK_STRING && !next)
@@ -1857,8 +1963,10 @@ static void include(struct pp *pp, struct token directive, int next)
     }
     if (guarded)
         return;
-    if (src == NULL)
+    if (src == NULL) {
         pp_error(pp, name, "can't open %.*s: %s", name.len, name.start, strerror(errno));
+        exit(1);
+    }
     enter_file(pp, path, src, dir);
 }
 
@@ -1886,6 +1994,7 @@ static void force_include(struct pp *pp, const char *name)
         where.line = 1;
         where.col = 1;
         pp_error(pp, where, "can't open \"%s\" of -include: %s", name, strerror(errno));
+        exit(1);
     }
     enter_file(pp, path, src, dir);
 }
@@ -1910,21 +2019,31 @@ static void line_directive(struct pp *pp, struct token directive)
 
     rest_of_line(pp, &line, &nline);
     expand_argument(pp, line, nline, &toks, &ntoks);
-    if (ntoks == 0)
+    if (ntoks == 0) {
         pp_error(pp, directive, "'#line' needs a line number");
+        return;
+    }
     t = toks[0];
     for (i = 0; i < t.len; i++) {
-        if (!isdigit((unsigned char)t.start[i]))
+        if (!isdigit((unsigned char)t.start[i])) {
             pp_error(pp, t, "expected a line number after '#line', found '%.*s'", t.len, t.start);
+            return;
+        }
         if (number <= 2147483647UL)
             number = number * 10 + (t.start[i] - '0');
     }
-    if (number == 0 || number > 2147483647UL)
+    if (number == 0 || number > 2147483647UL) {
         pp_error(pp, t, "the line number in '#line' must be from 1 to 2147483647, not %.*s", t.len, t.start);
+        return;
+    }
     if (ntoks > 1) {
         t = toks[1];
-        if (t.kind != TOK_STRING || t.start[0] != '"')
+        if (t.kind != TOK_STRING || t.start[0] != '"') {
             pp_error(pp, t, "expected a file name in quotes after the line number, found '%.*s'", t.len, t.start);
+            return;
+        }
+        if (t.len < 2)
+            return;     /* a '"' alone, which the scanner has reported */
         name = grow(NULL, t.len - 1);
         memcpy(name, t.start + 1, t.len - 2);
         name[t.len - 2] = '\0';
@@ -2015,7 +2134,7 @@ static void pragma(struct pp *pp)
  * control-line:
  *     '#' 'error' pp-tokens? new-line
  *
- * Stop, with the tokens of the line as the message (C99 6.10.5): as written,
+ * An error, with the tokens of the line as the message (C99 6.10.5): as written,
  * not expanded, with one space where there was whitespace between two.
  */
 static void error_line(struct pp *pp, struct token directive)
@@ -2098,15 +2217,16 @@ static void directive(struct pp *pp)
     else if (is_word(name, "ifndef"))
         ifdef(pp, name, 0);
     else if (is_word(name, "elif")) {
-        next_group(pp, name);   /* a group before it was kept, so neither its own nor any after it is */
-        skip_group(pp, 1);
+        if (next_group(pp, name))   /* a group before it was kept, so neither its own nor any after it is */
+            skip_group(pp, 1);
     } else if (is_word(name, "else")) {
-        else_line(pp, name);    /* a group before it was kept, so its own is not */
-        skip_group(pp, 1);
+        if (else_line(pp, name))    /* a group before it was kept, so its own is not */
+            skip_group(pp, 1);
     } else if (is_word(name, "endif")) {
         endif(pp, name);
     } else {
         pp_error(pp, name, "invalid preprocessing directive '#%.*s'", name.len, name.start);
+        skip_line(&pp->sc);
     }
 }
 
@@ -2201,8 +2321,9 @@ static void unexpanded_token(struct pp *pp, struct token *t)
         }
         next_token(&pp->sc, t);
         if (t->kind == TOK_EOF && pp->nifs > outer_ifs(pp)) {
-            *t = pp->ifs[pp->nifs - 1];
-            pp_error(pp, *t, "'#%.*s' without '#endif'", t->len, t->start);
+            pp_error(pp, pp->ifs[pp->nifs - 1], "'#%.*s' without '#endif'", pp->ifs[pp->nifs - 1].len,
+                pp->ifs[pp->nifs - 1].start);
+            pp->nifs = outer_ifs(pp);
         }
         if (t->kind == TOK_EOF && pp->nincludes > 0) {
             if (pp->guard == GUARD_AFTER)
@@ -2270,8 +2391,12 @@ static void free_args(struct args *a)
  * parameter, but with f(a, ...) the call f(1) is an argument short: C99 wants
  * the comma. GNU C doesn't, and the '...' then takes an empty argument, which
  * was left out: see expand for what ', ##' does with that.
+ *
+ * Returns 0 if there are too many arguments or too few, which is reported. A
+ * call with no ')' takes the rest of the file, so chk stops there; but not
+ * at one in an argument or a directive, whose end is its own.
  */
-static void collect_args(struct pp *pp, struct macro *m, struct token name, struct args *a)
+static int collect_args(struct pp *pp, struct macro *m, struct token name, struct args *a)
 {
     struct token t;
     int depth = 0, least;
@@ -2284,8 +2409,12 @@ static void collect_args(struct pp *pp, struct macro *m, struct token name, stru
     a->left_out = 0;
     for (;;) {
         unexpanded_token(pp, &t);
-        if (t.kind == TOK_EOF)
+        if (t.kind == TOK_EOF) {
             pp_error(pp, name, "unterminated call to macro '%.*s'", name.len, name.start);
+            if (pp->expanding == NULL)
+                exit(1);
+            return 0;
+        }
         if (t.kind == TOK_RPAREN && depth == 0)
             break;
         if (t.kind == TOK_COMMA && depth == 0 && !(m->is_variadic && a->n == m->nparams)) {
@@ -2316,6 +2445,7 @@ static void collect_args(struct pp *pp, struct macro *m, struct token name, stru
     if (a->n != m->nparams)
         pp_error(pp, name, "macro '%.*s' takes %s%d argument%s, but %d %s given", name.len, name.start,
             m->is_variadic ? "at least " : "", least, least == 1 ? "" : "s", a->n, a->n == 1 ? "was" : "were");
+    return a->n == m->nparams;
 }
 
 /*
@@ -2383,14 +2513,15 @@ static struct token stringify(struct token hash, struct token *toks, int n)
  * The '##' operator (C99 6.10.3.3): one token spelled by the text of left and
  * then right, which is scanned again, so that un ## signed is a keyword. It
  * must be exactly one token: + ## + is, + ## - isn't. The token takes the
- * flags of left. An error is reported at name, the use of the macro.
+ * flags of left. An error is reported at name, the use of the macro, and the
+ * token is then left.
  */
 static struct token paste(struct pp *pp, struct token name, struct token left, struct token right)
 {
     struct scanner sc;
     struct token t;
     char *text;
-    int len = left.len + right.len;
+    int len = left.len + right.len, before = error_count();
 
     text = grow(NULL, len + 1);
     memcpy(text, left.start, left.len);
@@ -2402,9 +2533,11 @@ static struct token paste(struct pp *pp, struct token name, struct token left, s
     t.len = 0;
     if (left.kind != TOK_SLASH || right.start[0] != '*')    /* not the start of a comment */
         next_token(&sc, &t);
-    if (t.len != len)
+    if (t.len != len && error_count() == before)    /* the scanner may have said what is wrong with it */
         pp_error(pp, name, "pasting '%.*s' and '%.*s' doesn't make a valid token", left.len, left.start,
             right.len, right.start);
+    if (error_count() != before)
+        return left;
     t.bol = left.bol;
     t.space = left.space;
     return t;
@@ -2613,22 +2746,33 @@ static long attribute_value(const struct token *scope, struct token name)
  * keyword (see builtins.c); 0 if not. They work anywhere, as a function-like
  * macro does, and so in #if. The operand is macro-expanded first, as GCC's is,
  * and must then be a name; an attribute may have a scope, with C23's :: before
- * it, which chk reads as two colons, having no :: token.
+ * it, which chk reads as two colons, having no :: token. After an error, it is
+ * 0.
  */
 static struct token has_operator(struct pp *pp, struct token name)
 {
     struct token t, *raw = NULL, *toks;
     int nraw = 0, ntoks, depth = 0;
-    long value;
+    long value = 0;
     char *text;
+    struct token zero = name;
 
-    unexpanded_token(pp, &t);
-    if (t.kind != TOK_LPAREN)
+    zero.kind = TOK_NUMBER;
+    zero.name = 0;
+    zero.start = "0";
+    zero.len = 1;
+    if (!take_lparen(pp)) {
         pp_error(pp, name, "expected '(' after '%.*s'", name.len, name.start);
+        return zero;
+    }
     for (;;) {
         unexpanded_token(pp, &t);
-        if (t.kind == TOK_EOF)
+        if (t.kind == TOK_EOF) {
             pp_error(pp, name, "unterminated '%.*s'", name.len, name.start);
+            if (pp->expanding == NULL)
+                exit(1);        /* it took the rest of the file */
+            return zero;
+        }
         if (t.kind == TOK_RPAREN && depth == 0)
             break;
         depth += (t.kind == TOK_LPAREN) - (t.kind == TOK_RPAREN);
@@ -2638,7 +2782,8 @@ static struct token has_operator(struct pp *pp, struct token name)
     if (is_word(name, "__has_builtin")) {
         if (ntoks != 1 || !is_identifier(toks[0]))
             pp_error(pp, name, "'__has_builtin' needs the name of a built-in, such as __builtin_expect");
-        value = is_gnu_builtin(toks[0].start, toks[0].len);
+        else
+            value = is_gnu_builtin(toks[0].start, toks[0].len);
     } else if (ntoks == 1 && is_identifier(toks[0])) {
         value = attribute_value(NULL, toks[0]);
     } else if (ntoks == 4 && is_identifier(toks[0]) && toks[1].kind == TOK_COLON && toks[2].kind == TOK_COLON &&
@@ -2663,7 +2808,8 @@ static void pragma_expected(struct pp *pp, struct token t, const char *what)
 {
     if (t.kind == TOK_EOF)
         pp_error(pp, t, "expected %s in '_Pragma', found end of file", what);
-    pp_error(pp, t, "expected %s in '_Pragma', found '%.*s'", what, t.len, t.start);
+    else
+        pp_error(pp, t, "expected %s in '_Pragma', found '%.*s'", what, t.len, t.start);
 }
 
 /*
@@ -2684,14 +2830,18 @@ static void pragma_operator(struct pp *pp, struct token op)
     struct token t;
 
     unexpanded_token(pp, &t);
-    if (t.kind != TOK_LPAREN)
+    if (t.kind != TOK_LPAREN) {
         pragma_expected(pp, t, "'('");
+        return;
+    }
     if (pp->options->gnu)
         pp_next_token(pp, &t);
     else
         unexpanded_token(pp, &t);
-    if (t.kind != TOK_STRING)
+    if (t.kind != TOK_STRING) {
         pragma_expected(pp, t, "a string literal");
+        return;
+    }
     if (pp->options->gnu)
         pp_next_token(pp, &t);
     else
@@ -2711,7 +2861,8 @@ static void pragma_operator(struct pp *pp, struct token op)
  * the body of another macro (C99 6.10.3.4): #define x 2 * x makes f(x) 2 * x
  * with #define f(a) a, not 2 * 2 * x. __LINE__ and __FILE__ are replaced by
  * their values, unless they are the names of macros in pp->macros, and a use
- * of _Pragma is carried out.
+ * of _Pragma is carried out. A call with the wrong arguments is read as the
+ * macro's name alone, which the parser takes where it takes any name.
  */
 void pp_next_token(struct pp *pp, struct token *t)
 {
@@ -2748,7 +2899,11 @@ void pp_next_token(struct pp *pp, struct token *t)
         }
         if (!take_lparen(pp))
             return;
-        collect_args(pp, m, *t, &a);
+        if (!collect_args(pp, m, *t, &a)) {
+            free_args(&a);
+            t->noexpand = 1;
+            return;
+        }
         expand(pp, m, *t, &a);
         free_args(&a);
     }

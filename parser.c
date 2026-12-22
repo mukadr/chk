@@ -103,9 +103,17 @@ static struct token peek(struct parser *p)
     return p->ahead;
 }
 
+/*
+ * Report an error at t, unless it only follows from one of the scanner or the
+ * preprocessor: one was just reported on its line, or on that of the token
+ * before, as where a string with no closing quote took the ';'.
+ */
 static void verror_at(struct parser *p, struct token t, const char *fmt, va_list ap)
 {
-    report_error(t.file != NULL ? t.file : p->pp.sc.filename, t.line, t.col, fmt, ap);
+    const char *file = t.file != NULL ? t.file : p->pp.sc.filename;
+
+    if (!is_error_line(file, t.line) && !is_error_line(file, p->prev.line))
+        report_error(file, t.line, t.col, fmt, ap);
     exit(1);
 }
 
@@ -3232,6 +3240,7 @@ struct node *parse(const char *filename, const char *src, const struct options *
     struct parser p;
 
     pp_init(&p.pp, filename, src, options);
+    memset(&p.tok, 0, sizeof(p.tok));   /* no token yet, which advance makes p.prev */
     p.has_ahead = 0;
     p.symbols = NULL;
     p.depth = 0;

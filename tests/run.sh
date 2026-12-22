@@ -8,7 +8,9 @@
 #
 # Every err test names the error it expects in a comment:
 #     /* expect: expected ';', found '}' */
-# and chk's output must contain that text.
+# and chk's output must contain that text. chk goes on after an error, so a test may
+# expect several, each in a comment on a line of its own. chk must print no others: an
+# error that only follows from another is a bug.
 #
 # An ok, err, ast or pp test may give chk options in a comment, such as
 #     /* options: --target=i386-linux */
@@ -25,6 +27,16 @@ options() {
     sed -n 's|.*/\* options: \(.*\) \*/.*|\1|p' "$1" | head -n 1
 }
 
+# Does the text $1 contain each line of $2?
+has_all() {
+    printf '%s\n' "$2" | while IFS= read -r line; do
+        case $1 in
+        *"$line"*) ;;
+        *) exit 1 ;;
+        esac
+    done
+}
+
 for f in tests/ok/*.c; do
     [ -e "$f" ] || continue
     if $chk $(options "$f") "$f" 2>/dev/null; then
@@ -37,17 +49,21 @@ done
 
 for f in tests/err/*.c; do
     [ -e "$f" ] || continue
-    expect=$(sed -n 's|.*/\* expect: \(.*\) \*/.*|\1|p' "$f" | head -n 1)
+    expect=$(sed -n 's|.*/\* expect: \(.*\) \*/.*|\1|p' "$f")
     if [ -z "$expect" ]; then
         echo "FAIL (no expect comment): $f"
         fail=$((fail + 1))
     elif out=$($chk $(options "$f") "$f" 2>&1); then
         echo "FAIL (accepted): $f"
         fail=$((fail + 1))
-    elif ! printf '%s\n' "$out" | grep -qF -- "$expect"; then
+    elif ! has_all "$out" "$expect"; then
         echo "FAIL (wrong error): $f"
         printf '    expected: %s\n' "$expect"
         printf '    got:      %s\n' "$out"
+        fail=$((fail + 1))
+    elif [ "$(printf '%s\n' "$out" | grep -c ': error: ')" -gt "$(printf '%s\n' "$expect" | wc -l)" ]; then
+        echo "FAIL (more errors than expected): $f"
+        printf '%s\n' "$out" | sed 's/^/    /'
         fail=$((fail + 1))
     else
         pass=$((pass + 1))

@@ -4,6 +4,7 @@
 #include "alloc.h"
 #include "ast.h"
 #include "chk.h"
+#include "error.h"
 #include "options.h"
 #include "parser.h"
 #include "pp.h"
@@ -35,6 +36,18 @@ static void print_tokens(const char *path, const char *src, const struct options
         printf("\n");
 }
 
+/* The number that text is in decimal, with nothing after it, or -1 if it isn't one or is too big. */
+static int read_number(const char *text)
+{
+    char *end;
+    long n;
+
+    if (text[0] < '0' || text[0] > '9')
+        return -1;
+    n = strtol(text, &end, 10);
+    return *end == '\0' && n <= 1000000000L ? (int)n : -1;
+}
+
 /*
  * Read the standard s of a -std= option into options: 1 if chk knows it, 0 if
  * not. A gnu one is GNU C; the years are those GCC knows.
@@ -63,7 +76,8 @@ static int usage(void)
 {
     fprintf(stderr, "usage: chk [--dump-ast | -E] [--parse-only] [--target=NAME] [-I dir]... [-D name[=value]]...\n"
         "           [-U name]... [-include file]... [-nostdinc] [-ffreestanding]\n"
-        "           [-std=STD] [-funsigned-char | -fsigned-char] [-fshort-wchar] [-fms-extensions] <file>\n");
+        "           [-std=STD] [-funsigned-char | -fsigned-char] [-fshort-wchar] [-fms-extensions]\n"
+        "           [-fmax-errors=N] <file>\n");
     return 1;
 }
 
@@ -82,7 +96,8 @@ static int usage(void)
  * -funsigned-char and -fsigned-char make plain char unsigned or signed, and
  * -fshort-wchar makes wchar_t an unsigned short, whatever the target says, as
  * GCC's do: they change a copy of the target. -fms-extensions lets a struct or
- * union named by its tag or a typedef be an anonymous member.
+ * union named by its tag or a typedef be an anonymous member. -fmax-errors=
+ * is how many errors chk prints before it stops, or 0 for all of them.
  * --parse-only stops after the parser: the
  * semantic phase doesn't run, and --dump-ast prints the tree with no types. -E
  * stops before the parser, so the two don't go together.
@@ -144,6 +159,8 @@ int main(int argc, char **argv)
             short_wchar = 1;
         else if (strcmp(argv[i], "-fms-extensions") == 0)
             options.ms = 1;
+        else if (strncmp(argv[i], "-fmax-errors=", 13) == 0 && read_number(argv[i] + 13) >= 0)
+            set_max_errors(read_number(argv[i] + 13));
         else if (strncmp(argv[i], "-std=", 5) == 0) {
             if (!read_standard(argv[i] + 5, &options)) {
                 fprintf(stderr, "chk: unknown standard '%s'\n", argv[i] + 5);
@@ -198,9 +215,11 @@ int main(int argc, char **argv)
         free(include_dirs);
         free(macros);
         free(forced);
-        return 0;
+        return error_count() > 0;
     }
     unit = parse(path, src, &options);
+    if (error_count() > 0)
+        return 1;       /* the tree may lack what an error was in, so it isn't checked */
     if (!parse_only)
         check(unit, &options);
     if (dump)

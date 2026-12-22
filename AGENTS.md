@@ -18,7 +18,7 @@ toward C99 and newer standards. It has four parts:
 without the semantic phase.
 `chk -E file.c` prints the tokens after preprocessing instead, and `-I dir` adds a directory to look for
 included files in. `-D name[=value]` and `-U name` define and undefine macros, and
-`-include file` reads a file first, as GCC's do.
+`-include file` reads a file first, as GCC's do. `-fmax-errors=N` stops after N errors, not 20; 0 is no limit.
 `--target=NAME` names the machine the program is for, one of those in `target.c`; without it,
 chk takes the machine it was built on.
 
@@ -86,6 +86,7 @@ The style is also recorded in `.editorconfig`.
 
 - `next_char()` is the only place that moves the scanner forward, and it keeps line and column up to date.
 - `next_token()` records the token's start, line and column **before** consuming it. The length is computed once at the end, as `s->cur - t.start`.
+- `scan_error()` returns: the scanner makes what token it can of the text, and goes on.
 - Comments count as whitespace and are skipped in `skip_whitespace()`.
 - Keywords are found by `keyword_or_ident()` after an identifier has been scanned. It reads the word's letters in turn,
   a `switch` or an `if` on each, until one keyword is left, and `ends()` compares the rest. A new keyword needs three things:
@@ -134,6 +135,8 @@ The style is also recorded in `.editorconfig`.
 - Every `tests/err/*.c` starts with a comment naming the error it expects, e.g. `/* expect: expected ';', found '}' */`.
   - chk's output must contain that text, so the test fails if the file is rejected for the wrong reason.
   - Give the message only, without the line and column.
+  - chk goes on after an error, so a test may expect several, each in a comment on a line of its own. The test
+    fails if chk prints more errors than it expects: one that only follows from another is a bug.
   - An err test with no `expect` comment counts as a failure.
 - Corpus files (every `.c` and `.h` under `tests/`) are test input. Keep them exactly as they are, byte for byte. `.editorconfig` turns off whitespace trimming for them.
 - An `ok` test should only use features that already exist. If a construct is grammatically valid C but not supported yet, leave it out until its step. Don't put it in an `err` test.
