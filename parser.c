@@ -55,31 +55,81 @@ struct parser {
     int depth;                  /* the scopes open around the current token: 0 at file scope */
     struct symbol **named;      /* the same symbols, in a list for each name, by the name's number */
     int nnamed;                 /* the numbers named has room for */
+    int failed;                 /* 1 from an error until recover: tok is then an end of file, which
+                                   matches nothing, so that every parse function returns */
+    struct token stopped;       /* the token the error stopped at, while failed */
+    int ntaken;                 /* how many tokens have been consumed */
+    int parens;                 /* the '(' and '[' consumed, less the ')' and ']' */
+    int braces;                 /* the '{' consumed, less the '}' */
+    int item;                   /* ntaken where the innermost item began: see begin_item */
+    int resumed;                /* ntaken where recover stopped short of a new item, or -1 */
     struct node *leading_attrs; /* GNU C: attributes that started a block item, for the declaration
                                    they turned out to start: see parse_block_item */
 };
 
-static void error_at(struct parser *p, struct token t, const char *fmt, ...);
+static const char *token_file(struct parser *p, struct token t)
+{
+    return t.file != NULL ? t.file : p->pp.sc.filename;
+}
+
+/* Print an error at the token t. The parser goes on as if there were none: see error for one that stops it. */
+static void report(struct parser *p, struct token t, const char *fmt, ...)
+{
+    va_list ap;
+
+    va_start(ap, fmt);
+    report_error(token_file(p, t), t.line, t.col, fmt, ap);
+    va_end(ap);
+}
 
 /*
  * The preprocessor's next token, as the parser takes it: a pp-number becomes
- * the constant it is, or is reported (C99 5.1.1.2, phase 7), and so is a
- * character that is no token of C, such as @. In GNU C, a name may be one of
+ * the constant it is, or is reported (C99 5.1.1.2, phase 7). A character that is
+ * no token of C, such as @, is reported and left out. In GNU C, a name may be one of
  * GCC's other spellings of a keyword, such as __inline__.
  */
 static void next_from_pp(struct parser *p, struct token *t)
 {
     pp_next_token(&p->pp, t);
+    while (t->kind == TOK_OTHER) {
+        report(p, *t, "unexpected character '%.*s'", t->len, t->start);
+        pp_next_token(&p->pp, t);
+    }
     if (t->kind == TOK_PPNUMBER)
         t->kind = number_kind(t, p->pp.options->gnu);
-    if (t->kind == TOK_OTHER)
-        error_at(p, *t, "unexpected character '%.*s'", t->len, t->start);
     if (t->kind == TOK_IDENT && p->pp.options->gnu)
         t->kind = gnu_keyword(t);
 }
 
+/* Count the current token, a bracket, among those open. */
+static void count_bracket(struct parser *p)
+{
+    switch (p->tok.kind) {
+    case TOK_LPAREN:
+    case TOK_LBRACKET:
+        p->parens++;
+        break;
+    case TOK_RPAREN:
+    case TOK_RBRACKET:
+        p->parens--;
+        break;
+    case TOK_LBRACE:
+        p->braces++;
+        break;
+    default:    /* '}' */
+        p->braces--;
+        break;
+    }
+}
+
+/* Consume the current token. After an error there is none: tok stays the end that error made it. */
 static void advance(struct parser *p)
 {
+    if (p->failed)
+        return;
+    if (p->tok.kind >= TOK_LPAREN && p->tok.kind <= TOK_RBRACKET)   /* the six brackets */
+        count_bracket(p);
+    p->ntaken++;
     p->prev = p->tok;
     if (p->has_ahead) {
         p->tok = p->ahead;
@@ -104,20 +154,40 @@ static struct token peek(struct parser *p)
 }
 
 /*
- * Report an error at t, unless it only follows from one of the scanner or the
- * preprocessor: one was just reported on its line, or on that of the token
- * before, as where a string with no closing quote took the ';'.
+ * Does an error at t only follow from another? Then it isn't printed. So it is
+ * at a token right where recover stopped, which can't start an item; on the
+ * line of the error printed last, as where a macro was called wrongly; and at a
+ * token whose item goes on from that line, as where a string with no closing
+ * quote took the ';'.
+ */
+static int is_follow_on(struct parser *p, struct token t)
+{
+    return p->ntaken == p->resumed || is_error_line(token_file(p, t), t.line) ||
+        (p->ntaken != p->item && is_error_line(token_file(p, p->prev), p->prev.line));
+}
+
+/*
+ * Report an error at t, and make the current token an end of file. It matches
+ * nothing that a parse function looks for, and no loop goes on at it, so each
+ * of them returns, back to the one that reads a list of statements,
+ * declarations or members, which calls recover. Until then no other error is
+ * reported.
  */
 static void verror_at(struct parser *p, struct token t, const char *fmt, va_list ap)
 {
-    const char *file = t.file != NULL ? t.file : p->pp.sc.filename;
-
-    if (!is_error_line(file, t.line) && !is_error_line(file, p->prev.line))
-        report_error(file, t.line, t.col, fmt, ap);
-    exit(1);
+    if (p->failed)
+        return;
+    if (!is_follow_on(p, t))
+        report_error(token_file(p, t), t.line, t.col, fmt, ap);
+    p->failed = 1;
+    p->stopped = p->tok;
+    p->tok.kind = TOK_EOF;
+    p->tok.name = 0;
+    p->tok.start = "";
+    p->tok.len = 0;
 }
 
-/* Report an error at the current token and stop. */
+/* Report an error at the current token. It returns, with an end of file as the current token: see verror_at. */
 static void error(struct parser *p, const char *fmt, ...)
 {
     va_list ap;
@@ -127,7 +197,7 @@ static void error(struct parser *p, const char *fmt, ...)
     va_end(ap);
 }
 
-/* Report an error at the token t and stop. */
+/* Report an error at the token t, as error does. */
 static void error_at(struct parser *p, struct token t, const char *fmt, ...)
 {
     va_list ap;
@@ -151,7 +221,8 @@ static void expected(struct parser *p, const char *what)
 {
     if (p->tok.kind == TOK_EOF)
         error(p, "expected %s, found end of file", what);
-    error(p, "expected %s, found '%.*s'", what, p->tok.len, p->tok.start);
+    else
+        error(p, "expected %s, found '%.*s'", what, p->tok.len, p->tok.start);
 }
 
 /* The current token must be of the given kind: consume it or fail. */
@@ -631,6 +702,154 @@ static enum type_kind floatn_kind(struct token t)
     return TY_FLOAT128;     /* not reached: the scanner knows only those */
 }
 
+/* Where a list of items is, each of which the parser can recover after: see recover. */
+enum item_place {
+    IN_FILE,        /* external declarations */
+    IN_BLOCK,       /* block items */
+    IN_MEMBERS      /* the members of a struct or union */
+};
+
+/* What recover needs to know of the place an item starts. */
+struct item_start {
+    enum token_kind first;      /* the kind of its first token */
+    int ntaken;                 /* as in struct parser */
+    int parens;
+    int braces;
+};
+
+static struct item_start begin_item(struct parser *p)
+{
+    struct item_start start;
+
+    start.first = p->tok.kind;
+    start.ntaken = p->ntaken;
+    start.parens = p->parens;
+    start.braces = p->braces;
+    p->item = p->ntaken;
+    return start;
+}
+
+/* Does kind start a statement, and nothing else? */
+static int is_statement_keyword(enum token_kind kind)
+{
+    switch (kind) {
+    case TOK_BREAK:
+    case TOK_CASE:
+    case TOK_CONTINUE:
+    case TOK_DO:
+    case TOK_FOR:
+    case TOK_GOTO:
+    case TOK_IF:
+    case TOK_RETURN:
+    case TOK_SWITCH:
+    case TOK_WHILE:
+        return 1;
+    default:
+        return 0;
+    }
+}
+
+/*
+ * A typedef with an error, typedef unknown_t T;, most often ends with the name
+ * it was to declare, the token just consumed. Declare it, as int, if it isn't a
+ * type already: else each use of it would be an error.
+ */
+static void declare_failed_typedef(struct parser *p)
+{
+    struct symbol *sym;
+
+    if (p->prev.kind != TOK_IDENT)
+        return;
+    sym = lookup(p, p->prev);
+    if (sym == NULL || !sym->is_typedef)
+        add_symbol(p, p->prev, 1, type_basic(TY_INT), NULL);
+}
+
+/*
+ * After an error in the item that began at start, skip to where the next one
+ * may begin, and go on from there. The tokens skipped are only looked at for
+ * how they nest, from the parentheses and braces open at the error. The next
+ * item begins
+ * - after a ';', but not one in the parentheses of a for header: one is
+ *   taken as the end of the item in open parentheses only if it ends its line,
+ *   as where a ')' was forgotten;
+ * - after a '}' that closes a '{' skipped on the way, as of the body of a
+ *   function whose declarator has the error, and a ';' right after it;
+ * - at the '{' of the body of an if or a loop, whose header has the error, so
+ *   that the body is read;
+ * - at the '}' that ends the list the item is in;
+ * - at a token that starts a statement or, first on its line, a declaration,
+ *   as where a ';' was forgotten.
+ * At the end of the file the parser stays failed, so that everything returns.
+ */
+static void recover(struct parser *p, struct item_start start, enum item_place place)
+{
+    int parens = p->parens - start.parens, open = p->braces - start.braces;
+    int skipped = 0;    /* the braces skipped and not closed yet */
+    int has_body = start.first == TOK_IF || start.first == TOK_FOR || start.first == TOK_WHILE ||
+        start.first == TOK_SWITCH || start.first == TOK_DO;
+
+    p->tok = p->stopped;
+    p->failed = 0;
+    p->leading_attrs = NULL;
+    for (;; advance(p)) {
+        switch (p->tok.kind) {
+        case TOK_EOF:
+            p->failed = 1;
+            return;
+        case TOK_LPAREN:
+        case TOK_LBRACKET:
+            parens++;
+            continue;
+        case TOK_RPAREN:
+        case TOK_RBRACKET:
+            if (parens > 0)
+                parens--;
+            continue;
+        case TOK_LBRACE:
+            if (skipped == 0 && open == 0 && parens == 0 && has_body && place == IN_BLOCK) {
+                p->resumed = p->ntaken;
+                return;
+            }
+            skipped++;
+            continue;
+        case TOK_RBRACE:
+            if (skipped == 0 && open == 0 && place != IN_FILE) {
+                p->resumed = p->ntaken;
+                return;
+            }
+            if (skipped > 0)
+                skipped--;
+            else if (open > 0) {
+                open--;
+                continue;
+            }
+            if (skipped > 0)
+                continue;
+            advance(p);
+            accept(p, TOK_SEMI);
+            p->resumed = p->ntaken;
+            return;
+        case TOK_SEMI:
+            if (skipped > 0 || (parens > 0 && !peek(p).bol))
+                continue;
+            if (start.first == TOK_TYPEDEF)
+                declare_failed_typedef(p);
+            advance(p);
+            p->resumed = -1;
+            return;
+        default:
+            if (skipped > 0 || open > 0 || p->ntaken == start.ntaken)
+                continue;
+            if ((place == IN_BLOCK && is_statement_keyword(p->tok.kind) && (parens == 0 || p->tok.bol)) ||
+                (parens == 0 && p->tok.bol && is_declaration_start(p))) {
+                p->resumed = p->ntaken;
+                return;
+            }
+        }
+    }
+}
+
 /* The type a set of specifiers names, or NULL if C doesn't allow that set. */
 static struct type *type_of_specifiers(int spec)
 {
@@ -982,8 +1201,10 @@ static struct type *parse_type_specifiers(struct parser *p, struct node **def, s
     }
     if (type == NULL && spec != 0)
         error(p, "'_Complex' needs 'float', 'double' or 'long double'");
-    if (type == NULL)
+    if (type == NULL) {
         expected(p, "type");
+        type = type_basic(TY_INT);
+    }
     return qualified(type, quals);
 }
 
@@ -1301,14 +1522,18 @@ static struct node *parse_struct_body(struct parser *p)
 {
     struct node *first;
     struct node **tail;     /* where the next field goes */
+    struct item_start start;
 
     if (p->tok.kind == TOK_RBRACE && p->pp.options->gnu)
         return NULL;
-    if (p->tok.kind == TOK_RBRACE)
+    if (p->tok.kind == TOK_RBRACE) {
         error(p, "a struct or union with no members is GNU C");
+        return NULL;
+    }
     first = NULL;
     tail = &first;
     do {
+        start = begin_item(p);
         if (p->pp.options->gnu && accept(p, TOK_SEMI))     /* struct S { int a;; } */
             continue;
         skip_extension(p);
@@ -1318,6 +1543,8 @@ static struct node *parse_struct_body(struct parser *p)
             *tail = parse_struct_declaration(p);
         while (*tail != NULL)
             tail = &(*tail)->next;
+        if (p->failed)
+            recover(p, start, IN_MEMBERS);
     } while (p->tok.kind != TOK_RBRACE && p->tok.kind != TOK_EOF);   /* C89 wants at least one */
     return first;
 }
@@ -1409,8 +1636,11 @@ static struct type *parse_tag_specifier(struct parser *p, struct node **def)
     if (!accept(p, TOK_IDENT))
         tag.len = 0;
     type = tagged_type(kind, tag);
-    if (tag.len == 0 && p->tok.kind != TOK_LBRACE)
+    if (tag.len == 0 && p->tok.kind != TOK_LBRACE) {
         expected(p, "identifier or '{'");
+        type->decl = new_tag_node(type);
+        return type;
+    }
     if (p->tok.kind != TOK_LBRACE && p->tok.kind != TOK_SEMI) {
         sym = lookup_in(p, tag, 1);
         if (sym != NULL)
@@ -1758,7 +1988,7 @@ static struct node *parse_primary_expression(struct parser *p)
         return n;
     }
     expected(p, "expression");
-    return NULL;    /* not reached: expected() exits */
+    return new_leaf(NODE_NUMBER, p->tok);   /* any node will do, for the caller to go on with */
 }
 
 /*
@@ -3007,6 +3237,8 @@ static struct node *parse_compound_statement(struct parser *p)
     struct node *block;
     struct node **tail;     /* where the next item of the list goes */
     struct symbol *outer;   /* the symbols visible before the block */
+    struct item_start start;
+    int recovered = 0;
 
     outer = begin_scope(p);
     block = new_node(NODE_BLOCK);
@@ -3025,10 +3257,17 @@ static struct node *parse_compound_statement(struct parser *p)
             expected(p, "a declaration or a statement after the labels");
     }
     while (p->tok.kind != TOK_RBRACE && p->tok.kind != TOK_EOF) {
+        if (recovered && accept(p, TOK_ELSE))   /* its if was not read as one */
+            continue;
+        start = begin_item(p);
         skip_extension(p);
         *tail = parse_block_item(p);
         while (*tail != NULL)   /* a declaration may bring several nodes */
             tail = &(*tail)->next;
+        if (p->failed) {
+            recover(p, start, IN_BLOCK);
+            recovered = 1;
+        }
     }
     expect(p, TOK_RBRACE);
     end_scope(p, outer);
@@ -3222,15 +3461,19 @@ static struct node *parse_translation_unit(struct parser *p)
 {
     struct node *unit;
     struct node **tail;     /* where the next item of the list goes */
+    struct item_start start;
 
     unit = new_node(NODE_UNIT);
     tail = &unit->lhs;
     while (p->tok.kind != TOK_EOF) {
         if (p->pp.options->gnu && accept(p, TOK_SEMI))
             continue;
+        start = begin_item(p);
         *tail = parse_external_declaration(p);
         while (*tail != NULL)   /* a declaration may bring several nodes */
             tail = &(*tail)->next;
+        if (p->failed)
+            recover(p, start, IN_FILE);
     }
     return unit;
 }
@@ -3245,6 +3488,12 @@ struct node *parse(const char *filename, const char *src, const struct options *
     p.symbols = NULL;
     p.depth = 0;
     p.leading_attrs = NULL;
+    p.failed = 0;
+    p.ntaken = 0;
+    p.parens = 0;
+    p.braces = 0;
+    p.item = 0;
+    p.resumed = -1;
     p.named = NULL;
     p.nnamed = 0;
     predeclare(&p);

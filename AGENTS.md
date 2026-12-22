@@ -108,7 +108,9 @@ The style is also recorded in `.editorconfig`.
   - `accept(p, kind)` consumes the token if it matches and returns 1, otherwise 0.
   - `expect(p, kind)` must match, or it reports an error.
   - `expected(p, "what")` reports `expected <what>, found '<token>'`.
-  - `error(p, fmt, ...)` reports at the current token and exits. It never returns.
+  - `error(p, fmt, ...)` reports at the current token, and returns. The current token is then an end of file, until
+    `recover()`: it matches nothing, so `accept()` and `expect()` fail without a word and every loop ends. After an
+    error, a `parse_*` function needs no special care but to return a node or a type that its caller can use, not NULL.
   - `p->prev` is the token consumed last, e.g. the operator right after an `accept()`.
 - Optional parts:
   - When the part is a single token, use a bare `accept()` (e.g. an optional name).
@@ -117,6 +119,8 @@ The style is also recorded in `.editorconfig`.
   Save the operator (`op = p->prev`) in its own statement: C doesn't fix the order in which a call's arguments are evaluated, so `new_op(..., p->prev, n, parse_x(p))` may read `p->prev` after `parse_x` has moved it on.
 - **Prefix operators and assignment:** these use right recursion, and so associate to the right.
 - **Expression nodes:** every `parse_*_expression` returns the node it built. Parentheses make no node of their own. Whether an operand can be assigned to, an lvalue, is for the semantic phase: see ROADMAP.md, "Lvalue design".
+- **Lists of items:** the loops over declarations, block items and members call `begin_item()` before each and
+  `recover()` after one that failed, which skips to where the next may begin.
 - **`parse_statement`:** a `switch` on the first token. A case that recognizes its keyword calls `advance()` itself. Expression statements are the `default:`.
 - **Error messages:** prefer a clear one when the parser knows what the user meant, e.g. `a function can't be defined inside another function`.
 

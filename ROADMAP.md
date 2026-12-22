@@ -644,7 +644,13 @@ to put back. The rule is that an error that only follows from another must not b
   evaluator is sent to the end of the line, where nothing matches. A macro call with the wrong
   number of arguments is read as the macro's name alone. chk still stops at a file it can't open,
   a call that takes the rest of the file, and an error in a `-D`.
-- **The parser is silent about a token on the line of an error** already printed, or right after it.
+- **The parser** (step 329) makes the current token an end of file after an error. It matches nothing
+  that a parse function looks for, and no loop goes on at it, so each returns, closing its scopes on
+  the way, back to the loop over declarations, block items or members. That one calls `recover`,
+  which skips to where the next item may begin: after a `;`, at a `}`, at the body of an `if` or a
+  loop, or at a line that starts a declaration or a statement.
+- **The parser is silent** about a token on the line of an error already printed or right after it,
+  and about one that can't start an item where `recover` stopped, such as a `}` too many.
 - **The semantic phase runs only if there was no error before it**: the tree may lack a declaration,
   and each use of its name would be an error.
 

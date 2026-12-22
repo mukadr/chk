@@ -68,7 +68,7 @@ enum token_kind {
     TOK_WHILE,
 
     /* punctuators */
-    TOK_LPAREN,
+    TOK_LPAREN,     /* the brackets, up to TOK_RBRACKET, stay together: see advance in parser.c */
     TOK_RPAREN,
     TOK_LBRACE,
     TOK_RBRACE,
