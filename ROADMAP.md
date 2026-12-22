@@ -658,6 +658,11 @@ to put back. The rule is that an error that only follows from another must not b
   compatible with any other, so that nothing more is said about it; a typedef's own type becomes it
   in place, for every use of the name. An expression whose type would be the error type, or be built
   on it, has no type, `etype` NULL: an operator with such an operand checks nothing, and has none.
+- **The semantic phase, in expressions** (step 331): an expression with an error has no type either.
+  An undeclared name is reported once in a function. The value of a constant with an error, such as
+  `case 1 / 0:`, isn't known, as that of a `sizeof` may not be. In a brace list, the items after one
+  with no known place are passed over, up to the next designation; how many elements the list gives
+  its array isn't known then.
 
 ## System headers design
 
