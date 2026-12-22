@@ -412,6 +412,12 @@ static struct type *builtin_type(struct parser *p, char c)
         return pointer_to(qualified(type_basic(TY_VOID), Q_CONST));
     case 's':
         return pointer_to(qualified(type_basic(TY_CHAR), Q_CONST));
+    case 'f':
+        return type_basic(TY_FLOAT);
+    case 'd':
+        return type_basic(TY_DOUBLE);
+    case 'D':
+        return type_basic(TY_LDOUBLE);
     default:    /* 'R' */
         return pointer_to(type_basic(TY_ULLONG));
     }

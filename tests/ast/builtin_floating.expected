@@ -1,0 +1,91 @@
+unit
+  var float inf
+    call : float
+      ident __builtin_inff -> func built-in : float (void)
+  var long double nan
+    unary - : long double
+      call : long double
+        ident __builtin_nanl -> func built-in : long double (const char *)
+        string "" : char [1]
+  var int constant
+    binary + : int
+      call : int
+        ident __builtin_signbit -> func built-in : int ()
+        unary - : double
+          number 1.0 : double
+      call : int
+        ident __builtin_isnan -> func built-in : int ()
+        call : double
+          ident __builtin_nan -> func built-in : double (const char *)
+          string "0x1" : char [4]
+  enum
+    enumerator E
+      call : int
+        ident __builtin_isfinite -> func built-in : int ()
+        number 1.0f : float
+    enumerator F
+  func int f
+    param float a
+    param double b
+    param long double c
+    param const char *s
+    block
+      expr
+        assign = : double
+          ident b -> param 8:23 : double
+          call : double
+            ident __builtin_nan -> func built-in : double (const char *)
+            ident s -> param 8:53 : const char *
+      return
+        binary || : int
+          binary || : int
+            binary || : int
+              call : int
+                ident __builtin_isnan -> func built-in : int ()
+                ident a -> param 8:13 : float
+              call : int
+                ident __builtin_isinf -> func built-in : int ()
+                ident b -> param 8:23 : double
+            call : int
+              ident __builtin_isinf_sign -> func built-in : int ()
+              ident b -> param 8:23 : double
+          call : int
+            ident __builtin_isnormal -> func built-in : int ()
+            ident c -> param 8:38 : long double
+  static_assert
+    binary && : int
+      binary && : int
+        binary == : int
+          call : int
+            ident __builtin_clrsb -> func built-in : int (int)
+            number 0 : int
+          number 31 : int
+        binary == : int
+          call : int
+            ident __builtin_clrsb -> func built-in : int (int)
+            unary - : int
+              number 1 : int
+          number 31 : int
+      binary == : int
+        call : int
+          ident __builtin_clrsb -> func built-in : int (int)
+          number 1 : int
+        number 30 : int
+    string "the sign's copies"
+  static_assert
+    binary && : int
+      binary == : int
+        call : int
+          ident __builtin_clrsb -> func built-in : int (int)
+          binary - : int
+            unary - : int
+              number 0x7fffffff : int
+            number 1 : int
+        number 0 : int
+      binary == : int
+        call : int
+          ident __builtin_clrsbll -> func built-in : int (long long)
+          unary - : int
+            number 256 : int
+        number 55 : int
+    string "as GCC folds them"

@@ -943,7 +943,7 @@ Steps, in order:
    attribute, plain; `gnu::` and `__gnu__::` are the scopes it knows). It came first, as the
    kernel's `compiler_types.h` asks it before any declaration. `__has_builtin` (206) works the same
    way, and is 1 for the GCC built-ins chk knows, in `builtins.c`: those the kernel uses or asks
-   about, 43 so far. It says what chk knows, not GCC: a header that asks it before using a
+   about, 69 so far with those of other programs. It says what chk knows, not GCC: a header that asks it before using a
    built-in then doesn't use one chk would reject. The table grows as the builtins step does. A
    named `...` (207), `#define f(fmt, args...)`, is the GNU spelling of C99's: the name takes the
    rest of the call, and `__VA_ARGS__` is nothing in such a body, which GCC only warns about.
@@ -1021,6 +1021,12 @@ Steps, in order:
     The built-ins on an integer's bits, `__builtin_clz`, `ctz`, `ffs`, `popcount`, `parity` and
     `bswap`, in each width, are folded too when their argument is a constant (263b), as GCC 16
     folds them: the argument has the parameter's width, and `clz` and `ctz` of 0 are the width.
+    `__builtin_clrsb`, the copies of an integer's sign bit, is one of them (333).
+    The built-ins on floating numbers (333) are those that give an infinity or a NaN, such as
+    `__builtin_inff` and `__builtin_nan`, which are constants, a NaN's if its string is a literal;
+    and those that test one, such as `__builtin_isnan` and `__builtin_signbit`, which take a
+    number of any real floating type, and no integer, as GCC has it. A test of a constant is an
+    integer constant, whose value waits for the values of floating constants.
     A typedef name may be declared again as a typedef of the same type (264), as C11 6.7p3 has it,
     in C too, as the other C11 features: the kernel's headers declare `kernel_ulong_t` twice. The
     same type is more than a compatible one: `int []` and `int [3]`, `int ()` and `int (int)`,

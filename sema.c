@@ -2136,6 +2136,26 @@ static struct type *counted_by_ref_type(struct node *n)
 }
 
 /*
+ * GNU C: the type of the call n of a built-in such as __builtin_isnan, an
+ * int: see is_floating_test. It takes one argument, of any real floating type,
+ * which no prototype can say; GCC converts no integer to one.
+ */
+static struct type *floating_test_type(struct node *n)
+{
+    const struct node *arg;
+    int count = 0;
+
+    for (arg = n->rhs; arg != NULL; arg = arg->next)
+        count++;
+    if (count != 1)
+        return no_type(n->tok, "'%.*s' takes 1 argument, not %d", n->lhs->tok.len, n->lhs->tok.start, count);
+    if (n->rhs->etype != NULL && (is_integer(n->rhs->etype) || !is_real(n->rhs->etype)))
+        return no_type(n->rhs->tok, "the argument of '%.*s' must be a real floating number", n->lhs->tok.len,
+            n->lhs->tok.start);
+    return type_basic(TY_INT);
+}
+
+/*
  * GNU C: may arg go to the member m of a transparent union, as GCC has it?
  * If its type is m's; or, if m is a pointer, if arg is a null pointer
  * constant, or a pointer to a type compatible with what m points to, or one
@@ -3199,7 +3219,8 @@ static int type_bits(const struct sema *s, const struct type *t)
  */
 static const char *const bit_builtins[] = {
     "__builtin_bswap16", "__builtin_bswap32", "__builtin_bswap64",
-    "__builtin_clz", "__builtin_clzl", "__builtin_clzll", "__builtin_ctz", "__builtin_ctzl", "__builtin_ctzll",
+    "__builtin_clrsb", "__builtin_clrsbl", "__builtin_clrsbll", "__builtin_clz", "__builtin_clzl",
+    "__builtin_clzll", "__builtin_ctz", "__builtin_ctzl", "__builtin_ctzll",
     "__builtin_ffs", "__builtin_ffsl", "__builtin_ffsll", "__builtin_parity", "__builtin_parityl",
     "__builtin_parityll", "__builtin_popcount", "__builtin_popcountl", "__builtin_popcountll"
 };
@@ -3220,7 +3241,8 @@ static int is_bit_builtin(const struct node *n)
  * The value of the call n of one of bit_builtins, whose argument's value is
  * a, as GCC folds it: a is converted to the parameter's type, so only the
  * bits of its width count. clz counts the 0 bits above the highest 1, ctz those
- * below the lowest, both the width when a is 0, as GCC 16 has it; ffs is one
+ * below the lowest, both the width when a is 0, as GCC 16 has it; clrsb the
+ * copies of the sign bit below it; ffs is one
  * more than the lowest 1's place, or 0; popcount counts the 1 bits, parity
  * whether they are odd; bswap reverses the bytes.
  */
@@ -3244,6 +3266,11 @@ static unsigned long long bit_builtin_value(const struct sema *s, const struct n
             r |= (a >> i & 0xff) << (width - 8 - i);
         return r;
     }
+    if (strncmp(name, "clrsb", 5) == 0) {
+        for (i = width - 2; i >= 0 && (a >> i & 1) == (a >> (width - 1) & 1); i--)
+            r++;
+        return r;
+    }
     if (strncmp(name, "clz", 3) == 0)
         return width - 1 - high;
     if (strncmp(name, "ctz", 3) == 0)
@@ -3253,6 +3280,46 @@ static unsigned long long bit_builtin_value(const struct sema *s, const struct n
     if (strncmp(name, "parity", 6) == 0)
         return ones & 1;
     return ones;   /* popcount */
+}
+
+/*
+ * Is n a call of one of GCC's built-ins that ask what kind of number a
+ * floating one is, as __builtin_isnan? It gives an int.
+ */
+static int is_floating_test(const struct node *n)
+{
+    static const char *const names[] = {
+        "__builtin_isfinite", "__builtin_isinf", "__builtin_isinf_sign", "__builtin_isnan", "__builtin_isnormal",
+        "__builtin_signbit"
+    };
+    size_t i;
+
+    for (i = 0; i < ARRAY_SIZE(names); i++) {
+        if (is_builtin_call(n, names[i]))
+            return 1;
+    }
+    return 0;
+}
+
+/*
+ * Is n a call of one of GCC's built-ins that give an infinity, as
+ * __builtin_inf does, or a NaN whose bits a string says, as __builtin_nan ("")
+ * does? It is then a constant, but for a NaN of a string that is no literal.
+ */
+static int is_floating_constant_call(const struct node *n)
+{
+    static const char *const infinities[] = {
+        "__builtin_huge_val", "__builtin_huge_valf", "__builtin_huge_vall", "__builtin_inf", "__builtin_inff",
+        "__builtin_infl"
+    };
+    size_t i;
+
+    for (i = 0; i < ARRAY_SIZE(infinities); i++) {
+        if (is_builtin_call(n, infinities[i]))
+            return 1;
+    }
+    return (is_builtin_call(n, "__builtin_nan") || is_builtin_call(n, "__builtin_nanf") ||
+        is_builtin_call(n, "__builtin_nanl")) && n->rhs != NULL && n->rhs->kind == NODE_STRING;
 }
 
 /*
@@ -3901,6 +3968,8 @@ static enum constness evaluate(struct sema *s, const struct node *n, unsigned lo
             *v = string_length(n->rhs);
             return CONSTANT;
         }
+        if (is_floating_test(n))        /* a floating constant's value isn't read yet */
+            return init_constant(s, n->rhs) == ARITHMETIC_CONSTANT ? CONSTANT_LATER : NOT_CONSTANT;
         if (!is_bit_builtin(n) || n->rhs == NULL)
             return NOT_CONSTANT;
         ca = evaluate(s, n->rhs, &a);
@@ -4131,6 +4200,8 @@ static void check_expression(struct sema *s, struct node *n)
         n->etype = call_type(n);
         if (is_builtin_call(n, "__builtin_counted_by_ref"))
             n->etype = counted_by_ref_type(n);
+        else if (is_floating_test(n))
+            n->etype = floating_test_type(n);
         else if (n->etype != NULL)
             check_arguments(s, n, converted(n->lhs->etype)->base->params);
         break;
@@ -4767,11 +4838,13 @@ static enum init_constness init_constant_kind(struct sema *s, const struct node 
         if (a == NO_CONSTANT || b == NO_CONSTANT)
             return NO_CONSTANT;
         return a == ARITHMETIC_CONSTANT && b == ARITHMETIC_CONSTANT ? ARITHMETIC_CONSTANT : ADDRESS_CONSTANT;
-    case NODE_CALL:     /* GNU C: __builtin_constant_p, and the bit built-ins of a constant, are folded */
+    case NODE_CALL:     /* GNU C: __builtin_constant_p, and the bit and floating ones of a constant, are folded */
         if (is_builtin_call(n, "__builtin_constant_p") ||
             (is_builtin_call(n, "__builtin_strlen") && n->rhs != NULL && n->rhs->kind == NODE_STRING))
             return ARITHMETIC_CONSTANT;
-        return is_bit_builtin(n) && n->rhs != NULL ? init_constant(s, n->rhs) : NO_CONSTANT;
+        if (is_floating_constant_call(n))
+            return ARITHMETIC_CONSTANT;
+        return (is_bit_builtin(n) || is_floating_test(n)) && n->rhs != NULL ? init_constant(s, n->rhs) : NO_CONSTANT;
     default:            /* assignments, ++ and --, other calls, va_arg */
         return NO_CONSTANT;
     }
