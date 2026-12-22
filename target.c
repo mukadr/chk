@@ -68,7 +68,7 @@ static const struct float_format ieee_quad = {
  * The targets chk knows, as GCC lays out their types. The fields are in the
  * order of struct target: short, int, long, long long, pointer, float, double,
  * long double and va_list, each as { size, alignment, preferred alignment }
- * (see struct layout), and the alignment of a function; then whether char is
+ * (see struct layout), then what a va_list is, and the alignment of a function; then whether char is
  * signed, size_t, ptrdiff_t and wchar_t, the floating formats of float, double
  * and long double, FLT_EVAL_METHOD, and whether the limits are written as
  * Clang writes them.
@@ -77,7 +77,7 @@ static const struct target targets[] = {
     {
         "x86_64-linux",
         { 2, 2, 0 }, { 4, 4, 0 }, { 8, 8, 0 }, { 8, 8, 0 }, { 8, 8, 0 },
-        { 4, 4, 0 }, { 8, 8, 0 }, { 16, 16, 0 }, { 24, 8, 0 }, 1, 0,
+        { 4, 4, 0 }, { 8, 8, 0 }, { 16, 16, 0 }, { 24, 8, 0 }, VA_LIST_ARRAY, 1, 0,
         1, TY_ULONG, TY_LONG, TY_INT,
         &ieee_single, &ieee_double, &x87_extended, 0, 0,
         x86_64_linux_macros
@@ -89,7 +89,7 @@ static const struct target targets[] = {
          */
         "x86_64-openbsd",
         { 2, 2, 0 }, { 4, 4, 0 }, { 8, 8, 0 }, { 8, 8, 0 }, { 8, 8, 0 },
-        { 4, 4, 0 }, { 8, 8, 0 }, { 16, 16, 0 }, { 24, 8, 0 }, 1, 0,
+        { 4, 4, 0 }, { 8, 8, 0 }, { 16, 16, 0 }, { 24, 8, 0 }, VA_LIST_ARRAY, 1, 0,
         1, TY_ULONG, TY_LONG, TY_INT,
         &ieee_single, &ieee_double, &x87_extended, 0, 1,
         x86_64_openbsd_macros
@@ -101,7 +101,7 @@ static const struct target targets[] = {
          */
         "i386-linux",
         { 2, 2, 0 }, { 4, 4, 0 }, { 4, 4, 0 }, { 8, 4, 8 }, { 4, 4, 0 },
-        { 4, 4, 0 }, { 8, 4, 8 }, { 12, 4, 0 }, { 4, 4, 0 }, 1, 0,
+        { 4, 4, 0 }, { 8, 4, 8 }, { 12, 4, 0 }, { 4, 4, 0 }, VA_LIST_POINTER, 1, 0,
         1, TY_UINT, TY_INT, TY_LONG,
         &ieee_single, &ieee_double, &x87_extended, 2, 0,
         i386_linux_macros
@@ -110,7 +110,7 @@ static const struct target targets[] = {
         /* plain char is unsigned, and long double is IEEE's 128 bits, in software */
         "aarch64-linux",
         { 2, 2, 0 }, { 4, 4, 0 }, { 8, 8, 0 }, { 8, 8, 0 }, { 8, 8, 0 },
-        { 4, 4, 0 }, { 8, 8, 0 }, { 16, 16, 0 }, { 32, 8, 0 }, 4, 1,
+        { 4, 4, 0 }, { 8, 8, 0 }, { 16, 16, 0 }, { 32, 8, 0 }, VA_LIST_STRUCT, 4, 1,
         0, TY_ULONG, TY_LONG, TY_UINT,
         &ieee_single, &ieee_double, &ieee_quad, 0, 0,
         aarch64_linux_macros

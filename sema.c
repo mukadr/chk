@@ -1769,6 +1769,18 @@ static int differ_in_signedness(const struct type *to, const struct type *from)
     return a != TY_VOID && a == b;
 }
 
+/*
+ * May from, a null pointer constant, be a va_list, which GCC takes where the
+ * target's is a pointer? It is a char * on i386; on x86_64 an array, so only a
+ * parameter of the type is a pointer; and on aarch64 a struct.
+ */
+static int va_list_takes_null(struct sema *s, const struct node *from, int is_parameter)
+{
+    enum va_list_kind kind = s->target->va_list_kind;
+
+    return (kind == VA_LIST_POINTER || (kind == VA_LIST_ARRAY && is_parameter)) && is_null_pointer_constant(s, from);
+}
+
 static const char *assignment_mismatch(struct sema *s, struct type *to, struct node *from)
 {
     struct type *t;
@@ -1784,6 +1796,8 @@ static const char *assignment_mismatch(struct sema *s, struct type *to, struct n
     if ((to->kind == TY_STRUCT || to->kind == TY_UNION) && compatible(to, t))
         return NULL;
     if (to->kind == TY_VA_LIST && t->kind == TY_VA_LIST)    /* GCC's, which it passes to vprintf */
+        return NULL;
+    if (to->kind == TY_VA_LIST && va_list_takes_null(s, from, 0))
         return NULL;
     if (to->kind == TY_BOOL && t->kind == TY_PTR)
         return NULL;
@@ -2237,6 +2251,8 @@ static void check_arguments(struct sema *s, struct node *n, struct node *params)
             mismatch = assignment_mismatch(s, unqualified(adjusted(param->type)), arg);
             if (mismatch != NULL && param->type->kind == TY_UNION)
                 mismatch = transparent_mismatch(s, param->type, arg, mismatch);
+            if (mismatch != NULL && param->type->kind == TY_VA_LIST && va_list_takes_null(s, arg, 1))
+                mismatch = NULL;
             param = param->next;
         } else if (arg->etype != NULL && arg->etype->kind == TY_VOID) {
             mismatch = "uses the value of a void expression, which has none";

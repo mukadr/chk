@@ -34,6 +34,16 @@ struct float_format {
 };
 
 /*
+ * What GCC's __builtin_va_list is, which decides whether a null pointer may be
+ * one: see va_list_takes_null in sema.c.
+ */
+enum va_list_kind {
+    VA_LIST_ARRAY,      /* an array of one struct, so a parameter of the type is a pointer */
+    VA_LIST_POINTER,    /* a char * */
+    VA_LIST_STRUCT
+};
+
+/*
  * A target, the machine a program is for: the sizes of its types, and the
  * macros that describe it. char, signed char and unsigned char are 1 byte
  * everywhere, as C says, and so is _Bool on every target chk knows. The signed
@@ -51,6 +61,7 @@ struct target {
     struct layout doubles;
     struct layout long_doubles;
     struct layout va_lists;     /* __builtin_va_list */
+    enum va_list_kind va_list_kind;
     int function_align;         /* GNU C's __alignof__ of a function type, which GCC gives as its code's */
     int unnamed_bit_fields_align;   /* 1 if an unnamed bit-field's type aligns its struct, as on aarch64, not on x86 */
     int char_signed;            /* 1 if plain char is signed */

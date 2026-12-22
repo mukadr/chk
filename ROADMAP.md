@@ -686,7 +686,9 @@ every C99 standard header but `<complex.h>` and `<tgmath.h>` is accepted, and so
   - `#include_next` (step 134) looks in the `-I` directories after the one the current file came
     from, so GCC's `<limits.h>` can include glibc's
   - `__builtin_va_list` (135a) is a typedef name the parser knows before any file, of a type
-    kind of its own
+    kind of its own; `0` may be passed as one, or stored in one, where the target's is a pointer
+    (334), as GCC has it: an array on x86-64, which only a parameter makes a pointer, a `char *` on
+    i386, and a struct on aarch64
   - `__builtin_va_arg(ap, T)` (135b) and `__builtin_offsetof(T, m)` (136) are keywords and
     primary expressions, since they take a type; the member is a list of designator nodes
   - `__extension__` (137) is a keyword that makes no node, before a declaration, a member or an
