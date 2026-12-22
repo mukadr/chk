@@ -12,14 +12,16 @@
 
 /*
  * What chk knows of a path an #include has tried, so as not to try it again:
- * that no file is there, or that the header there is guarded. A guarded
- * header, read whole, was all one if-section, #ifndef name ... #endif, with
- * nothing outside it: while name is defined, reading it again would add
- * nothing, so it isn't read (see include in pp.c).
+ * that no file is there, that the file there is to be read once, by its
+ * #pragma once, or that the header there is guarded. A guarded header, read
+ * whole, was all one if-section, #ifndef name ... #endif, with nothing outside
+ * it: while name is defined, reading it again would add nothing, so it isn't
+ * read (see include in pp.c).
  */
 struct known_path {
     const char *path;
     int missing;            /* 1 if no file is there */
+    int once;               /* 1 if the file there has a #pragma once that was carried out */
     struct token guard;     /* if the header is guarded, the macro its #ifndef tests; len 0 if not */
     struct known_path *next;    /* the next in its list */
 };
@@ -95,6 +97,8 @@ struct pp {
     struct token guard_name;    /* the name its first #ifndef tests, once that has come */
     int guard_ifs;          /* the if-sections open before that #ifndef */
     struct known_path *paths[PATH_BUCKETS];     /* the paths tried so far, by their hash */
+    struct stat *once;      /* the files read so far that had a #pragma once, as the system tells files apart */
+    int nonce;
 };
 
 char *read_file(const char *path);

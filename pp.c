@@ -1,3 +1,5 @@
+#define _POSIX_C_SOURCE 200809L     /* for stat, which C has nothing like: see is_once */
+
 #include <ctype.h>
 #include <errno.h>
 #include <limits.h>
@@ -5,6 +7,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/stat.h>
 #include <time.h>
 #include "alloc.h"
 #include "builtins.h"
@@ -71,6 +74,8 @@ void pp_init(struct pp *pp, const char *filename, const char *src, const struct 
     pp->guard = GUARD_START;
     for (i = 0; i < PATH_BUCKETS; i++)
         pp->paths[i] = NULL;
+    pp->once = NULL;
+    pp->nonce = 0;
     predefine(pp, "__STDC__ 1", 1);
     predefine(pp, options->freestanding ? "__STDC_HOSTED__ 0" : "__STDC_HOSTED__ 1", 1);
     predefine(pp, "__STDC_VERSION__ 199901L", 1);
@@ -955,6 +960,53 @@ static void remember_guard(struct pp *pp)
     known_path(pp, pp->path, 1)->guard = pp->guard_name;
 }
 
+/*
+ * Is the file at path one that had a #pragma once? The path itself may be new:
+ * "x.h" and <x.h> with -I . find one file as x.h and as ./x.h, so the file is
+ * what is compared. What is found out about the path is remembered, which
+ * keeps it if it is new.
+ */
+static int is_once(struct pp *pp, const char *path)
+{
+    struct known_path *k;
+    struct stat st;
+    int i;
+
+    if (pp->nonce == 0)
+        return 0;
+    k = known_path(pp, path, 0);
+    if (k != NULL && k->once)
+        return 1;
+    if (stat(path, &st) != 0)
+        return 0;
+    for (i = 0; i < pp->nonce; i++) {
+        if (pp->once[i].st_dev == st.st_dev && pp->once[i].st_ino == st.st_ino) {
+            known_path(pp, path, 1)->once = 1;
+            return 1;
+        }
+    }
+    return 0;
+}
+
+/*
+ * once-pragma:
+ *     'once'
+ *
+ * Record that the file being read is not to be read again: a later #include
+ * of it is passed over. It is an extension, but every compiler has it. Like
+ * GCC, chk takes it anywhere in the file, and whatever follows it on the line.
+ */
+static void pragma_once(struct pp *pp)
+{
+    struct stat st;
+
+    if (is_once(pp, pp->path) || stat(pp->path, &st) != 0)
+        return;
+    pp->once = grow(pp->once, (pp->nonce + 1) * sizeof(*pp->once));
+    pp->once[pp->nonce++] = st;
+    known_path(pp, pp->path, 1)->once = 1;
+}
+
 /* How many if-sections were open when the file being read began: it can't close them. */
 static int outer_ifs(struct pp *pp)
 {
@@ -1626,7 +1678,8 @@ static void if_line(struct pp *pp, struct token directive)
  * end with one. An absolute name is read as it is. Returns its text, and its
  * path in *path, kept for good as the file of the tokens read from there; or
  * NULL, with errno set, if it can't be opened. If guarded isn't NULL, a
- * guarded header whose macro is defined isn't read: NULL, with *guarded 1.
+ * guarded header whose macro is defined isn't read, nor a file that had a
+ * #pragma once: NULL, with *guarded 1.
  * A path found to have no file isn't tried again: files don't come and go
  * while chk runs, and the kernel's headers try a dozen directories each.
  */
@@ -1654,6 +1707,10 @@ static char *read_in(struct pp *pp, const char *dir, size_t dirlen, const char *
     }
     if (guarded != NULL && k != NULL && k->guard.len > 0 && is_defined(pp, k->guard)) {
         free(*path);
+        *guarded = 1;
+        return NULL;
+    }
+    if (guarded != NULL && is_once(pp, *path)) {    /* which may keep *path */
         *guarded = 1;
         return NULL;
     }
@@ -1753,6 +1810,7 @@ static struct token computed_header_name(struct pp *pp, struct token directive, 
  * in order. Its text is kept for good: the tokens point into it. An
  * if-section must end in the file it starts in. A guarded header whose
  * macro is defined is passed over, as it would add nothing: it isn't read.
+ * So is a file that had a #pragma once: see pragma_once.
  *
  * control-line:
  *     '#' 'include_next' header-name new-line
@@ -1935,9 +1993,9 @@ static void pragma_pack(struct pp *pp, const struct token *line, int n)
  *     '#' 'pragma' pp-tokens? new-line
  *
  * Ask for something the implementation may know how to do (C99 6.10.6).
- * One it doesn't know is ignored. chk knows GCC's pack (see pragma_pack),
- * which changes the layout of structs, but not even the standard
- * #pragma STDC FP_CONTRACT and its kind, which are about computing with
+ * One it doesn't know is ignored. chk knows once (see pragma_once) and GCC's
+ * pack (see pragma_pack), which changes the layout of structs, but not even
+ * the standard #pragma STDC FP_CONTRACT and its kind, which are about computing with
  * floating point, and chk computes nothing. The line must still be tokens,
  * which are not expanded: GCC doesn't expand those of pack either.
  */
@@ -1949,6 +2007,8 @@ static void pragma(struct pp *pp)
     rest_of_line(pp, &line, &nline);
     if (nline > 0 && is_word(line[0], "pack"))
         pragma_pack(pp, line + 1, nline - 1);
+    else if (nline > 0 && is_word(line[0], "once"))
+        pragma_once(pp);
     free(line);
 }
 

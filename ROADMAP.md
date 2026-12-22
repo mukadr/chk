@@ -612,15 +612,18 @@ its own headers can be checked without running `cpp` first.
 - **Predefined macros:** the fixed ones are ordinary table entries, defined by `predefine` as if
   by `#define`; `__LINE__` and `__FILE__` are worked out where they are used. None of them may be
   defined or undefined. `SOURCE_DATE_EPOCH` fixes `__DATE__` and `__TIME__` for the tests.
-- **Pragmas are ignored**, `#pragma` and `_Pragma` alike: chk knows none, and C99 says one it
-  doesn't know is ignored.
+- **`#pragma once`** (step 326): a file that has it isn't read again. One file may be found under
+  two paths, as `x.h` and as `./x.h` with `-I .`, so chk compares files by device and inode, with
+  POSIX's `stat`, and remembers the answer for each path. Comparing the text instead, in C11 alone,
+  would take two wrappers of one line, each an `#include_next` in its own directory, for one file.
+- **Other pragmas are ignored**, but for GCC's `pack`: C99 says one chk doesn't know is ignored.
+  `_Pragma` is only checked for its form.
 - **Few GCC extensions.** chk parses only those the system headers need: see "System headers
   design".
 
 Not done yet, each a step when we want it:
 
 - `#include MACRO`, where a macro expands to `"file"` or `<file>` (C99 6.10.2)
-- `#pragma once`, a common extension: without it, a header with no include guard is read again
 - a line of `#error` or `#pragma` that isn't valid tokens, such as `#error don't`: GCC takes it
   as text, chk stops at the scanner
 - `__STDC_IEC_559__` and the other optional predefined macros
