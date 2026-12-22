@@ -44,7 +44,8 @@ enum type_kind {
     TY_STRUCT,
     TY_UNION,
     TY_ENUM,
-    TY_TYPEOF       /* typeof of an expression, until the semantic phase knows its type (GNU C) */
+    TY_TYPEOF,      /* typeof of an expression, until the semantic phase knows its type (GNU C) */
+    TY_ERROR        /* of a declaration whose type has an error: compatible with any type */
 };
 
 /* The type qualifiers, as flags: a type can have any of them together. restrict is C99. */
@@ -78,6 +79,7 @@ struct type {
 };
 
 struct type *type_basic(enum type_kind kind);
+struct type *type_error(void);
 struct type *qualified(struct type *t, int quals);
 struct type *without_quals(struct type *t);
 struct type *named_type(struct type *t, struct node *typedef_node);

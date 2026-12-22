@@ -222,6 +222,8 @@ int main(int argc, char **argv)
         return 1;       /* the tree may lack what an error was in, so it isn't checked */
     if (!parse_only)
         check(unit, &options);
+    if (error_count() > 0)
+        return 1;
     if (dump)
         dump_ast(unit);
     free(src);

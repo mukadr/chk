@@ -124,6 +124,13 @@ The style is also recorded in `.editorconfig`.
 - **`parse_statement`:** a `switch` on the first token. A case that recognizes its keyword calls `advance()` itself. Expression statements are the `default:`.
 - **Error messages:** prefer a clear one when the parser knows what the user meant, e.g. `a function can't be defined inside another function`.
 
+## Semantic phase conventions
+
+- `error_at(tok, fmt, ...)` reports, and returns 0 for a check to return: a check that can fail returns 1 if all is
+  well, and reports no second error about the same thing.
+- A declaration whose type has an error gets the error type with `fail_type(n)`, after the error.
+- An expression with an error has `etype` NULL. Whoever reads an operand's `etype` must expect that, and say nothing.
+
 ## Tests
 
 - `tests/ok/*.c` must be accepted and `tests/err/*.c` must be rejected. Run them with `make test`, which uses `tests/run.sh`.

@@ -75,8 +75,19 @@ struct sema {
     size_t ninline_uses;
 };
 
-/* Report an error at token t and stop. */
-static void error_at(struct token t, const char *fmt, ...)
+/* Report an error at token t, and go on. Returns 0, for a check to return: what it checked isn't valid. */
+static int error_at(struct token t, const char *fmt, ...)
+{
+    va_list ap;
+
+    va_start(ap, fmt);
+    report_error(t.file, t.line, t.col, fmt, ap);
+    va_end(ap);
+    return 0;
+}
+
+/* Report an error at token t, in an expression, and stop. */
+static void stop_at(struct token t, const char *fmt, ...)
 {
     va_list ap;
 
@@ -84,6 +95,35 @@ static void error_at(struct token t, const char *fmt, ...)
     report_error(t.file, t.line, t.col, fmt, ap);
     va_end(ap);
     exit(1);
+}
+
+/*
+ * The type of the declaration or type name n has an error, which has been
+ * reported: make it the error type, so that no use of n is an error for what
+ * its type is. A typedef's own type changes in place, as the parser has given
+ * it to every use of the name; not a basic or a tagged one, which is others' too.
+ */
+static void fail_type(struct node *n)
+{
+    if (n->kind == NODE_TYPEDEF && n->type->base != NULL)
+        *n->type = *type_error();
+    else
+        n->type = type_error();
+}
+
+static int is_error(const struct type *t)
+{
+    return t->kind == TY_ERROR;
+}
+
+/* Is t the error type, or one built on it, such as a pointer to it? An expression of such a type gets no type. */
+static int has_error(const struct type *t)
+{
+    for (; t != NULL; t = t->base) {
+        if (is_error(t))
+            return 1;
+    }
+    return 0;
 }
 
 /* Add node n to a list that grow keeps, of n so far. */
@@ -223,7 +263,7 @@ static enum type_kind enum_integer(const struct type *t)
  */
 static int compatible(struct type *a, struct type *b)
 {
-    if (a == b)
+    if (a == b || is_error(a) || is_error(b))
         return 1;
     if (a->quals != b->quals)
         return 0;
@@ -275,7 +315,7 @@ static int identical_params(const struct node *a, const struct node *b)
  */
 static int identical(const struct type *a, const struct type *b)
 {
-    if (a == b)
+    if (a == b || is_error(a) || is_error(b))
         return 1;
     if (a->kind != b->kind || a->quals != b->quals)
         return 0;
@@ -306,6 +346,8 @@ static int identical(const struct type *a, const struct type *b)
  */
 static int same_type(struct node *a, struct node *b)
 {
+    if (a->type != NULL && b->type != NULL && (is_error(a->type) || is_error(b->type)))
+        return 1;               /* the error is reported already */
     if (a->kind != b->kind)     /* a variable and a function */
         return 0;
     if (a->kind == NODE_FUNC)
@@ -491,10 +533,12 @@ static void check_linked(struct sema *s, struct node *n)
         error_at(n->tok, "'%.*s' has %s linkage here, but %s linkage on line %d", n->tok.len, n->tok.start,
             is_internal(n) ? "internal" : "external", is_internal(first) ? "internal" : "external",
             first->tok.line);
+        return;
     }
     if (!same_type(n, first)) {
         error_at(n->tok, "'%.*s' is declared again with another type: the first is on line %d", n->tok.len,
             n->tok.start, first->tok.line);
+        fail_type(n);
     }
 }
 
@@ -518,19 +562,27 @@ static void check_redeclaration(struct sema *s, struct node *n)
     if (n->outer != NULL && n->redeclares == NULL && has_linkage(s, n) && !same_type(n, n->outer)) {
         error_at(n->tok, "'%.*s' is declared again with another type: the first is on line %d", n->tok.len,
             n->tok.start, n->outer->tok.line);
+        fail_type(n);
+        return;
     }
     if (n->redeclares != NULL && !(has_linkage(s, n) && has_linkage(s, n->redeclares))) {
         error_at(n->tok, "'%.*s' is declared twice in one scope: the first is on line %d", n->tok.len, n->tok.start,
             n->redeclares->tok.line);
+        if (n->type != NULL && n->redeclares->type != NULL && !same_type(n, n->redeclares))
+            fail_type(n);   /* which of the two a use means isn't known; an enumerator has no type yet */
+        return;
     }
     if (n->redeclares != NULL && is_internal(n) != is_internal(n->redeclares)) {
         error_at(n->tok, "'%.*s' has %s linkage here, but %s linkage on line %d", n->tok.len, n->tok.start,
             is_internal(n) ? "internal" : "external", is_internal(n->redeclares) ? "internal" : "external",
             n->redeclares->tok.line);
+        return;
     }
     if (n->redeclares != NULL && !same_type(n, n->redeclares)) {
         error_at(n->tok, "'%.*s' is declared again with another type: the first is on line %d", n->tok.len,
             n->tok.start, n->redeclares->tok.line);
+        fail_type(n);
+        return;
     }
     /* the declarations in scope agree: now those that aren't, anywhere in the file */
     if ((n->kind == NODE_VAR || n->kind == NODE_FUNC) && has_linkage(s, n))
@@ -556,14 +608,16 @@ static const char *tag_kind_name(enum node_kind kind)
 /*
  * C99 6.7.2.3: a tag names one kind of type. In struct T; union T *u; the
  * union T means the struct's tag, which is an error. kind is the kind of node
- * the use at token t asks for, and decl is the tag's node.
+ * the use at token t asks for, and decl is the tag's node. Returns 0 if it
+ * doesn't, once reported.
  */
-static void check_tag_kind(struct token t, enum node_kind kind, const struct node *decl)
+static int check_tag_kind(struct token t, enum node_kind kind, const struct node *decl)
 {
     if (decl != NULL && decl->kind != kind) {
-        error_at(t, "tag '%.*s' is declared as '%s' on line %d, not '%s'", t.len, t.start, tag_kind_name(decl->kind),
-            decl->tok.line, tag_kind_name(kind));
+        return error_at(t, "tag '%.*s' is declared as '%s' on line %d, not '%s'", t.len, t.start,
+            tag_kind_name(decl->kind), decl->tok.line, tag_kind_name(kind));
     }
+    return 1;
 }
 
 /* The node a tag node stands for: the first node of its tag in its scope. See parser.c, declare_tag. */
@@ -588,25 +642,25 @@ static int is_complete(const struct type *t)
  * An error about the type of n, a declaration or a type name, which says what
  * of it: "'x' <what>", or for a type name "the type name <what>".
  */
-static void type_error(const struct node *n, const char *what)
+static int report_type(const struct node *n, const char *what)
 {
     if (n->kind != NODE_TYPE && n->kind != NODE_CAST && n->kind != NODE_COMPOUND && n->kind != NODE_VA_ARG &&
         n->kind != NODE_OFFSETOF && n->tok.len > 0)
-        error_at(n->tok, "'%.*s' %s", n->tok.len, n->tok.start, what);
+        return error_at(n->tok, "'%.*s' %s", n->tok.len, n->tok.start, what);
     if (n->kind == NODE_PARAM)
-        error_at(n->tok, "a parameter with no name %s", what);
-    error_at(n->tok, "the type name %s", what);
+        return error_at(n->tok, "a parameter with no name %s", what);
+    return error_at(n->tok, "the type name %s", what);
 }
 
 /* n's type is what, which can't exist. */
-static void shape_error(const struct node *n, const char *what)
+static int shape_error(const struct node *n, const char *what)
 {
     char text[96];
 
     sprintf(text, "%s %s, which C doesn't allow",
         n->kind == NODE_TYPE || n->kind == NODE_CAST || n->kind == NODE_COMPOUND || n->kind == NODE_VA_ARG ||
         n->kind == NODE_OFFSETOF ? "is" : "is declared as", what);
-    type_error(n, text);
+    return report_type(n, text);
 }
 
 static int has_flexible(const struct sema *s, const struct type *t);
@@ -667,36 +721,37 @@ static int is_overaligned_array(const struct sema *s, const struct type *t)
  * array of functions, of void, or of arrays of unknown size, whose elements are
  * incomplete; [*] has a size, one not known till the function runs. A func
  * node's type is what it returns. The types of a function's parameters are
- * checked with their param nodes.
+ * checked with their param nodes. Returns 0 if n's type is one, once reported.
  */
-static void check_shape(const struct sema *s, const struct node *n)
+static int is_shape_valid(const struct sema *s, const struct node *n)
 {
     const struct type *t = n->type;
 
     if (n->kind == NODE_FUNC && t->kind == TY_ARRAY)
-        shape_error(n, "a function returning an array");
+        return shape_error(n, "a function returning an array");
     if (n->kind == NODE_FUNC && t->kind == TY_FUNC)
-        shape_error(n, "a function returning a function");
+        return shape_error(n, "a function returning a function");
     for (; t->base != NULL; t = t->base) {
         if (t->kind == TY_FUNC && t->base->kind == TY_ARRAY)
-            shape_error(n, "a function returning an array");
+            return shape_error(n, "a function returning an array");
         if (t->kind == TY_FUNC && t->base->kind == TY_FUNC)
-            shape_error(n, "a function returning a function");
+            return shape_error(n, "a function returning a function");
         if (t->kind == TY_ARRAY && t->base->kind == TY_FUNC)
-            shape_error(n, "an array of functions");
+            return shape_error(n, "an array of functions");
         if (t->kind == TY_ARRAY && t->base->kind == TY_VOID)
-            shape_error(n, "an array of void");
+            return shape_error(n, "an array of void");
         if (t->kind == TY_ARRAY && t->base->kind == TY_ARRAY && t->base->size == NULL && !t->base->array_star)
-            shape_error(n, "an array of arrays of unknown size");   /* C99 6.7.5.2p1: of incomplete elements */
+            return shape_error(n, "an array of arrays of unknown size");   /* C99 6.7.5.2p1: of incomplete elements */
         if (t->kind == TY_ARRAY && !s->gnu && has_flexible(s, t->base))  /* C99 6.7.2.1p2; GNU C allows it */
-            shape_error(n, "an array of a type with a flexible array member");
+            return shape_error(n, "an array of a type with a flexible array member");
         if (is_overaligned_array(s, t))
-            type_error(n, "is an array whose elements are aligned to more than their size, which GCC doesn't allow");
+            return report_type(n, "is an array whose elements are aligned to more than their size, "
+                "which GCC doesn't allow");
     }
     /* C99 6.7.3p2: restrict qualifies only a pointer to an object, at any level of the type */
     for (t = n->type; t != NULL; t = t->base) {
         if ((t->quals & Q_RESTRICT) && (t->kind != TY_PTR || t->base->kind == TY_FUNC))
-            type_error(n, "has restrict on a type that is no pointer to an object, which C doesn't allow");
+            return report_type(n, "has restrict on a type that is no pointer to an object, which C doesn't allow");
     }
     /*
      * C99 6.7.5.2p1, p4: static or a qualifier in brackets only in a
@@ -705,10 +760,19 @@ static void check_shape(const struct sema *s, const struct node *n)
      */
     for (t = n->type; t != NULL; t = t->base) {
         if (t->kind == TY_ARRAY && (t->array_static || t->array_quals != 0) && !(n->kind == NODE_PARAM && t == n->type))
-            type_error(n, "has static or a qualifier in brackets, which only a parameter's outermost array can have");
+            return report_type(n, "has static or a qualifier in brackets, "
+                "which only a parameter's outermost array can have");
         if (t->kind == TY_ARRAY && t->array_star && n->kind != NODE_PARAM)
-            type_error(n, "has [*], which only a parameter of a function declaration can have");
+            return report_type(n, "has [*], which only a parameter of a function declaration can have");
     }
+    return 1;
+}
+
+/* Report a type of n's that can't exist: see is_shape_valid. */
+static void check_shape(const struct sema *s, struct node *n)
+{
+    if (!is_shape_valid(s, n))
+        fail_type(n);
 }
 
 /* Whether t, a parameter's type, has [*] at any level of it. */
@@ -743,6 +807,8 @@ static void check_complete(struct sema *s, struct node *n)
             (n->storage.kind == TOK_EXTERN || (s->file_scope && n->storage.kind != TOK_STATIC)))
             return;
         error_at(n->tok, "'%.*s' has type void, which no object can have", n->tok.len, n->tok.start);
+        fail_type(n);
+        return;
     }
 
     for (t = n->type; t->kind == TY_ARRAY; t = t->base)
@@ -752,6 +818,8 @@ static void check_complete(struct sema *s, struct node *n)
     if (t != n->type) {
         error_at(n->tok, "'%.*s' is an array of incomplete type '%s %.*s'", n->tok.len, n->tok.start,
             tag_kind_name(tag_node_kind(t->kind)), t->tag.len, t->tag.start);
+        fail_type(n);
+        return;
     }
     if (n->kind == NODE_VAR && n->storage.kind == TOK_EXTERN && n->lhs == NULL)
         return;
@@ -762,9 +830,11 @@ static void check_complete(struct sema *s, struct node *n)
     if (n->kind == NODE_FIELD && n->tok.len == 0) {     /* struct S; as a member, with -fms-extensions */
         error_at(n->tok, "an anonymous member has incomplete type '%s %.*s'", tag_kind_name(tag_node_kind(t->kind)),
             t->tag.len, t->tag.start);
+        return;     /* its type stays, as an anonymous member is always of a tagged one */
     }
     error_at(n->tok, "'%.*s' has incomplete type '%s %.*s'", n->tok.len, n->tok.start,
         tag_kind_name(tag_node_kind(t->kind)), t->tag.len, t->tag.start);
+    fail_type(n);
 }
 
 /*
@@ -794,9 +864,11 @@ static void add_members(struct sema *s, struct node *outer, struct node *body)
                 memcmp(s->members[i]->tok.start, field->tok.start, field->tok.len) == 0) {
                 error_at(field->tok, "member '%.*s' is declared twice in one %s: the first is on line %d",
                     field->tok.len, field->tok.start, tag_kind_name(outer->kind), s->members[i]->tok.line);
+                break;
             }
         }
-        s->members = add_node(s->members, &s->nmembers, field);
+        if (i == s->nmembers)
+            s->members = add_node(s->members, &s->nmembers, field);
     }
 }
 
@@ -821,6 +893,7 @@ static void check_definition(struct node *f)
     if (!is_complete(f->type)) {
         error_at(f->tok, "'%.*s' returns incomplete type '%s %.*s'", f->tok.len, f->tok.start,
             tag_kind_name(tag_node_kind(f->type->kind)), f->type->tag.len, f->type->tag.start);
+        fail_type(f);
     }
     for (param = f->lhs; param != NULL; param = param->next) {
         t = param->type;
@@ -829,18 +902,23 @@ static void check_definition(struct node *f)
         if (param->tok.len == 0) {
             error_at(f->tok, "a parameter of '%.*s' has incomplete type '%s %.*s'", f->tok.len, f->tok.start,
                 tag_kind_name(tag_node_kind(t->kind)), t->tag.len, t->tag.start);
+        } else {
+            error_at(param->tok, "parameter '%.*s' has incomplete type '%s %.*s'", param->tok.len, param->tok.start,
+                tag_kind_name(tag_node_kind(t->kind)), t->tag.len, t->tag.start);
         }
-        error_at(param->tok, "parameter '%.*s' has incomplete type '%s %.*s'", param->tok.len, param->tok.start,
-            tag_kind_name(tag_node_kind(t->kind)), t->tag.len, t->tag.start);
+        fail_type(param);
     }
     /* C99 6.7.5.2p4: a definition's parameters have their sizes, which [*] leaves out */
     for (param = f->lhs; param != NULL; param = param->next) {
-        if (param->kind == NODE_PARAM && has_star(param->type))
-            type_error(param, "has [*], which a parameter of a function definition can't have");
+        if (param->kind == NODE_PARAM && has_star(param->type)) {
+            report_type(param, "has [*], which a parameter of a function definition can't have");
+            fail_type(param);
+        }
     }
     /* C99 6.9.1p5: each parameter of a definition has a name, but (void)'s, which declares none */
     for (param = f->lhs; param != NULL; param = param->next) {
-        if (param->kind == NODE_PARAM && param->tok.len == 0 && param->type->kind != TY_VOID) {
+        if (param->kind == NODE_PARAM && param->tok.len == 0 && param->type->kind != TY_VOID &&
+            !is_error(param->type)) {
             error_at(param->tok, "a parameter of '%.*s' has no name, which a function definition needs", f->tok.len,
                 f->tok.start);
         }
@@ -853,22 +931,29 @@ static void check_definition(struct node *f)
  * is linked to the first (see parser.c, declare_tag), so a body whose tag's
  * first node is that of an earlier body defines the tag twice (C99 6.7.2.3).
  * enum E; alone, before E's body, is a use of an incomplete enum, which GNU C
- * allows: see check_type.
+ * allows: see check_type. Returns 0 if n defines a tag that it can't, which
+ * then keeps the definition it has.
  */
-static void check_tag_node(struct sema *s, struct node *n)
+static int check_tag_node(struct sema *s, struct node *n)
 {
     struct node *tag;
 
-    check_tag_kind(n->tok, n->kind, n->decl);
-    if (n->kind == NODE_ENUM && n->lhs == NULL && !s->gnu && !tag_of(n)->complete)
+    if (!check_tag_kind(n->tok, n->kind, n->decl)) {
+        n->decl = NULL;     /* a tag of its own, then */
+        return 1;
+    }
+    if (n->kind == NODE_ENUM && n->lhs == NULL && !s->gnu && !tag_of(n)->complete) {
         error_at(n->tok, "'enum %.*s' is used before its enumerators", n->tok.len, n->tok.start);
+        tag_of(n)->complete = 1;    /* so that this is reported once */
+    }
     if (!n->has_body || n->tok.len == 0)    /* struct S;, or an untagged body: no other can be its tag's */
-        return;
+        return 1;
     tag = tag_of(n);
     if (tag->tag_body != NULL)
-        error_at(n->tok, "'%s %.*s' is defined twice in one scope: the first body is on line %d",
+        return error_at(n->tok, "'%s %.*s' is defined twice in one scope: the first body is on line %d",
             tag_kind_name(n->kind), n->tok.len, n->tok.start, tag->tag_body->tok.line);
     tag->tag_body = n;
+    return 1;
 }
 
 /* Each node of a list of expressions, such as a call's arguments. */
@@ -878,14 +963,15 @@ static void check_expressions(struct sema *s, struct node *list)
         check_expression(s, list);
 }
 
-static void check_array_size(struct sema *s, struct node *size);
+static int check_array_size(struct sema *s, struct node *size);
 
 /*
  * A parameter list, params (C99 6.7.5.3p10): a parameter of type void, which
  * says the function takes none, is the list's only one, with no name and no
- * qualifier: (void). A typedef for void will do, as GCC has it.
+ * qualifier: (void). A typedef for void will do, as GCC has it. Returns 0 if
+ * the list isn't so, once reported.
  */
-static void check_void_params(const struct node *params)
+static int check_void_params(const struct node *params)
 {
     const struct node *param;
 
@@ -893,45 +979,53 @@ static void check_void_params(const struct node *params)
         if (param->kind != NODE_PARAM || param->type->kind != TY_VOID)
             continue;
         if (param != params || param->next != NULL || param->tok.len > 0)
-            error_at(param->tok, "a parameter of type void must be the only one, with no name");
+            return error_at(param->tok, "a parameter of type void must be the only one, with no name");
         if (param->type->quals != 0)
-            error_at(param->tok, "the void of a (void) parameter list can't be qualified");
+            return error_at(param->tok, "the void of a (void) parameter list can't be qualified");
     }
+    return 1;
 }
 
 /*
  * The expressions inside a type: the size of an array, such as int a[n], and
  * the types of a function's parameters, with any body written in one,
  * void f(struct S { int a[N]; } *p). A struct's members are in its own node,
- * not in its type, and so is an enum's.
+ * not in its type, and so is an enum's. Returns 0 if t can't be, once
+ * reported; a parameter that has an error gets the error type of its own.
  */
-static void check_type(struct sema *s, struct type *t)
+static int check_type(struct sema *s, struct type *t)
 {
     struct node *param;
+    int ok;
 
     for (; t != NULL; t = t->base) {
-        if (is_tagged(t))
-            check_tag_kind(t->tag, tag_node_kind(t->kind), t->decl);
+        if (is_tagged(t) && !check_tag_kind(t->tag, tag_node_kind(t->kind), t->decl))
+            return 0;
         /*
          * C99 6.7.2.3: enum E only after E's enumerators, as C has no
          * incomplete enum. GNU C has, as GCC has it, which the kernel declares
          * functions with, as a struct before its body.
          */
-        if (t->kind == TY_ENUM && !s->gnu && !is_complete(t))
-            error_at(t->tag, "'enum %.*s' is used before its enumerators", t->tag.len, t->tag.start);
+        if (t->kind == TY_ENUM && !s->gnu && !is_complete(t)) {
+            t->decl->complete = 1;      /* so that this is reported once */
+            return error_at(t->tag, "'enum %.*s' is used before its enumerators", t->tag.len, t->tag.start);
+        }
         /* C99 6.7.5.2: any array's element is complete, in a pointer, a parameter or a cast too */
         if (t->kind == TY_ARRAY && !is_complete(t->base)) {
-            error_at(t->base->tag, "an array of incomplete type '%s %.*s'", tag_kind_name(tag_node_kind(t->base->kind)),
-                t->base->tag.len, t->base->tag.start);
+            return error_at(t->base->tag, "an array of incomplete type '%s %.*s'",
+                tag_kind_name(tag_node_kind(t->base->kind)), t->base->tag.len, t->base->tag.start);
         }
-        if (t->kind == TY_ARRAY && t->size != NULL)
-            check_array_size(s, t->size);
+        if (t->kind == TY_ARRAY && t->size != NULL && !check_array_size(s, t->size))
+            return 0;
         if (t->kind == TY_FUNC) {
-            check_void_params(t->params);
+            ok = check_void_params(t->params);
             for (param = t->params; param != NULL; param = param->next)
                 check_param(s, param);
+            if (!ok)
+                return 0;
         }
     }
+    return 1;
 }
 
 /*
@@ -967,9 +1061,10 @@ static void check_gnu_inline(const struct node *n)
     if (has) {
         error_at(n->tok, "'%.*s' is declared inline with gnu_inline, which its inline declaration on line %d doesn't "
             "have", n->tok.len, n->tok.start, d->tok.line);
+    } else {
+        error_at(n->tok, "'%.*s' is declared inline without gnu_inline, which its inline declaration on line %d has",
+            n->tok.len, n->tok.start, d->tok.line);
     }
-    error_at(n->tok, "'%.*s' is declared inline without gnu_inline, which its inline declaration on line %d has",
-        n->tok.len, n->tok.start, d->tok.line);
 }
 
 static void check_storage(const struct sema *s, const struct node *n)
@@ -979,7 +1074,7 @@ static void check_storage(const struct sema *s, const struct node *n)
 
     /* C99 6.7.4p1, p4: inline is for a function, and not main, in a hosted implementation as chk is */
     if (n->is_inline && n->kind != NODE_FUNC)
-        type_error(n, "is declared inline, which only a function can be");
+        report_type(n, "is declared inline, which only a function can be");
     if (n->is_inline && s->file_scope && n->tok.len == 4 && memcmp(n->tok.start, "main", 4) == 0)
         error_at(n->tok, "'main' can't be declared inline");
     if (n->is_inline && s->file_scope && n->kind == NODE_FUNC)
@@ -994,7 +1089,7 @@ static void check_storage(const struct sema *s, const struct node *n)
     if (n->kind == NODE_PARAM && k != TOK_REGISTER) {
         sprintf(text, "can't be declared '%.*s': a parameter takes only register", n->storage.len,
             n->storage.start);
-        type_error(n, text);
+        report_type(n, text);
     }
     if (n->kind == NODE_PARAM)
         return;
@@ -1035,8 +1130,12 @@ static void resolve_types(struct sema *s, struct type *t)
         e = t->expr;
         if (e->etype == NULL)       /* a copy of a typeof made for its qualifiers may come first */
             check_expression(s, e);
+        if (e->etype == NULL) {     /* it has an error, already reported */
+            *t = *type_error();
+            return;
+        }
         if ((e->kind == NODE_DOT || e->kind == NODE_ARROW) && e->decl->lhs != NULL)
-            error_at(e->tok, "%s can't be applied to a bit-field", t->auto_type ? "'__auto_type'" : "typeof");
+            stop_at(e->tok, "%s can't be applied to a bit-field", t->auto_type ? "'__auto_type'" : "typeof");
         if (t->auto_type)       /* __auto_type x = e: e's value's type, as an array or a function converts */
             r = converted(e->etype);
         else
@@ -1057,7 +1156,8 @@ static void check_param(struct sema *s, struct node *param)
     if (param->def != NULL)
         check_declaration(s, param->def);
     check_shape(s, param);
-    check_type(s, param->type);
+    if (!check_type(s, param->type))
+        fail_type(param);
 }
 
 /* Is t an integer type (C99 6.2.5): _Bool, char, the signed and unsigned ones, or an enum? */
@@ -1340,9 +1440,9 @@ static void check_arithmetic_pointer(const struct sema *s, const struct node *n,
     if (has_gnu_size(s, base))
         return;
     if (base->kind == TY_FUNC)
-        error_at(n->tok, "arithmetic on a pointer to a function");
+        stop_at(n->tok, "arithmetic on a pointer to a function");
     if (is_incomplete(base))
-        error_at(n->tok, "arithmetic on a pointer to an incomplete type");
+        stop_at(n->tok, "arithmetic on a pointer to an incomplete type");
 }
 
 /*
@@ -1363,12 +1463,12 @@ static struct type *pointer_arithmetic_type(struct sema *s, struct node *n, stru
         return b;
     }
     if (n->tok.kind == TOK_PLUS)
-        error_at(n->tok, "'%.*s' needs numbers, or a pointer and an integer", n->tok.len, n->tok.start);
+        stop_at(n->tok, "'%.*s' needs numbers, or a pointer and an integer", n->tok.len, n->tok.start);
     if (a->kind != TY_PTR || b->kind != TY_PTR)
-        error_at(n->tok, "'%.*s' needs numbers, a pointer and an integer, or two pointers", n->tok.len,
+        stop_at(n->tok, "'%.*s' needs numbers, a pointer and an integer, or two pointers", n->tok.len,
             n->tok.start);
     if (!same_target(s, a, b))
-        error_at(n->tok, "'-' subtracts pointers to different types");
+        stop_at(n->tok, "'-' subtracts pointers to different types");
     check_arithmetic_pointer(s, n, a);
     return type_basic(s->target->ptrdiff_type);
 }
@@ -1398,27 +1498,27 @@ static struct type *comparison_type(struct sema *s, struct node *n, struct type 
     case TOK_LE:
     case TOK_GE:
         if (pointers && (!same_target(s, a, b) || a->base->kind == TY_FUNC))
-            error_at(n->tok, "'%.*s' compares pointers to different types, or to functions", n->tok.len,
+            stop_at(n->tok, "'%.*s' compares pointers to different types, or to functions", n->tok.len,
                 n->tok.start);
         if (!pointers && (!is_real(a) || !is_real(b)))
-            error_at(n->tok, "'%.*s' needs real numbers or two pointers", n->tok.len, n->tok.start);
+            stop_at(n->tok, "'%.*s' needs real numbers or two pointers", n->tok.len, n->tok.start);
         break;
     case TOK_EQ:
     case TOK_NE:
         if ((a->kind == TY_PTR && is_integer(b)) || (is_integer(a) && b->kind == TY_PTR)) {
             if (!null)
-                error_at(n->tok, "'%.*s' compares a pointer with an integer that is no null pointer constant",
+                stop_at(n->tok, "'%.*s' compares a pointer with an integer that is no null pointer constant",
                     n->tok.len, n->tok.start);
             break;
         }
         if (pointers && !same_target(s, a, b) && !is_void_pointer_pair(s, a, b) && !null)
-            error_at(n->tok, "'%.*s' compares pointers to different types", n->tok.len, n->tok.start);
+            stop_at(n->tok, "'%.*s' compares pointers to different types", n->tok.len, n->tok.start);
         if (!pointers && (!is_arithmetic(a) || !is_arithmetic(b)))
-            error_at(n->tok, "'%.*s' needs numbers or two pointers", n->tok.len, n->tok.start);
+            stop_at(n->tok, "'%.*s' needs numbers or two pointers", n->tok.len, n->tok.start);
         break;
     default:    /* && and || */
         if (!is_scalar(a) || !is_scalar(b))
-            error_at(n->tok, "'%.*s' needs scalar operands: numbers or pointers", n->tok.len, n->tok.start);
+            stop_at(n->tok, "'%.*s' needs scalar operands: numbers or pointers", n->tok.len, n->tok.start);
         break;
     }
     return type_basic(TY_INT);
@@ -1465,7 +1565,7 @@ static struct type *conditional_type(struct sema *s, struct node *n)
     int quals;
 
     if (c != NULL && !is_scalar(converted(c)))
-        error_at(n->tok, "the first operand of '?:' must be a scalar: a number or a pointer");
+        stop_at(n->tok, "the first operand of '?:' must be a scalar: a number or a pointer");
     if (a == NULL || b == NULL)
         return NULL;
     a = operand_type(s, then);
@@ -1489,10 +1589,10 @@ static struct type *conditional_type(struct sema *s, struct node *n)
         else if (is_void_pointer_pair(s, a, b))
             target = type_basic(TY_VOID);
         else
-            error_at(n->tok, "'?:' has pointers to different types");
+            stop_at(n->tok, "'?:' has pointers to different types");
         return pointer_to(qualified(target, quals));
     }
-    error_at(n->tok, "the second and third operands of '?:' have types that don't go together");
+    stop_at(n->tok, "the second and third operands of '?:' have types that don't go together");
     return NULL;
 }
 
@@ -1522,19 +1622,19 @@ static struct type *binary_type(struct sema *s, struct node *n)
     case TOK_STAR:
     case TOK_SLASH:
         if (!is_arithmetic(a) || !is_arithmetic(b))
-            error_at(n->tok, "'%.*s' needs arithmetic operands", n->tok.len, n->tok.start);
+            stop_at(n->tok, "'%.*s' needs arithmetic operands", n->tok.len, n->tok.start);
         return arithmetic_type(s, a, b);
     case TOK_PERCENT:
     case TOK_AMP:
     case TOK_CARET:
     case TOK_PIPE:
         if (!is_integer(a) || !is_integer(b))
-            error_at(n->tok, "'%.*s' needs integer operands", n->tok.len, n->tok.start);
+            stop_at(n->tok, "'%.*s' needs integer operands", n->tok.len, n->tok.start);
         return arithmetic_type(s, a, b);
     case TOK_SHL:
     case TOK_SHR:
         if (!is_integer(a) || !is_integer(b))
-            error_at(n->tok, "'%.*s' needs integer operands", n->tok.len, n->tok.start);
+            stop_at(n->tok, "'%.*s' needs integer operands", n->tok.len, n->tok.start);
         return promoted(a);
     case TOK_COMMA:     /* C99 6.5.17: the right operand's value, an array a pointer */
         return b;
@@ -1559,7 +1659,7 @@ static struct type *increment_type(struct sema *s, struct node *n)
     if (t->kind == TY_PTR)
         check_arithmetic_pointer(s, n, t);
     else if (!is_real(t))
-        error_at(n->tok, "'%.*s' needs a real number or a pointer", n->tok.len, n->tok.start);
+        stop_at(n->tok, "'%.*s' needs a real number or a pointer", n->tok.len, n->tok.start);
     return unqualified(n->lhs->etype);
 }
 
@@ -1655,7 +1755,7 @@ static const char *assignment_mismatch(struct sema *s, struct type *to, struct n
     struct type *t;
     int dropped;
 
-    if (to == NULL || from->etype == NULL)
+    if (to == NULL || has_error(to) || from->etype == NULL)
         return NULL;
     t = converted(from->etype);
     if (t->kind == TY_VOID)
@@ -1715,10 +1815,10 @@ static struct type *assignment_type(struct sema *s, struct node *n)
     memcpy(&op, n, offsetof(struct node, storage));     /* n is an assignment, which has only that part */
     op.tok.kind = assigned_operator(n->tok.kind);
     if (n->tok.kind == TOK_ASSIGN && (mismatch = assignment_mismatch(s, unqualified(n->lhs->etype), n->rhs)))
-        error_at(n->tok, "the assignment %s", mismatch);
+        stop_at(n->tok, "the assignment %s", mismatch);
     if (op.tok.kind != TOK_EOF && n->rhs->etype != NULL) {
         if ((op.tok.kind == TOK_PLUS || op.tok.kind == TOK_MINUS) && converted(n->rhs->etype)->kind == TY_PTR)
-            error_at(n->tok, "'%.*s' needs numbers, or a pointer and an integer", n->tok.len, n->tok.start);
+            stop_at(n->tok, "'%.*s' needs numbers, or a pointer and an integer", n->tok.len, n->tok.start);
         binary_type(s, &op);
     }
     return unqualified(n->lhs->etype);
@@ -1772,9 +1872,11 @@ static int has_flexible(const struct sema *s, const struct type *t)
  * union counts as a named member, as its members are n's. Run once the
  * members' own definitions are checked, for has_flexible to see them.
  */
-static void check_flexible(const struct sema *s, const struct node *n)
+static void check_flexible(const struct sema *s, struct node *n)
 {
-    const struct node *field, *next;
+    struct node *field;
+    const struct node *next;
+    const char *what;
     int named = 0;
 
     for (field = n->lhs; field != NULL; field = field->next) {
@@ -1782,14 +1884,20 @@ static void check_flexible(const struct sema *s, const struct node *n)
             continue;
         for (next = field->next; next != NULL && next->kind != NODE_FIELD; next = next->next)
             ;
+        what = NULL;
         if (is_flexible(field) && n->kind == NODE_UNION)
-            type_error(field, "is a flexible array member, which a union can't have");
-        if (is_flexible(field) && next != NULL)
-            type_error(field, "is a flexible array member, which must be the last member of its struct");
-        if (is_flexible(field) && !named)
-            type_error(field, "is a flexible array member, which needs a named member before it");
-        if (n->kind == NODE_STRUCT && !s->gnu && has_flexible(s, field->type))
-            type_error(field, "has a type with a flexible array member, which can't be a member of a struct");
+            what = "is a flexible array member, which a union can't have";
+        else if (is_flexible(field) && next != NULL)
+            what = "is a flexible array member, which must be the last member of its struct";
+        else if (is_flexible(field) && !named)
+            what = "is a flexible array member, which needs a named member before it";
+        else if (n->kind == NODE_STRUCT && !s->gnu && has_flexible(s, field->type))
+            what = "has a type with a flexible array member, which can't be a member of a struct";
+        if (what != NULL) {
+            report_type(field, what);
+            if (field->tok.len > 0)     /* an anonymous member's type stays: see check_complete */
+                fail_type(field);
+        }
         if (field->tok.len > 0 || field->lhs == NULL)   /* named, or an anonymous struct or union */
             named = 1;
     }
@@ -1828,15 +1936,15 @@ static struct node *lookup_member(struct type *t, struct token name)
     struct node *body, *field;
 
     if (!is_complete(t) || (body = body_of(t->decl)) == NULL) {
-        error_at(name, "'%s %.*s' is incomplete here: it has no members yet", tag_kind_name(tag_node_kind(t->kind)),
+        stop_at(name, "'%s %.*s' is incomplete here: it has no members yet", tag_kind_name(tag_node_kind(t->kind)),
             t->tag.len, t->tag.start);
     }
     field = find_member(body->lhs, name);
     if (field == NULL) {
         if (t->tag.len == 0)
-            error_at(name, "'%.*s' is not a member of the %s", name.len, name.start,
+            stop_at(name, "'%.*s' is not a member of the %s", name.len, name.start,
                 tag_kind_name(tag_node_kind(t->kind)));
-        error_at(name, "'%.*s' is not a member of '%s %.*s'", name.len, name.start,
+        stop_at(name, "'%.*s' is not a member of '%s %.*s'", name.len, name.start,
             tag_kind_name(tag_node_kind(t->kind)), t->tag.len, t->tag.start);
     }
     return field;
@@ -1860,10 +1968,10 @@ static struct type *member_type(struct node *n)
     if (n->kind == NODE_ARROW) {
         t = converted(t);
         if (t->kind != TY_PTR || (t->base->kind != TY_STRUCT && t->base->kind != TY_UNION))
-            error_at(n->tok, "'->' needs a pointer to a struct or union on its left");
+            stop_at(n->tok, "'->' needs a pointer to a struct or union on its left");
         t = t->base;
     } else if (t->kind != TY_STRUCT && t->kind != TY_UNION) {
-        error_at(n->tok, "'.' needs a struct or union on its left");
+        stop_at(n->tok, "'.' needs a struct or union on its left");
     }
     field = lookup_member(t, n->tok);
     n->decl = field;
@@ -1884,24 +1992,26 @@ static struct type *offsetof_type(struct sema *s, struct node *n)
     struct node *d, *field = NULL;     /* the last member named: an array's, if an index follows */
 
     if (t->kind != TY_STRUCT && t->kind != TY_UNION)
-        error_at(n->tok, "offsetof needs a struct or union");
+        stop_at(n->tok, "offsetof needs a struct or union");
     for (d = n->lhs; d != NULL; d = d->next) {
         if (d->lhs == NULL) {   /* a name */
             if (t->kind != TY_STRUCT && t->kind != TY_UNION)
-                error_at(d->tok, "'.' needs a struct or union on its left");
+                stop_at(d->tok, "'.' needs a struct or union on its left");
             field = lookup_member(t, d->tok);
             d->decl = field;
             t = field->type;
         } else {
             if (t->kind != TY_ARRAY)
-                error_at(n->tok, "only an array can be indexed in offsetof");
+                stop_at(n->tok, "only an array can be indexed in offsetof");
             if (d->lhs->etype != NULL && !is_integer(converted(d->lhs->etype)))
-                error_at(n->tok, "an index must be an integer");
+                stop_at(n->tok, "an index must be an integer");
             t = t->base;
         }
+        if (is_error(t))
+            return NULL;
     }
     if (field != NULL && field->lhs != NULL)
-        error_at(n->tok, "offsetof can't be applied to a bit-field");
+        stop_at(n->tok, "offsetof can't be applied to a bit-field");
     return type_basic(s->target->size_type);
 }
 
@@ -1925,9 +2035,9 @@ static struct type *index_type(struct sema *s, struct node *n)
     else if (is_integer(a) && b->kind == TY_PTR)
         ptr = b;
     else if (a->kind == TY_PTR || b->kind == TY_PTR)
-        error_at(n->tok, "an index must be an integer");
+        stop_at(n->tok, "an index must be an integer");
     else
-        error_at(n->tok, "only an array or a pointer can be indexed");
+        stop_at(n->tok, "only an array or a pointer can be indexed");
     check_arithmetic_pointer(s, n, ptr);
     return ptr->base;
 }
@@ -1947,10 +2057,10 @@ static struct type *call_type(struct node *n)
         return NULL;
     t = converted(n->lhs->etype);
     if (t->kind != TY_PTR || t->base->kind != TY_FUNC)
-        error_at(n->tok, "what is called is not a function or a pointer to one");
+        stop_at(n->tok, "what is called is not a function or a pointer to one");
     ret = t->base->base;
     if (!is_complete(ret)) {
-        error_at(n->tok, "the call returns incomplete type '%s %.*s'", tag_kind_name(tag_node_kind(ret->kind)),
+        stop_at(n->tok, "the call returns incomplete type '%s %.*s'", tag_kind_name(tag_node_kind(ret->kind)),
             ret->tag.len, ret->tag.start);
     }
     return unqualified(ret);
@@ -1981,14 +2091,14 @@ static struct type *counted_by_ref_type(struct node *n)
     struct type *t, *agg;
 
     if (arg == NULL || arg->next != NULL)
-        error_at(n->tok, "'__builtin_counted_by_ref' takes one argument");
+        stop_at(n->tok, "'__builtin_counted_by_ref' takes one argument");
     t = arg->etype;
     if (t == NULL)
         return pointer_to(type_basic(TY_VOID));
     if (t->kind != TY_ARRAY && t->kind != TY_PTR)
-        error_at(arg->tok, "the argument of '__builtin_counted_by_ref' must be an array or a pointer");
+        stop_at(arg->tok, "the argument of '__builtin_counted_by_ref' must be an array or a pointer");
     if (arg->kind != NODE_DOT && arg->kind != NODE_ARROW)
-        error_at(arg->tok, "the argument of '__builtin_counted_by_ref' must be a member of a struct or union");
+        stop_at(arg->tok, "the argument of '__builtin_counted_by_ref' must be a member of a struct or union");
     for (a = arg->decl->attrs; a != NULL; a = a->next) {
         name = bare_attribute(a->tok);
         if (name.len == 10 && strncmp(name.start, "counted_by", 10) == 0 && a->lhs != NULL &&
@@ -2042,8 +2152,8 @@ static const char *transparent_mismatch(struct sema *s, struct type *t, struct n
 static void argument_error(const struct node *n, struct token where, int index, const char *mismatch)
 {
     if (n->lhs->kind == NODE_IDENT)
-        error_at(where, "argument %d of '%.*s' %s", index, n->lhs->tok.len, n->lhs->tok.start, mismatch);
-    error_at(where, "argument %d of the function called %s", index, mismatch);
+        stop_at(where, "argument %d of '%.*s' %s", index, n->lhs->tok.len, n->lhs->tok.start, mismatch);
+    stop_at(where, "argument %d of the function called %s", index, mismatch);
 }
 
 /*
@@ -2067,10 +2177,10 @@ static void check_arguments(struct sema *s, struct node *n, struct node *params)
         needed++;
     if (prototype && (count < needed || (count > needed && param == NULL))) {
         if (n->lhs->kind == NODE_IDENT) {
-            error_at(n->tok, "'%.*s' takes %s%d argument%s, not %d", n->lhs->tok.len, n->lhs->tok.start,
+            stop_at(n->tok, "'%.*s' takes %s%d argument%s, not %d", n->lhs->tok.len, n->lhs->tok.start,
                 param != NULL ? "at least " : "", needed, needed == 1 ? "" : "s", count);
         }
-        error_at(n->tok, "the function called takes %s%d argument%s, not %d", param != NULL ? "at least " : "",
+        stop_at(n->tok, "the function called takes %s%d argument%s, not %d", param != NULL ? "at least " : "",
             needed, needed == 1 ? "" : "s", count);
     }
     for (arg = n->rhs, param = params; arg != NULL; arg = arg->next) {
@@ -2398,12 +2508,13 @@ static struct type *sizeof_type(struct sema *s, struct node *n)
 
     if (t != NULL && !has_gnu_size(s, t)) {     /* an operand of a kind not typed yet is not checked */
         if (t->kind == TY_FUNC)
-            error_at(n->tok, "sizeof can't be applied to a function");
+            stop_at(n->tok, "sizeof can't be applied to a function");
         if (is_incomplete(t) && !(operand->kind == NODE_IDENT && is_completed_array(operand->decl)))
-            error_at(n->tok, "sizeof can't be applied to an incomplete type");
+            stop_at(n->tok, "sizeof can't be applied to an incomplete type");
     }
-    if ((operand->kind == NODE_DOT || operand->kind == NODE_ARROW) && operand->decl->lhs != NULL)
-        error_at(n->tok, "sizeof can't be applied to a bit-field");
+    if ((operand->kind == NODE_DOT || operand->kind == NODE_ARROW) && operand->etype != NULL &&
+        operand->decl->lhs != NULL)
+        stop_at(n->tok, "sizeof can't be applied to a bit-field");
     return type_basic(s->target->size_type);
 }
 
@@ -2421,34 +2532,37 @@ static struct type *generic_type(struct sema *s, struct node *n)
     struct type *t;
 
     check_expression(s, n->lhs);
-    t = converted(n->lhs->etype);
+    t = n->lhs->etype != NULL ? converted(n->lhs->etype) : NULL;    /* NULL: nothing is selected */
     for (a = n->rhs; a != NULL; a = a->next) {
         if (a->lhs == NULL) {
             if (dflt != NULL)
-                error_at(a->tok, "'_Generic' has a second default, after the one on line %d", dflt->tok.line);
+                stop_at(a->tok, "'_Generic' has a second default, after the one on line %d", dflt->tok.line);
             dflt = a;
         } else {
             check_expression(s, a->lhs);
             if (a->lhs->type->kind == TY_FUNC)
-                error_at(a->tok, "a '_Generic' association can't have a function type");
+                stop_at(a->tok, "a '_Generic' association can't have a function type");
             if (is_incomplete(a->lhs->type))
-                error_at(a->tok, "a '_Generic' association can't have an incomplete type");
+                stop_at(a->tok, "a '_Generic' association can't have an incomplete type");
             if (is_variably_modified(s, a->lhs->type))
-                error_at(a->tok, "a '_Generic' association can't have a variably modified type");
+                stop_at(a->tok, "a '_Generic' association can't have a variably modified type");
             for (b = n->rhs; b != a; b = b->next) {
-                if (b->lhs != NULL && compatible(b->lhs->type, a->lhs->type))
-                    error_at(a->tok, "'_Generic' has an association of a type compatible with the one on line %d",
+                if (b->lhs != NULL && !is_error(a->lhs->type) && !is_error(b->lhs->type) &&
+                    compatible(b->lhs->type, a->lhs->type))
+                    stop_at(a->tok, "'_Generic' has an association of a type compatible with the one on line %d",
                         b->tok.line);
             }
-            if (compatible(a->lhs->type, t))
+            if (t != NULL && !is_error(a->lhs->type) && compatible(a->lhs->type, t))
                 chosen = a;
         }
         check_expression(s, a->rhs);
     }
+    if (t == NULL)
+        return NULL;
     if (chosen == NULL)
         chosen = dflt;
     if (chosen == NULL)
-        error_at(n->tok, "'_Generic' has no association of its controlling expression's type, nor a default");
+        stop_at(n->tok, "'_Generic' has no association of its controlling expression's type, nor a default");
     n->decl = chosen;
     return chosen->rhs->etype;
 }
@@ -2468,15 +2582,16 @@ static struct type *alignof_type(struct sema *s, struct node *n)
     struct node *operand = n->lhs;
     struct type *t = operand->kind == NODE_TYPE ? operand->type : operand->etype;
 
-    if ((operand->kind == NODE_DOT || operand->kind == NODE_ARROW) && operand->decl->lhs != NULL)
-        error_at(n->tok, "_Alignof can't be applied to a bit-field");
-    if (operand->kind == NODE_IDENT || operand->kind == NODE_DOT || operand->kind == NODE_ARROW ||
-        has_gnu_size(s, t))
+    if ((operand->kind == NODE_DOT || operand->kind == NODE_ARROW) && operand->etype != NULL &&
+        operand->decl->lhs != NULL)
+        stop_at(n->tok, "_Alignof can't be applied to a bit-field");
+    if (t == NULL || is_error(t) || operand->kind == NODE_IDENT || operand->kind == NODE_DOT ||
+        operand->kind == NODE_ARROW || has_gnu_size(s, t))
         return type_basic(s->target->size_type);
     if (t->kind == TY_FUNC)
-        error_at(n->tok, "_Alignof can't be applied to a function");
+        stop_at(n->tok, "_Alignof can't be applied to a function");
     if (is_incomplete(t))
-        error_at(n->tok, "_Alignof can't be applied to an incomplete type");
+        stop_at(n->tok, "_Alignof can't be applied to an incomplete type");
     return type_basic(s->target->size_type);
 }
 
@@ -2529,14 +2644,14 @@ static struct type *cast_type(const struct sema *s, struct node *n)
     if (s->gnu && to->kind == TY_UNION && n->lhs->etype != NULL && has_member_of_type(to, n->lhs->etype))
         return to;
     if (!is_scalar(to))
-        error_at(n->tok, "a cast must be to void or to a scalar type: a number or a pointer");
+        stop_at(n->tok, "a cast must be to void or to a scalar type: a number or a pointer");
     if (n->lhs->etype == NULL)  /* an operand of a kind not typed yet */
         return to;
     from = converted(n->lhs->etype);
     if (!is_scalar(from))
-        error_at(n->tok, "a cast needs a scalar operand: a number or a pointer");
+        stop_at(n->tok, "a cast needs a scalar operand: a number or a pointer");
     if ((to->kind == TY_PTR && is_floating(from)) || (is_floating(to) && from->kind == TY_PTR))
-        error_at(n->tok, "a pointer and a floating number can't be cast to each other");
+        stop_at(n->tok, "a pointer and a floating number can't be cast to each other");
     return to;
 }
 
@@ -2553,11 +2668,11 @@ static struct type *compound_type(struct node *n)
     struct type *t = n->type;
 
     if (t->kind == TY_FUNC)
-        error_at(n->tok, "a compound literal can't have a function type");
+        stop_at(n->tok, "a compound literal can't have a function type");
     if (t->kind == TY_ARRAY && t->size == NULL)
         return NULL;
     if (is_incomplete(t))
-        error_at(n->tok, "a compound literal can't have an incomplete type");
+        stop_at(n->tok, "a compound literal can't have an incomplete type");
     return t;
 }
 
@@ -2572,11 +2687,11 @@ static struct type *va_arg_type(struct node *n)
     struct type *t = n->type;
 
     if (n->lhs->etype != NULL && unqualified(n->lhs->etype)->kind != TY_VA_LIST)
-        error_at(n->tok, "the first operand of va_arg must be a va_list");
+        stop_at(n->tok, "the first operand of va_arg must be a va_list");
     if (t->kind == TY_FUNC)
-        error_at(n->tok, "va_arg can't read a function");
+        stop_at(n->tok, "va_arg can't read a function");
     if (is_incomplete(t))
-        error_at(n->tok, "va_arg can't read an incomplete type");
+        stop_at(n->tok, "va_arg can't read an incomplete type");
     return unqualified(t);
 }
 
@@ -2628,13 +2743,13 @@ static void check_address(const struct node *n)
 
     if ((operand->kind == NODE_DOT || operand->kind == NODE_ARROW) && operand->decl != NULL &&
         operand->decl->lhs != NULL) {
-        error_at(n->tok, "'&' can't take the address of bit-field '%.*s'", operand->decl->tok.len,
+        stop_at(n->tok, "'&' can't take the address of bit-field '%.*s'", operand->decl->tok.len,
             operand->decl->tok.start);
     }
     while (operand->kind == NODE_DOT)
         operand = operand->lhs;
     if (operand->kind == NODE_IDENT && operand->decl->storage.kind == TOK_REGISTER) {
-        error_at(n->tok, "'&' can't take the address of register variable '%.*s'", operand->tok.len,
+        stop_at(n->tok, "'&' can't take the address of register variable '%.*s'", operand->tok.len,
             operand->tok.start);
     }
 }
@@ -2681,13 +2796,13 @@ static void check_modifiable(const struct sema *s, const struct node *n)
     if (t == NULL)              /* an operand of a kind not typed yet */
         return;
     if (t->kind == TY_ARRAY)
-        error_at(n->tok, "'%.*s' can't change an array", n->tok.len, n->tok.start);
+        stop_at(n->tok, "'%.*s' can't change an array", n->tok.len, n->tok.start);
     if (is_incomplete(t))
-        error_at(n->tok, "'%.*s' can't change an object of incomplete type", n->tok.len, n->tok.start);
+        stop_at(n->tok, "'%.*s' can't change an object of incomplete type", n->tok.len, n->tok.start);
     if (t->quals & Q_CONST)
-        error_at(n->tok, "'%.*s' can't change a const object", n->tok.len, n->tok.start);
+        stop_at(n->tok, "'%.*s' can't change a const object", n->tok.len, n->tok.start);
     if ((t->kind == TY_STRUCT || t->kind == TY_UNION) && (field = const_member(s, t)) != NULL) {
-        error_at(n->tok, "'%.*s' can't change a %s with a const member, '%.*s'", n->tok.len, n->tok.start,
+        stop_at(n->tok, "'%.*s' can't change a %s with a const member, '%.*s'", n->tok.len, n->tok.start,
             tag_kind_name(tag_node_kind(t->kind)), field->tok.len, field->tok.start);
     }
 }
@@ -2706,6 +2821,8 @@ static void check_lvalue(const struct sema *s, const struct node *n)
 {
     const struct node *operand = n->lhs;
 
+    if (operand->etype == NULL)     /* it has an error, already reported */
+        return;
     if (is_lvalue(operand)) {
         if (n->tok.kind == TOK_AMP)
             check_address(n);
@@ -2714,17 +2831,17 @@ static void check_lvalue(const struct sema *s, const struct node *n)
         return;
     }
     if (n->kind == NODE_ASSIGN)
-        error_at(n->tok, "lvalue required as left operand of assignment");
+        stop_at(n->tok, "lvalue required as left operand of assignment");
     if (n->tok.kind == TOK_INC)
-        error_at(n->tok, "lvalue required as increment operand");
+        stop_at(n->tok, "lvalue required as increment operand");
     if (n->tok.kind == TOK_DEC)
-        error_at(n->tok, "lvalue required as decrement operand");
+        stop_at(n->tok, "lvalue required as decrement operand");
     if (s->gnu && n->tok.kind == TOK_AMP && operand->kind == NODE_IDENT && operand->decl->kind == NODE_VAR) {
         check_address(n);
         return;
     }
-    if (operand->etype == NULL || operand->etype->kind != TY_FUNC)
-        error_at(n->tok, "lvalue required as unary '&' operand");
+    if (operand->etype->kind != TY_FUNC)
+        stop_at(n->tok, "lvalue required as unary '&' operand");
 }
 
 /*
@@ -2749,19 +2866,19 @@ static struct type *unary_type(const struct sema *s, struct node *n)
     case TOK_PLUS:
     case TOK_MINUS:
         if (!is_arithmetic(t))
-            error_at(n->tok, "unary '%.*s' needs an arithmetic operand", n->tok.len, n->tok.start);
+            stop_at(n->tok, "unary '%.*s' needs an arithmetic operand", n->tok.len, n->tok.start);
         return promoted(t);
     case TOK_TILDE:
         if (!is_integer(t))
-            error_at(n->tok, "'~' needs an integer operand");
+            stop_at(n->tok, "'~' needs an integer operand");
         return promoted(t);
     case TOK_BANG:
         if (!is_scalar(t))
-            error_at(n->tok, "'!' needs a scalar operand: a number or a pointer");
+            stop_at(n->tok, "'!' needs a scalar operand: a number or a pointer");
         return type_basic(TY_INT);
     case TOK_STAR:
         if (t->kind != TY_PTR)
-            error_at(n->tok, "unary '*' needs a pointer operand");
+            stop_at(n->tok, "unary '*' needs a pointer operand");
         return t->base;
     default:
         return NULL;
@@ -2779,6 +2896,8 @@ static struct type *name_type(struct node *decl)
 {
     switch (decl->kind) {
     case NODE_FUNC:
+        if (is_error(decl->type))
+            return decl->type;
         return func_returning(decl->type, decl->lhs);
     case NODE_PARAM:
         return adjusted(decl->type);
@@ -2833,7 +2952,7 @@ static unsigned long long integer_value(struct token t, unsigned *base)
     for (; p < end && isxdigit((unsigned char)*p); p++) {
         d = digit_value(*p);
         if (value > (ULLONG_MAX - d) / b)
-            error_at(t, "integer constant '%.*s' is too large for any type", t.len, t.start);
+            stop_at(t, "integer constant '%.*s' is too large for any type", t.len, t.start);
         value = value * b + d;
     }
     if (base != NULL)
@@ -2880,7 +2999,7 @@ static struct type *integer_type(struct sema *s, struct token t)
         if (is_unsigned_kind(kinds[i]) ? bits <= size : bits < size)   /* a signed type's top bit is its sign */
             return type_basic(kinds[i]);
     }
-    error_at(t, "integer constant '%.*s' is too large for any type it may have", t.len, t.start);
+    stop_at(t, "integer constant '%.*s' is too large for any type it may have", t.len, t.start);
     return NULL;
 }
 
@@ -3151,7 +3270,7 @@ static int reports_value_error(struct sema *s)
 static void overflow_error(struct sema *s, const struct node *n, const struct type *t)
 {
     if (reports_value_error(s))
-        error_at(n->tok, "the value of '%.*s' overflows its type, '%s'", n->tok.len, n->tok.start, type_name(t));
+        stop_at(n->tok, "the value of '%.*s' overflows its type, '%s'", n->tok.len, n->tok.start, type_name(t));
 }
 
 /*
@@ -3307,10 +3426,10 @@ static struct type *choose_type(struct sema *s, struct node *n)
     if (n->lhs->etype == NULL)
         return n->rhs->etype;
     if (!is_integer(converted(n->lhs->etype)))
-        error_at(n->tok, "the condition of '__builtin_choose_expr' must be an integer");
+        stop_at(n->tok, "the condition of '__builtin_choose_expr' must be an integer");
     switch (evaluate(s, n->lhs, &v)) {
     case NOT_CONSTANT:
-        error_at(n->tok, "the condition of '__builtin_choose_expr' must be a constant");
+        stop_at(n->tok, "the condition of '__builtin_choose_expr' must be a constant");
         break;
     case CONSTANT_LATER:
         return n->rhs->etype;
@@ -3340,7 +3459,7 @@ static unsigned long long binary_value(struct sema *s, const struct node *n, uns
         rt = promoted(converted(n->rhs->etype));
         if ((is_negative_value(s, b, rt) || b >= (unsigned)type_bits(s, t)) &&
             reports_value_error(s)) {
-            error_at(n->tok, "a shift by a count that is negative or not below the width of '%s'", type_name(t));
+            stop_at(n->tok, "a shift by a count that is negative or not below the width of '%s'", type_name(t));
         }
         count = (int)b;
         if (n->tok.kind == TOK_SHR) {
@@ -3351,7 +3470,7 @@ static unsigned long long binary_value(struct sema *s, const struct node *n, uns
         if (!is_signed_type(s, t) || s->gnu)
             return converted_value(s, a << count, t);
         if (is_negative_value(s, a, t) && reports_value_error(s))
-            error_at(n->tok, "a left shift of a negative value");
+            stop_at(n->tok, "a left shift of a negative value");
         q = a << count;
         return signed_value(s, n, q, 0, (q >> count) != a, t);
     }
@@ -3359,7 +3478,7 @@ static unsigned long long binary_value(struct sema *s, const struct node *n, uns
     b = converted_value(s, b, t);
     if ((n->tok.kind == TOK_SLASH || n->tok.kind == TOK_PERCENT) && b == 0) {
         if (reports_value_error(s))
-            error_at(n->tok, "division by zero in a constant expression");
+            stop_at(n->tok, "division by zero in a constant expression");
         return 0;      /* not evaluated: any value will do */
     }
     if (!is_signed_type(s, t)) {
@@ -3474,7 +3593,9 @@ static enum constness integer_address(struct sema *s, const struct node *n, unsi
     enum constness c;
     const struct type *from;
 
-    if (n->kind == NODE_CAST && n->lhs->etype != NULL) {
+    if (n->kind == NODE_CAST && n->lhs->etype == NULL)
+        return CONSTANT_LATER;
+    if (n->kind == NODE_CAST) {
         from = converted(n->lhs->etype);
         if (from->kind == TY_PTR)
             return integer_address(s, n->lhs, v);
@@ -3573,6 +3694,8 @@ static enum constness evaluate(struct sema *s, const struct node *n, unsigned lo
     int truth;
     const struct type *t;
 
+    if (n->etype == NULL)       /* it has an error, already reported: not another for what it isn't */
+        return CONSTANT_LATER;
     /* GNU C's __int128 is wider than the 64 bits chk computes in: its values wait */
     if (n->etype != NULL && (n->etype->kind == TY_INT128 || n->etype->kind == TY_UINT128))
         return CONSTANT_LATER;
@@ -3791,7 +3914,9 @@ static enum constness offsetof_value(struct sema *s, const struct node *n, unsig
 /*
  * An expression, and the expressions and types inside it. An initializer's
  * brace list is one too, with its designations, so that a designator's index,
- * [i] = 1, is reached.
+ * [i] = 1, is reached. An expression with an error, or one that uses what was
+ * declared with one, gets no type: whatever takes it as an operand then has
+ * nothing to say about it, and has no type either.
  */
 static void check_expression(struct sema *s, struct node *n)
 {
@@ -3801,7 +3926,7 @@ static void check_expression(struct sema *s, struct node *n)
     case NODE_IDENT:
         /* C99 6.5.1: a name is an expression only if it is declared; C89 took an undeclared f() as a function */
         if (n->decl == NULL)
-            error_at(n->tok, "'%.*s' undeclared", n->tok.len, n->tok.start);
+            stop_at(n->tok, "'%.*s' undeclared", n->tok.len, n->tok.start);
         if (n->decl->is_func_name && n->decl->type->size == NULL && s->function != NULL) {
             /* C99 6.4.2.2: static const char __func__[] = "name"; its size is the name's, with its '\0' */
             n->decl->type = sized_array(n->decl->type->base, s->function->tok.len + 1,
@@ -3867,16 +3992,19 @@ static void check_expression(struct sema *s, struct node *n)
             check_declaration(s, n->def);
         resolve_types(s, n->type);
         check_shape(s, n);
-        check_type(s, n->type);
+        if (!check_type(s, n->type))
+            fail_type(n);
         if (n->lhs != NULL)
             check_expressions(s, n->lhs);
+        if (is_error(n->type))      /* no type to cast to, or to read */
+            break;
         if (n->kind == NODE_CAST)
             n->etype = cast_type(s, n);
         else if (n->kind == NODE_COMPOUND)
             n->etype = compound_type(n);
         if (n->kind == NODE_COMPOUND) {
             if (is_variable_length_array(s, n->type))    /* C99 6.5.2.5p1 */
-                error_at(n->tok, "a compound literal can't have a variable length array type");
+                stop_at(n->tok, "a compound literal can't have a variable length array type");
             outer = s->constant_init;
             s->constant_init = s->file_scope;   /* at file scope, it lives as long as the program */
             n->type = fill_braced(s, n->type, n->lhs, NULL);    /* (int []) { 1, 2 } is an int [2] */
@@ -3908,7 +4036,7 @@ static void check_expression(struct sema *s, struct node *n)
         break;
     case NODE_LABEL_ADDR:   /* GNU C: &&name, a void *, linked to its label as a goto is */
         if (s->function == NULL)
-            error_at(n->tok, "the address of label '%.*s' is taken outside any function", n->tok.len, n->tok.start);
+            stop_at(n->tok, "the address of label '%.*s' is taken outside any function", n->tok.len, n->tok.start);
         note_goto(s, n);
         n->etype = pointer_to(type_basic(TY_VOID));
         break;
@@ -3954,6 +4082,8 @@ static void check_expression(struct sema *s, struct node *n)
         n->etype = conditional_type(s, n);
         break;
     }
+    if (n->etype != NULL && has_error(n->etype))
+        n->etype = NULL;
 }
 
 /*
@@ -4040,15 +4170,18 @@ static void check_enumerators(struct sema *s, struct node *enum_tag, struct node
                 format_value(next, is_signed_type(s, item->lhs->etype), text);
                 error_at(item->tok, "the value of enumerator '%.*s', %s, is not one an int has", item->tok.len,
                     item->tok.start, text);
+                c = CONSTANT_LATER;     /* its value, and those that count on it, are taken as unknown */
             }
             next_known = c == CONSTANT;
             negative = c == CONSTANT && is_negative_value(s, next, item->lhs->etype);
         } else if (next_known && !s->gnu && next == largest + 1) {
             error_at(item->tok, "the value of enumerator '%.*s' would be one more than the largest int",
                 item->tok.len, item->tok.start);
+            next_known = 0;
         } else if (next_known && wrapped) {
             error_at(item->tok, "the value of enumerator '%.*s' would be one more than the largest an unsigned long "
                 "long has", item->tok.len, item->tok.start);
+            next_known = 0;
         }
         if (next_known) {
             item->value_known = 1;
@@ -4069,11 +4202,14 @@ static void check_enumerators(struct sema *s, struct node *enum_tag, struct node
         }
     }
     enum_tag->enum_integer = enum_type_for(s, least, any_negative, most, packed);
-    if (enum_tag->enum_integer == TY_VOID && enum_tag->tok.len == 0)
-        error_at(list->tok, "no integer type has all the values of this enum");
-    if (enum_tag->enum_integer == TY_VOID)
-        error_at(enum_tag->tok, "no integer type has all the values of 'enum %.*s'", enum_tag->tok.len,
-            enum_tag->tok.start);
+    if (enum_tag->enum_integer == TY_VOID) {
+        if (enum_tag->tok.len == 0)
+            error_at(list->tok, "no integer type has all the values of this enum");
+        else
+            error_at(enum_tag->tok, "no integer type has all the values of 'enum %.*s'", enum_tag->tok.len,
+                enum_tag->tok.start);
+        return;     /* each enumerator keeps the first type that has its value */
+    }
     for (item = list; item != NULL && wide; item = item->next)
         item->type = type_basic((enum type_kind)enum_tag->enum_integer);
 }
@@ -4117,7 +4253,9 @@ static int is_null_pointer_constant(struct sema *s, const struct node *n)
     if (n->kind == NODE_CAST && n->etype->kind == TY_PTR && n->etype->base->kind == TY_VOID &&
         n->etype->base->quals == 0)
         n = n->lhs;
-    if (n->etype == NULL || !is_integer(n->etype))
+    if (n->etype == NULL)       /* (void *) of what has an error */
+        return 1;
+    if (!is_integer(n->etype))
         return 0;
     c = evaluate_quietly(s, n, &v);
     return c == CONSTANT_LATER || (c == CONSTANT && v == 0);
@@ -4128,9 +4266,10 @@ static int is_null_pointer_constant(struct sema *s, const struct node *n)
  * greater than zero, whose value is kept on the node for compatible. A size
  * that is no constant, as n or 1 / 0 is, makes a variable length array: see
  * evaluate_quietly. GNU C allows a size of 0 too, as GCC has it, for the
- * kernel's int a[0], which may stand anywhere an array may.
+ * kernel's int a[0], which may stand anywhere an array may. Returns 0 if the
+ * size can't be one, once reported.
  */
-static void check_array_size(struct sema *s, struct node *size)
+static int check_array_size(struct sema *s, struct node *size)
 {
     unsigned long long v;
     enum constness c;
@@ -4138,24 +4277,25 @@ static void check_array_size(struct sema *s, struct node *size)
 
     check_expression(s, size);
     if (size->etype == NULL)
-        return;
+        return 0;
     if (!is_integer(converted(size->etype)))
-        error_at(size->tok, "an array size must be an integer");
+        return error_at(size->tok, "an array size must be an integer");
     s->array_size++;
     c = evaluate_quietly(s, size, &v);
     s->array_size--;
     if (c != CONSTANT)
-        return;
+        return 1;
     if (is_negative_value(s, v, converted(size->etype)) && s->gnu) {
         format_value(v, 1, text);
-        error_at(size->tok, "an array size can't be negative, as %s is", text);
+        return error_at(size->tok, "an array size can't be negative, as %s is", text);
     }
     if ((v == 0 && !s->gnu) || is_negative_value(s, v, converted(size->etype))) {
         format_value(v, is_signed_type(s, converted(size->etype)), text);
-        error_at(size->tok, "an array size must be greater than zero, not %s", text);
+        return error_at(size->tok, "an array size must be greater than zero, not %s", text);
     }
     size->value_known = 1;
     size->value = v;
+    return 1;
 }
 
 /* Is the array size size, of a type that has been checked, no constant? */
@@ -4200,20 +4340,28 @@ static int is_variable_length_array(struct sema *s, const struct type *t)
  * C99 6.7.5.2: only an identifier of block scope with no linkage may be
  * variably modified, as in int a[n] or int (*p)[n], and a static object of
  * block scope can't be a variable length array, though it may point to one.
- * A member can't be variably modified either (C99 6.7.2.1).
+ * A member can't be variably modified either (C99 6.7.2.1). Returns 0 if n is
+ * where it can't be, once reported.
  */
-static void check_variable_size(struct sema *s, struct node *n)
+static int is_size_allowed(struct sema *s, struct node *n)
 {
     if (!is_variably_modified(s, n->type))
-        return;
+        return 1;
     if (n->kind == NODE_FIELD)
-        error_at(n->tok, "member '%.*s' can't be variably modified", n->tok.len, n->tok.start);
+        return error_at(n->tok, "member '%.*s' can't be variably modified", n->tok.len, n->tok.start);
     if (s->file_scope)
-        error_at(n->tok, "'%.*s' can't be variably modified at file scope", n->tok.len, n->tok.start);
+        return error_at(n->tok, "'%.*s' can't be variably modified at file scope", n->tok.len, n->tok.start);
     if (n->kind != NODE_TYPEDEF && has_linkage(s, n))
-        error_at(n->tok, "'%.*s' has linkage, so it can't be variably modified", n->tok.len, n->tok.start);
+        return error_at(n->tok, "'%.*s' has linkage, so it can't be variably modified", n->tok.len, n->tok.start);
     if (n->storage.kind == TOK_STATIC && is_variable_length_array(s, n->type))
-        error_at(n->tok, "'%.*s' is static, so its size must be a constant", n->tok.len, n->tok.start);
+        return error_at(n->tok, "'%.*s' is static, so its size must be a constant", n->tok.len, n->tok.start);
+    return 1;
+}
+
+static void check_variable_size(struct sema *s, struct node *n)
+{
+    if (!is_size_allowed(s, n))
+        fail_type(n);
 }
 
 /*
@@ -4232,24 +4380,33 @@ static void check_bit_field(struct sema *s, struct node *n)
     char text[22];
 
     check_expression(s, width);
-    if (!is_integer(n->type))
+    if (is_error(n->type))
+        return;
+    if (!is_integer(n->type)) {
         error_at(width->tok, "a bit-field must have an integer type");
+        return;
+    }
     c = evaluate(s, width, &v);
     if (c == NOT_CONSTANT)
         error_at(width->tok, "a bit-field's width must be an integer constant expression");
     if (c != CONSTANT)
         return;
     format_value(v, is_signed_type(s, converted(width->etype)), text);
-    if (is_negative_value(s, v, converted(width->etype)))
+    if (is_negative_value(s, v, converted(width->etype))) {
         error_at(width->tok, "a bit-field's width can't be negative, as %s is", text);
+        return;
+    }
     bits = n->type->kind == TY_BOOL ? 1 : type_bits(s, n->type);
     if (v > (unsigned)bits) {
         error_at(width->tok, "a bit-field's width, %s, is more than the %d bits of '%s'", text, bits,
             type_name(n->type));
+        return;
     }
-    if (v == 0 && n->tok.len != 0)
+    if (v == 0 && n->tok.len != 0) {
         error_at(width->tok, "bit-field '%.*s' has a width of zero, which only one with no name may have",
             n->tok.len, n->tok.start);
+        return;
+    }
     width->value_known = 1;
     width->value = v;
 }
@@ -4298,8 +4455,8 @@ static void check_static_assert(struct sema *s, struct node *n)
 static void initializer_error(const struct node *var, struct token where, const char *what)
 {
     if (var != NULL)
-        error_at(where, "the initialization of '%.*s' %s", var->tok.len, var->tok.start, what);
-    error_at(where, "the initialization of a compound literal %s", what);
+        stop_at(where, "the initialization of '%.*s' %s", var->tok.len, var->tok.start, what);
+    stop_at(where, "the initialization of a compound literal %s", what);
 }
 
 
@@ -4477,6 +4634,8 @@ static enum init_constness init_constant_kind(struct sema *s, const struct node 
             return NO_CONSTANT;
         }
     case NODE_CAST:
+        if (n->lhs->etype == NULL)
+            return ARITHMETIC_CONSTANT;     /* as init_constant takes it */
         a = init_constant(s, n->lhs);
         if (n->type->kind == TY_UNION && n->etype != NULL && !compatible(unqualified(n->type),
             unqualified(n->lhs->etype)))
@@ -4739,10 +4898,10 @@ static int designated_index(struct sema *s, struct place *top, struct node *e)
     if (e->etype == NULL)
         return 0;
     if (!is_integer(converted(e->etype)))
-        error_at(e->tok, "an index designator must be an integer");
+        stop_at(e->tok, "an index designator must be an integer");
     switch (evaluate(s, e, &v)) {
     case NOT_CONSTANT:
-        error_at(e->tok, "an index designator must be a constant");
+        stop_at(e->tok, "an index designator must be a constant");
         break;
     case CONSTANT_LATER:
         return 0;
@@ -4751,13 +4910,13 @@ static int designated_index(struct sema *s, struct place *top, struct node *e)
     }
     if (is_negative_value(s, v, converted(e->etype))) {
         format_value(v, 1, text);
-        error_at(e->tok, "an index designator can't be negative, as %s is", text);
+        stop_at(e->tok, "an index designator can't be negative, as %s is", text);
     }
     top->index = v;
     if (is_past_end(top)) {
         format_value(v, 0, text);
         format_value(top->t->size->value, 0, size);
-        error_at(e->tok, "the index %s is past the end of an array of %s", text, size);
+        stop_at(e->tok, "the index %s is past the end of an array of %s", text, size);
     }
     return 1;
 }
@@ -4779,9 +4938,11 @@ static int designate(struct sema *s, struct places *ps, struct node *d)
     unsigned long long low;
     char text[24], size[24];
 
+    if (is_error(top->t))
+        return 0;
     if (d->lhs == NULL) {
         if (top->t->kind != TY_STRUCT && top->t->kind != TY_UNION)
-            error_at(d->tok, "the designator '.%.*s' needs a struct or union", d->tok.len, d->tok.start);
+            stop_at(d->tok, "the designator '.%.*s' needs a struct or union", d->tok.len, d->tok.start);
         field = body_of(top->t->decl);
         field = field != NULL ? member_holding(field->lhs, d->tok) : NULL;
         if (field == NULL)
@@ -4796,7 +4957,7 @@ static int designate(struct sema *s, struct places *ps, struct node *d)
         return 1;
     }
     if (top->t->kind != TY_ARRAY)
-        error_at(d->lhs->tok, "an index designator needs an array");
+        stop_at(d->lhs->tok, "an index designator needs an array");
     if (!designated_index(s, top, d->lhs))
         return 0;
     if (d->rhs == NULL)
@@ -4807,7 +4968,7 @@ static int designate(struct sema *s, struct places *ps, struct node *d)
     if (top->index < low) {     /* neither is negative */
         format_value(low, 0, text);
         format_value(top->index, 0, size);
-        error_at(d->lhs->tok, "the designator range [%s ... %s] is empty", text, size);
+        stop_at(d->lhs->tok, "the designator range [%s ... %s] is empty", text, size);
     }
     return 1;
 }
@@ -4818,7 +4979,8 @@ static int designate(struct sema *s, struct places *ps, struct node *d)
  * list fills that place's object whole; so does a string, if it is an array of
  * an integer type, and an expression of its own struct or union type. Any other
  * item fills its first scalar, going into the aggregates it is in, whose braces
- * are left out. Returns 0 if the list's object is full: n has no place.
+ * are left out. Returns 0 if the list's object is full: n has no place; and
+ * -1 if an error, already reported, hides how many places n takes.
  */
 static int fill_next(struct sema *s, struct places *ps, struct node *n, const struct node *var)
 {
@@ -4835,6 +4997,8 @@ static int fill_next(struct sema *s, struct places *ps, struct node *n, const st
             continue;
         }
         t = place_type(top);
+        if (n->kind != NODE_INIT && (is_error(t) || (n->etype == NULL && is_aggregate(t))))
+            return -1;
         if (n->kind == NODE_INIT) {
             fill_braced(s, t, n, var);
         } else if (is_string_for(t, n)) {
@@ -4861,14 +5025,19 @@ static int fill_next(struct sema *s, struct places *ps, struct node *n, const st
  * no item may be past its end. Returns the type of what list initializes: t,
  * or for an array of unknown size, one of as many elements as the list fills,
  * one more than the highest index (C99 6.7.8p22). The init node gets it.
+ * Where the place of an item isn't known, those after it are passed over, up to
+ * the next designation, which names its own; nor then is their number.
  */
 static struct type *fill_braced(struct sema *s, struct type *t, struct node *list, const struct node *var)
 {
     struct places ps;
     struct node *item, *d, *value;
     unsigned long long count = 0, filled;
-    int ok = 1;
+    int ok = 1, placed;
+    int known = 1;      /* 0 once an item has had no known place */
 
+    if (is_error(t))
+        return t;
     list->etype = t;
     item = list->lhs;
     if (item == NULL) {     /* GNU C's {}: zeros, filling no place; an array of unknown size gets no element */
@@ -4895,10 +5064,11 @@ static struct type *fill_braced(struct sema *s, struct type *t, struct node *lis
     ps.list = NULL;
     ps.len = 0;
     push_place(&ps, first_place(t));
-    for (; item != NULL && ok; item = item->next) {
+    for (; item != NULL; item = item->next) {
         value = item;
         if (item->kind == NODE_DESIGNATION) {
             ps.len = 1;
+            ok = 1;
             for (d = item->lhs; d != NULL && ok; d = d->next) {
                 ok = designate(s, &ps, d);
                 if (ok && d->next != NULL)
@@ -4906,15 +5076,21 @@ static struct type *fill_braced(struct sema *s, struct type *t, struct node *lis
             }
             value = item->rhs;
         }
-        if (ok && !fill_next(s, &ps, value, var))
+        placed = ok ? fill_next(s, &ps, value, var) : -1;
+        if (placed == 0)
             initializer_error(var, value->tok, "has more items than the object takes");
+        if (placed != 1) {
+            ok = 0;
+            known = 0;
+            continue;
+        }
         /* the list's own element last filled: at the index, unless that has moved past it */
         filled = ps.len > 1 ? ps.list[0].index + 1 : ps.list[0].index;
         if (filled > count)
             count = filled;
     }
     free(ps.list);
-    if (ok && t->kind == TY_ARRAY && t->size == NULL)
+    if (known && t->kind == TY_ARRAY && t->size == NULL)
         list->etype = t = sized_array(t->base, count, list->tok);
     return t;
 }
@@ -4935,19 +5111,20 @@ static void check_initializer(struct sema *s, struct node *n)
      * against it. GNU C's empty list, which only fills it with zeros, can be.
      */
     if (is_variable_length_array(s, t) && !(n->lhs->kind == NODE_INIT && n->lhs->lhs == NULL))
-        error_at(n->tok, "'%.*s' is a variable length array, which can't be initialized", n->tok.len, n->tok.start);
-    for (d = n->redeclares; d != NULL && t->kind == TY_ARRAY && t->size == NULL; d = d->redeclares)
+        stop_at(n->tok, "'%.*s' is a variable length array, which can't be initialized", n->tok.len, n->tok.start);
+    for (d = n->redeclares; d != NULL && t->kind == TY_ARRAY && t->size == NULL && !is_error(d->type);
+        d = d->redeclares)
         t = composite(t, d->type);  /* int a[3]; int a[] = { ... }; is filled as an int [3] */
     s->constant_init = n->static_storage;
     if (n->lhs->kind == NODE_INIT) {
         t = fill_braced(s, t, n->lhs, n);
-    } else if (t->kind == TY_ARRAY) {
+    } else if (t->kind == TY_ARRAY && n->lhs->etype != NULL) {
         if (!is_string_for(t, n->lhs))
             initializer_error(n, n->tok, "gives an array neither a brace list nor a string");
         check_string(t, n->lhs, n);
         if (t->size == NULL)
             t = sized_array(t->base, n->lhs->etype->size->value, n->tok);
-    } else {
+    } else if (t->kind != TY_ARRAY) {
         mismatch = assignment_mismatch(s, unqualified(t), n->lhs);
         if (mismatch != NULL)
             initializer_error(n, n->tok, mismatch);
@@ -4973,8 +5150,10 @@ static void check_asm(struct sema *s, struct node *n)
         if (op->kind == NODE_ASM_GOTO) {    /* linked to its label, as a goto is, once the function is read */
             for (e = n->rhs; e != op; e = e->next) {
                 if (e->kind == NODE_ASM_GOTO && e->tok.len == op->tok.len &&
-                    memcmp(e->tok.start, op->tok.start, op->tok.len) == 0)
+                    memcmp(e->tok.start, op->tok.start, op->tok.len) == 0) {
                     error_at(op->tok, "'asm goto' lists the label '%.*s' twice", op->tok.len, op->tok.start);
+                    break;
+                }
             }
             note_goto(s, op);
             continue;
@@ -4985,8 +5164,12 @@ static void check_asm(struct sema *s, struct node *n)
         check_expression(s, e);
         if (op->kind != NODE_ASM_OUTPUT)
             continue;
-        if (!is_lvalue(e))
+        if (e->etype == NULL)
+            continue;
+        if (!is_lvalue(e)) {
             error_at(e->tok, "an output operand of 'asm' must be an lvalue");
+            continue;
+        }
         for (t = e->etype; t->kind == TY_ARRAY; t = t->base)
             ;
         if (t->quals & Q_CONST)
@@ -5006,7 +5189,7 @@ static struct type *statement_expression_type(struct sema *s, struct node *n)
     struct node *last;
 
     if (s->function == NULL)
-        error_at(n->tok, "a statement expression can only be inside a function");
+        stop_at(n->tok, "a statement expression can only be inside a function");
     check_statement(s, n->lhs);
     for (last = n->lhs->lhs; last != NULL && last->next != NULL; last = last->next)
         ;
@@ -5014,7 +5197,7 @@ static struct type *statement_expression_type(struct sema *s, struct node *n)
         last = last->lhs;
     if (last == NULL || last->kind != NODE_EXPR)
         return type_basic(TY_VOID);
-    return converted(last->lhs->etype);
+    return last->lhs->etype != NULL ? converted(last->lhs->etype) : NULL;
 }
 
 /*
@@ -5045,8 +5228,12 @@ static int attribute_alignment(struct sema *s, const struct node *attrs, int las
         } else {
             check_expression(s, arg);
             c = evaluate(s, arg, &v);
-            if (c == NOT_CONSTANT || !is_integer(arg->etype))
+            if (arg->etype == NULL)
+                return -1;
+            if (c == NOT_CONSTANT || !is_integer(arg->etype)) {
                 error_at(arg->tok, "the alignment of 'aligned' must be an integer constant expression");
+                return -1;
+            }
             if (c == CONSTANT_LATER && !last)   /* the kernel's aligned(sizeof (struct S)), before S is laid out */
                 return -1;
             if (c == CONSTANT_LATER) {
@@ -5056,6 +5243,7 @@ static int attribute_alignment(struct sema *s, const struct node *attrs, int las
             if (is_negative_value(s, v, converted(arg->etype)) || v == 0 ||
                 (v & (v - 1)) != 0 || v > 1UL << 28) {
                 error_at(arg->tok, "the alignment of 'aligned' must be a power of 2, at most 2^28");
+                return -1;
             }
             n = (int)v;     /* no more than 2^28 */
         }
@@ -5073,6 +5261,7 @@ static int attribute_alignment(struct sema *s, const struct node *attrs, int las
 static void check_declaration(struct sema *s, struct node *n)
 {
     struct node *item;
+    int valid;
     /* __auto_type x = e: resolve_types checks e, as x's type is its value's: only once, or a label in it repeats */
     int checked = n->kind == NODE_VAR && n->type->kind == TY_TYPEOF && n->type->auto_type;
 
@@ -5101,21 +5290,23 @@ static void check_declaration(struct sema *s, struct node *n)
         check_storage(s, n);
         check_shape(s, n);
         check_complete(s, n);   /* before check_type, for a message that names n */
-        check_type(s, n->type); /* before check_redeclaration, which compares its array sizes */
+        if (!check_type(s, n->type))    /* before check_redeclaration, which compares its array sizes */
+            fail_type(n);
         check_variable_size(s, n);
         check_redeclaration(s, n);
         if (n->lhs != NULL) {
             if (!checked)
                 check_expression(s, n->lhs);
-            check_initializer(s, n);
+            if (!is_error(n->type))
+                check_initializer(s, n);
         }
         break;
     case NODE_FUNC:
         n->file_scope = s->file_scope;
         check_storage(s, n);
         check_shape(s, n);
-        check_type(s, n->type);
-        check_void_params(n->lhs);
+        if (!check_type(s, n->type) || !check_void_params(n->lhs))
+            fail_type(n);
         for (item = n->lhs; item != NULL; item = item->next)
             check_param(s, item);
         check_variable_size(s, n);
@@ -5124,7 +5315,8 @@ static void check_declaration(struct sema *s, struct node *n)
     case NODE_TYPEDEF:
         check_storage(s, n);
         check_shape(s, n);
-        check_type(s, n->type);
+        if (!check_type(s, n->type))
+            fail_type(n);
         note_transparent(n->type, n->attrs);
         if (s->gnu)
             n->aligned = attribute_alignment(s, n->attrs, 1);
@@ -5133,24 +5325,27 @@ static void check_declaration(struct sema *s, struct node *n)
         break;
     case NODE_STRUCT:
     case NODE_UNION:
-        check_tag_node(s, n);
+        valid = check_tag_node(s, n);
         if (n->kind == NODE_UNION && has_attribute_called(n->attrs, "transparent_union"))
             tag_of(n)->transparent = 1;
         check_members(s, n);
         for (item = n->lhs; item != NULL; item = item->next)
             check_declaration(s, item);
         check_flexible(s, n);
-        if (n->has_body) {      /* complete from its '}' on */
+        if (n->has_body && valid) {     /* complete from its '}' on */
             tag_of(n)->complete = 1;
             lay_out(s, n, attribute_alignment(s, n->attrs, 1));   /* a type's: the last */
         }
         break;
     case NODE_FIELD:
         check_shape(s, n);
-        if (n->type->kind == TY_FUNC)   /* C99 6.7.2.1p2 */
-            type_error(n, "is a member of function type, which C doesn't allow");
+        if (n->type->kind == TY_FUNC) { /* C99 6.7.2.1p2 */
+            report_type(n, "is a member of function type, which C doesn't allow");
+            fail_type(n);
+        }
         check_complete(s, n);
-        check_type(s, n->type);
+        if (!check_type(s, n->type))
+            fail_type(n);
         check_variable_size(s, n);
         if (n->lhs != NULL)
             check_bit_field(s, n);
@@ -5230,16 +5425,20 @@ static void check_label(struct sema *s, struct node *label)
 
     local = find_local_label(s, label->tok);
     if (local != NULL) {    /* GNU C: the label of a __label__ of a block it is in */
-        if (local->decl != NULL)
+        if (local->decl != NULL) {
             error_at(label->tok, "label '%.*s' is defined twice in the block that declares it: the first is "
                 "on line %d", label->tok.len, label->tok.start, local->decl->tok.line);
+            return;
+        }
         local->decl = label;
         return;
     }
     first = find_label(s, label->tok);
-    if (first != NULL)
+    if (first != NULL) {
         error_at(label->tok, "label '%.*s' is defined twice in one function: the first is on line %d",
             label->tok.len, label->tok.start, first->tok.line);
+        return;
+    }
     s->labels = add_node(s->labels, &s->nlabels, label);
 }
 
@@ -5308,11 +5507,14 @@ static void check_case(struct sema *s, const struct node *n)
             order_values(s, s->cases[i].value, high, s->switch_type) > 0)
             continue;
         format_value(v, is_signed_type(s, s->switch_type), text);
-        if (range == NULL)
+        if (range == NULL) {
             error_at(n->tok, "case value %s is already used on line %d", text, s->cases[i].label->tok.line);
+            return;
+        }
         format_value(high, is_signed_type(s, s->switch_type), text_high);
         error_at(n->tok, "case range %s ... %s overlaps the case on line %d", text, text_high,
             s->cases[i].label->tok.line);
+        return;
     }
     if (may_be_full(s->ncases))
         s->cases = grow(s->cases, (s->ncases > 0 ? 2 * s->ncases : 1) * sizeof(*s->cases));
@@ -5333,13 +5535,17 @@ static void check_return(struct sema *s, struct node *n)
     struct node *f = s->function;
     const char *mismatch;
 
+    if (is_error(f->type))
+        return;
     if (f->type->kind == TY_VOID) {
         if (n->lhs != NULL && !(s->gnu && n->lhs->etype != NULL && n->lhs->etype->kind == TY_VOID))
             error_at(n->tok, "'return' with a value, in '%.*s', which returns void", f->tok.len, f->tok.start);
         return;
     }
-    if (n->lhs == NULL)
+    if (n->lhs == NULL) {
         error_at(n->tok, "'return' with no value, in '%.*s', which returns one", f->tok.len, f->tok.start);
+        return;
+    }
     mismatch = assignment_mismatch(s, unqualified(f->type), n->lhs);
     if (mismatch != NULL)
         error_at(n->tok, "the return %s", mismatch);
@@ -5376,9 +5582,10 @@ static void check_for_declaration(const struct node *decl)
     if (d->kind == NODE_STRUCT || d->kind == NODE_UNION || d->kind == NODE_ENUM) {
         error_at(d->tok, "a for header declares the tag '%s %.*s', but may declare only objects",
             tag_kind_name(d->kind), d->tok.len, d->tok.start);
+    } else {
+        error_at(d->tok, "'%.*s' is declared in a for header, which may declare only objects", d->tok.len,
+            d->tok.start);
     }
-    error_at(d->tok, "'%.*s' is declared in a for header, which may declare only objects", d->tok.len,
-        d->tok.start);
 }
 
 /*
@@ -5407,11 +5614,14 @@ static void check_statement(struct sema *s, struct node *n)
     case NODE_LABEL_DECL:
         for (i = s->block_labels; i < s->nlocal_labels; i++) {
             if (s->local_labels[i]->tok.len == n->tok.len &&
-                memcmp(s->local_labels[i]->tok.start, n->tok.start, n->tok.len) == 0)
+                memcmp(s->local_labels[i]->tok.start, n->tok.start, n->tok.len) == 0) {
                 error_at(n->tok, "label '%.*s' is declared twice with __label__ in one block", n->tok.len,
                     n->tok.start);
+                break;
+            }
         }
-        s->local_labels = add_node(s->local_labels, &s->nlocal_labels, n);
+        if (i == s->nlocal_labels)
+            s->local_labels = add_node(s->local_labels, &s->nlocal_labels, n);
         break;
     case NODE_ASM:
         check_asm(s, n);
@@ -5495,16 +5705,18 @@ static void check_statement(struct sema *s, struct node *n)
         } else {
             check_expression(s, n->lhs);
         }
-        check_case(s, n);
+        if (s->switches > 0)
+            check_case(s, n);
         check_statement(s, n->rhs);
         break;
     case NODE_DEFAULT:
         if (s->switches == 0)
             error_at(n->tok, "'default' outside a switch");
         /* C99 6.8.4.2: at most one default in a switch */
-        if (s->default_label != NULL)
+        else if (s->default_label != NULL)
             error_at(n->tok, "a second 'default' in one switch: the first is on line %d", s->default_label->tok.line);
-        s->default_label = n;
+        else
+            s->default_label = n;
         check_statement(s, n->lhs);
         break;
     case NODE_LABEL:
@@ -5568,9 +5780,11 @@ void check(struct node *unit, const struct options *options)
             error_at(u->at->tok, "'%.*s' is a modifiable static object, which the inline definition of '%.*s', "
                 "of external linkage, can't define", u->at->tok.len, u->at->tok.start, u->function->tok.len,
                 u->function->tok.start);
+        } else {
+            error_at(u->at->tok, "'%.*s' has internal linkage, which the inline definition of '%.*s', of external "
+                "linkage, can't refer to", u->at->tok.len, u->at->tok.start, u->function->tok.len,
+                u->function->tok.start);
         }
-        error_at(u->at->tok, "'%.*s' has internal linkage, which the inline definition of '%.*s', of external "
-            "linkage, can't refer to", u->at->tok.len, u->at->tok.start, u->function->tok.len, u->function->tok.start);
     }
     /* C99 6.7.4p6: a function declared inline at file scope, of external linkage, is defined in the file */
     for (n = unit->lhs; n != NULL; n = n->next) {

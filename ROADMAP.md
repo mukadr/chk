@@ -653,6 +653,11 @@ to put back. The rule is that an error that only follows from another must not b
   and about one that can't start an item where `recover` stopped, such as a `}` too many.
 - **The semantic phase runs only if there was no error before it**: the tree may lack a declaration,
   and each use of its name would be an error.
+- **The semantic phase, in declarations and statements** (step 330): a check reports its error and
+  the walk goes on. A declaration whose type has an error gets the error type, `TY_ERROR`, which is
+  compatible with any other, so that nothing more is said about it; a typedef's own type becomes it
+  in place, for every use of the name. An expression whose type would be the error type, or be built
+  on it, has no type, `etype` NULL: an operator with such an operand checks nothing, and has none.
 
 ## System headers design
 

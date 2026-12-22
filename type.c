@@ -10,6 +10,15 @@ struct type *type_basic(enum type_kind kind)
     return &basic[kind];
 }
 
+/* The type of a declaration whose own type has an error, already reported: see fail_type in sema.c. */
+struct type *type_error(void)
+{
+    static struct type error;
+
+    error.kind = TY_ERROR;
+    return &error;
+}
+
 /* A new type derived from base. Like nodes, types are never freed. */
 static struct type *derived(enum type_kind kind, struct type *base)
 {
@@ -31,7 +40,7 @@ struct type *qualified(struct type *t, int quals)
 {
     struct type *q;
 
-    if (t->kind != TY_ARRAY && (t->quals | quals) == t->quals)
+    if (quals == 0 || (t->kind != TY_ARRAY && (t->quals | quals) == t->quals))
         return t;
     q = derived(t->kind, t->base);
     *q = *t;
@@ -212,6 +221,8 @@ const char *type_name(const struct type *t)
         return "enum";
     case TY_TYPEOF:
         return "typeof";
+    case TY_ERROR:
+        return "error";
     }
     return "?";
 }
